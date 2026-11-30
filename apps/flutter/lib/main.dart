@@ -1594,14 +1594,6 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
         sourcePath: outcome.sourcePath,
       );
       _resultSavedPath = successUpdate.resultSavedPath;
-
-      final savedPath = outcome.savedPath;
-      if (mounted && !_isDisposed && savedPath != null) {
-        final l10n = AppLocalizations.of(context)!;
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(l10n.decoder_fileSaved)));
-      }
     } catch (e) {
       if (mounted && !_isDisposed) {
         final l10n = AppLocalizations.of(context)!;
@@ -1784,6 +1776,11 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
                 ? () {
                     showScannerCameraSelectorSheet(
                       context,
+                      selected:
+                          _preferredMobileCameraFacing ==
+                              MobileCameraFacingPreference.front
+                          ? CameraFacing.front
+                          : CameraFacing.back,
                       onSelectBackCamera: () {
                         unawaited(_selectMobileCamera(CameraFacing.back));
                       },

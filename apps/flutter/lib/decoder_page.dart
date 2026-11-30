@@ -222,18 +222,7 @@ class _DecoderPageState extends State<DecoderPage> {
     if (_resultData == null || _resultFilename == null) return;
 
     try {
-      final filePath = await saveBytesToDevice(
-        data: _resultData!,
-        fileName: _resultFilename!,
-      );
-
-      if (filePath != null && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(AppLocalizations.of(context)!.decoder_fileSaved),
-          ),
-        );
-      }
+      await saveBytesToDevice(data: _resultData!, fileName: _resultFilename!);
     } catch (e) {
       debugPrint('Save error: $e');
       if (mounted) {

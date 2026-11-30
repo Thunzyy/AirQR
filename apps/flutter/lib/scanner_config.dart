@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'dart:convert';
 
 import 'parse/wire.dart';
+import 'scanner_standard_lens.dart';
 
 enum ScannerPreset { turbo, fast, balanced, reliable, custom, silent }
 
@@ -146,15 +147,17 @@ class ScannerSettings {
         ? detectionTimeoutMs.clamp(0, 80)
         : detectionTimeoutMs;
 
-    return MobileScannerController(
-      detectionSpeed: effectiveDetectionSpeed,
-      detectionTimeoutMs: effectiveDetectionTimeoutMs,
-      cameraResolution: resolutionSize,
-      formats: formats,
-      returnImage: false,
-      torchEnabled: torchEnabled,
-      facing: facing,
-      autoStart: true,
+    return withStandardLensOnIOS(
+      MobileScannerController(
+        detectionSpeed: effectiveDetectionSpeed,
+        detectionTimeoutMs: effectiveDetectionTimeoutMs,
+        cameraResolution: resolutionSize,
+        formats: formats,
+        returnImage: false,
+        torchEnabled: torchEnabled,
+        facing: facing,
+        autoStart: true,
+      ),
     );
   }
 

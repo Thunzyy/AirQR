@@ -2,6 +2,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 class QROverlayPainter extends CustomPainter {
+  /// Outline width in camera-image pixels, as drawn by the web scanner.
+  static const double webOutlineImagePixels = 4;
+
   final List<Offset> corners;
   final Size imageSize;
   final Color color;
@@ -18,19 +21,20 @@ class QROverlayPainter extends CustomPainter {
       return;
     }
 
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 3.0
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
-
     final fitted = applyBoxFit(BoxFit.cover, imageSize, size);
     final visibleImage = Alignment.center.inscribe(
       fitted.source,
       Offset.zero & imageSize,
     );
     final scale = size.width / visibleImage.width;
+
+    // Same outline as the web scanner: 4 pixels of the camera image
+    // (canvas lineWidth = 4), scaled to the preview like the video is.
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = webOutlineImagePixels * scale
+      ..strokeJoin = StrokeJoin.miter;
     final path = Path()
       ..addPolygon([
         for (final point in corners) (point - visibleImage.topLeft) * scale,

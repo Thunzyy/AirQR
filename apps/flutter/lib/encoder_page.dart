@@ -784,15 +784,6 @@ class _EncoderPageState extends State<EncoderPage> {
       );
       if (result == null) return;
 
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(AppLocalizations.of(context)!.decoder_fileSaved),
-            backgroundColor: AirQrTheme.success,
-          ),
-        );
-      }
-
       if (!_isNoteMode && !result.historyRecorded) {
         debugPrint('[ENCODE] History save failed after GIF download');
       }
@@ -826,15 +817,6 @@ class _EncoderPageState extends State<EncoderPage> {
         recordHistory: !_isNoteMode,
       );
       if (result == null) return;
-
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(AppLocalizations.of(context)!.decoder_fileSaved),
-            backgroundColor: AirQrTheme.success,
-          ),
-        );
-      }
 
       if (!_isNoteMode && !result.historyRecorded) {
         debugPrint('[ENCODE] History save failed after ZIP download');
