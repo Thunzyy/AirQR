@@ -44,7 +44,8 @@ workflows:
     publishing:
       app_store_connect:
         auth: integration
-        submit_to_testflight: true
+        # Upload only: internal TestFlight testers get the build without beta review.
+        submit_to_testflight: false
         submit_to_app_store: false
 
   airqr-ios-ipa:
