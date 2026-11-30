@@ -744,6 +744,17 @@ class AppLocalizationsFr extends AppLocalizations {
   String get scanner_scanAnother => 'Scanner un autre';
 
   @override
+  String get scanner_scanAgain => 'Scanner à nouveau';
+
+  @override
+  String get scanner_resultTitle => 'Résultat du scan';
+
+  @override
+  String scanner_scannedIn(String seconds) {
+    return 'Scanné en ${seconds}s';
+  }
+
+  @override
   String scanner_resumingWithPackets(int count) {
     return 'Reprise du scan... ($count paquets chargés)';
   }

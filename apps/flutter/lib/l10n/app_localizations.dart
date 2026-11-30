@@ -1346,6 +1346,24 @@ abstract class AppLocalizations {
   /// **'Scan Another'**
   String get scanner_scanAnother;
 
+  /// No description provided for @scanner_scanAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan again'**
+  String get scanner_scanAgain;
+
+  /// No description provided for @scanner_resultTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan Result'**
+  String get scanner_resultTitle;
+
+  /// No description provided for @scanner_scannedIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Scanned in {seconds}s'**
+  String scanner_scannedIn(String seconds);
+
   /// No description provided for @scanner_resumingWithPackets.
   ///
   /// In en, this message translates to:

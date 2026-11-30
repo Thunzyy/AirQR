@@ -364,6 +364,16 @@
   },
   "scanner_paused": "Paused",
   "scanner_scanAnother": "Scan Another",
+  "scanner_scanAgain": "Scan again",
+  "scanner_resultTitle": "Scan Result",
+  "scanner_scannedIn": "Scanned in {seconds}s",
+  "@scanner_scannedIn": {
+    "placeholders": {
+      "seconds": {
+        "type": "String"
+      }
+    }
+  },
   "scanner_resumingWithPackets": "Resuming scan... ({count} packets loaded)",
   "@scanner_resumingWithPackets": {
     "placeholders": {

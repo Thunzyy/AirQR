@@ -186,32 +186,61 @@ void main() {
     expect(titleRect.right, lessThanOrEqualTo(closeRect.left));
   });
 
-  testWidgets('ScannerResultPreview outlines its container outside content', (
+  testWidgets('ScannerResultPreview uses the web icon tile for files', (
     tester,
   ) async {
     await tester.pumpWidget(
       wrapApp(
-        const ScannerResultPreview(
-          filename: 'archive.zip',
-          previewPath: null,
-          primaryColor: AirQrTheme.accentBlue,
-          successColor: AirQrTheme.success,
+        const Center(
+          child: ScannerResultPreview(
+            filename: 'archive.zip',
+            previewPath: null,
+            primaryColor: AirQrTheme.accentBlue,
+            successColor: AirQrTheme.success,
+          ),
         ),
       ),
     );
 
-    final previewFinder = find.byKey(const Key('scanner_result_preview'));
-    final preview = tester.widget<Container>(previewFinder);
-    final decoration = preview.decoration! as BoxDecoration;
-    final context = tester.element(previewFinder);
-    expect(decoration.borderRadius, AirQrRadii.panel);
+    // Web: no card around a file icon, only the 128px rounded tile.
+    expect(find.byKey(const Key('scanner_result_preview')), findsNothing);
+    final boxFinder = find.byKey(const Key('scanner_result_icon_box'));
+    expect(tester.getSize(boxFinder), const Size(128, 128));
+    final box = tester.widget<Container>(boxFinder);
+    final decoration = box.decoration! as BoxDecoration;
+    final context = tester.element(boxFinder);
+    expect(decoration.borderRadius, BorderRadius.circular(32));
+    expect(decoration.color, AirQrTheme.navActive(context));
     expect(
       decoration.border,
       Border.all(color: AirQrTheme.controlBorder(context)),
     );
-    expect(decoration.boxShadow, isNull);
-    expect(preview.padding, const EdgeInsets.all(1));
-    expect(preview.clipBehavior, Clip.antiAlias);
+    expect(
+      find.descendant(
+        of: boxFinder,
+        matching: find.byWidgetPredicate(
+          (widget) =>
+              widget is AirQrIcon &&
+              widget.name == 'folder_zip' &&
+              widget.size == 64,
+        ),
+      ),
+      findsOneWidget,
+    );
+
+    // Web badge: -bottom-2 -right-2, emerald-500, 4px card-coloured ring.
+    final badgeFinder = find.byKey(const Key('scanner_result_success_badge'));
+    final boxRect = tester.getRect(boxFinder);
+    final badgeRect = tester.getRect(badgeFinder);
+    expect(badgeRect.right, closeTo(boxRect.right + 8, 0.5));
+    expect(badgeRect.bottom, closeTo(boxRect.bottom + 8, 0.5));
+    final badge = tester.widget<Container>(badgeFinder);
+    final badgeDecoration = badge.decoration! as BoxDecoration;
+    expect(badgeDecoration.color, const Color(0xFF10B981));
+    expect(
+      badgeDecoration.border,
+      Border.all(color: AirQrTheme.card(context), width: 4),
+    );
   });
 
   testWidgets(
@@ -438,8 +467,45 @@ void main() {
       lessThanOrEqualTo(navTop),
     );
     expect(
-      tester.getRect(find.text('Scan Another')).bottom,
+      tester.getRect(find.text('Scan again')).bottom,
       lessThanOrEqualTo(navTop),
     );
+  });
+
+  testWidgets('ScannerResultView uses the web title and scan again text', (
+    tester,
+  ) async {
+    await tester.pumpWidget(wrapApp(fileResult()));
+
+    expect(find.text('Scan Result'), findsOneWidget);
+    expect(find.text('Scan again'), findsOneWidget);
+    expect(find.text('File saved'), findsNothing);
+  });
+
+  testWidgets('scan duration reads like the web', (tester) async {
+    late String english;
+    late String french;
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Builder(
+          builder: (context) {
+            english = formatScanDuration(
+              lookupAppLocalizations(const Locale('en')),
+              4.51,
+            );
+            french = formatScanDuration(
+              lookupAppLocalizations(const Locale('fr')),
+              4.51,
+            );
+            return const SizedBox();
+          },
+        ),
+      ),
+    );
+
+    expect(english, 'Scanned in 4.5s');
+    expect(french, 'Scanné en 4.5s');
   });
 }

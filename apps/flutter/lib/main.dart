@@ -1656,7 +1656,10 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
           ? formatBytes(_resultFileSizeBytes!)
           : null;
       final durationLabel = _resultDurationSeconds > 0
-          ? '${_resultDurationSeconds.toStringAsFixed(1)}s'
+          ? formatScanDuration(
+              AppLocalizations.of(context)!,
+              _resultDurationSeconds,
+            )
           : null;
       final canDownload =
           !_resultIsNote &&
