@@ -29,10 +29,8 @@ import {
   isCompletedDecodeResult,
   normalizeDecodeResult,
 } from "../scanner/scanDecoderResult";
-import {
-  buildGifDecodeMetrics,
-  type GifDecodeMetrics,
-} from "./gifDecoderPerf";
+import { buildGifDecodeMetrics } from "./gifDecoderPerf";
+import GifDecodeResultCard from "./GifDecodeResultCard";
 
 interface DecoderStats {
   totalFrames: number;
@@ -60,7 +58,6 @@ const GifDecoder: React.FC = () => {
   const [result, setResult] = useState<{
     filename: string;
     data: Uint8Array;
-    metrics: GifDecodeMetrics;
   } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -255,15 +252,19 @@ const GifDecoder: React.FC = () => {
               const duration = performance.now() - startTime;
               const processedFrames = Math.min(frameIndex + 1, frames.length);
               const detectedQrCount = qrDetected + batchQrDetected;
-              setResult({
-                filename: decodeResult.filename,
-                data: decodeResult.data,
-                metrics: buildGifDecodeMetrics({
+              // Perf numbers stay in the logs; the result card only shows
+              // the file, like the mobile app.
+              logger.info('GIF decode metrics', {
+                ...buildGifDecodeMetrics({
                   processedFrames,
                   qrDetected: detectedQrCount,
                   wallTimeMs: duration,
                   workerDecodeTimeMs,
                 }),
+              });
+              setResult({
+                filename: decodeResult.filename,
+                data: decodeResult.data,
               });
               setStatus(t('decoder.decodingComplete'));
               decodingComplete = true;
@@ -516,81 +517,13 @@ const GifDecoder: React.FC = () => {
 
         {/* Result - matches mobile result Container */}
         {result && (
-          <div className="airqr-liquid-card rounded-[34px] p-5">
-            <div className="flex flex-col items-center gap-4">
-              <Icon name="check_circle" className="text-5xl text-[var(--airqr-success-text)]" />
-              <p className="text-lg font-bold text-[var(--airqr-text-primary)]">{t('decoder.decodingComplete')}</p>
-              <p className="text-[var(--airqr-text-secondary)]">{displayFilename}</p>
-              <p className="text-[var(--airqr-text-muted)]">{formatBytes(result.data.length)}</p>
-              {decodedNoteContent ? (
-                <div className="airqr-liquid-subcard w-full rounded-[24px] p-4 text-left">
-                  <pre className="whitespace-pre-wrap break-words font-mono text-sm leading-6 text-[var(--airqr-text-primary)]">
-                    {decodedNoteContent}
-                  </pre>
-                </div>
-              ) : null}
-              <div className="grid grid-cols-2 gap-2 w-full text-center">
-                <div className="airqr-liquid-subcard rounded-[20px] px-3 py-2">
-                  <p className="text-[11px] uppercase tracking-wide text-[var(--airqr-text-muted)]">
-                    {t('decoder.measuredWallTimeLabel')}
-                  </p>
-                  <p className="text-sm font-semibold text-[var(--airqr-text-primary)]">
-                    {t('decoder.measuredWallTimeValue', {
-                      seconds: (result.metrics.wallTimeMs / 1000).toFixed(2),
-                    })}
-                  </p>
-                </div>
-                <div className="airqr-liquid-subcard rounded-[20px] px-3 py-2">
-                  <p className="text-[11px] uppercase tracking-wide text-[var(--airqr-text-muted)]">
-                    {t('decoder.measuredWorkerTimeLabel')}
-                  </p>
-                  <p className="text-sm font-semibold text-[var(--airqr-text-primary)]">
-                    {t('decoder.measuredWorkerTimeValue', {
-                      seconds: (result.metrics.workerDecodeTimeMs / 1000).toFixed(2),
-                    })}
-                  </p>
-                </div>
-                <div className="airqr-liquid-subcard rounded-[20px] px-3 py-2">
-                  <p className="text-[11px] uppercase tracking-wide text-[var(--airqr-text-muted)]">
-                    {t('decoder.measuredFramesPerSecondLabel')}
-                  </p>
-                  <p className="text-sm font-semibold text-[var(--airqr-text-primary)]">
-                    {t('decoder.measuredFramesPerSecondValue', {
-                      fps: result.metrics.framesPerSecond.toFixed(1),
-                    })}
-                  </p>
-                </div>
-                <div className="airqr-liquid-subcard rounded-[20px] px-3 py-2">
-                  <p className="text-[11px] uppercase tracking-wide text-[var(--airqr-text-muted)]">
-                    {t('decoder.measuredQrDetectionsLabel')}
-                  </p>
-                  <p className="text-sm font-semibold text-[var(--airqr-text-primary)]">
-                    {t('decoder.measuredQrDetectionsValue', {
-                      count: result.metrics.qrDetected,
-                    })}
-                  </p>
-                </div>
-              </div>
-              <div className="flex flex-wrap items-center justify-center gap-3">
-                {decodedNoteContent ? (
-                  <button
-                    onClick={copyDecodedNote}
-                    className="airqr-action-button airqr-action-button-accent flex items-center gap-2 rounded-full px-6 py-3 font-bold transition-colors"
-                  >
-                    <Icon name="content_copy" />
-                    {t('scanner.copyToClipboard')}
-                  </button>
-                ) : null}
-                <button
-                  onClick={downloadResult}
-                  className="airqr-primary-button flex items-center gap-2 rounded-full px-8 py-3 font-bold transition-colors"
-                >
-                  <Icon name="save" />
-                  {t('decoder.saveFile')}
-                </button>
-              </div>
-            </div>
-          </div>
+          <GifDecodeResultCard
+            filename={displayFilename ?? result.filename}
+            sizeBytes={result.data.length}
+            noteContent={decodedNoteContent}
+            onSave={downloadResult}
+            onCopyNote={copyDecodedNote}
+          />
         )}
       </div>
     </div>
