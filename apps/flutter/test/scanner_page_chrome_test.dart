@@ -5,6 +5,7 @@ import 'package:airqr_mobile/l10n/app_localizations.dart';
 import 'package:airqr_mobile/airqr_icon.dart';
 import 'package:airqr_mobile/airqr_theme.dart';
 import 'package:airqr_mobile/scanner_session_progress.dart';
+import 'package:airqr_mobile/app/nav_insets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -789,7 +790,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byKey(const Key('scanner_help_scroll')), findsOneWidget);
-    expect(find.text('Got it').hitTestable(), findsOneWidget);
+    expect(
+      find.byKey(const Key('scanner_help_close_button')).hitTestable(),
+      findsOneWidget,
+    );
     expect(tester.takeException(), isNull);
   });
 
@@ -825,14 +829,40 @@ void main() {
     expect(find.text('Encore 2 QR uniques'), findsOneWidget);
   });
 
+  testWidgets('scanner stats use the web translucent panel and tiles', (
+    tester,
+  ) async {
+    await tester.pumpWidget(wrapApp(buildOverlay()));
+
+    final panel = tester.widget<Container>(
+      find.byKey(const Key('scanner_stats_panel')),
+    );
+    final panelDecoration = panel.decoration! as BoxDecoration;
+    // Web: rounded-[28px] border-white/10 bg-black/60.
+    expect(panelDecoration.color, Colors.black.withValues(alpha: 0.6));
+    expect(panelDecoration.borderRadius, BorderRadius.circular(28));
+    expect(
+      panelDecoration.border,
+      Border.all(color: Colors.white.withValues(alpha: 0.1)),
+    );
+
+    final tile = tester.widget<Container>(
+      find.byKey(const Key('scanner_stat_tile')).first,
+    );
+    final tileDecoration = tile.decoration! as BoxDecoration;
+    // Web: rounded-[18px] bg-white/5.
+    expect(tileDecoration.color, Colors.white.withValues(alpha: 0.05));
+    expect(tileDecoration.borderRadius, BorderRadius.circular(18));
+  });
+
   testWidgets('scanner telemetry uses accessible text color roles', (
     tester,
   ) async {
     await tester.pumpWidget(wrapApp(buildOverlay()));
 
     final scanned = tester.widget<Text>(find.text('Scanned'));
-    final scannedContext = tester.element(find.text('Scanned'));
-    expect(scanned.style?.color, AirQrTheme.textSecondary(scannedContext));
+    // Web: text-white/45 over the camera, whatever the theme.
+    expect(scanned.style?.color, Colors.white.withValues(alpha: 0.45));
     expect(scanned.style?.fontFamily, 'Manrope');
 
     final scannedValue = tester.widget<Text>(
@@ -1566,23 +1596,85 @@ void main() {
       findsOneWidget,
     );
 
-    await tester.tap(find.text('Got it'));
+    expect(find.text('Got it'), findsNothing);
+    await tester.tap(find.text('Close'));
     await tester.pumpAndSettle();
 
     expect(find.text('Scanning Tips'), findsNothing);
   });
 
-  testWidgets('showScannerCameraSelectorSheet uses AirQR icon styling', (
+  testWidgets('scanner help matches the web dialog and clears the nav', (
     tester,
   ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(402, 874);
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      wrapApp(
+        AirQrNavInsets(
+          bottomClearance: 110,
+          child: Builder(
+            builder: (context) => ElevatedButton(
+              onPressed: () => showScannerHelpDialog(context),
+              child: const Text('Open'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+
+    // Round close icon in the header, like the web dialog.
+    final closeIcon = find.byKey(const Key('scanner_help_close_icon'));
+    expect(closeIcon, findsOneWidget);
+    expect(tester.getSize(closeIcon), const Size(32, 32));
+    expect(find.byKey(const Key('scanner_help_tip_card')), findsNWidgets(4));
+    expect(
+      tester.getRect(find.byKey(const Key('scanner_help_close_button'))).bottom,
+      lessThanOrEqualTo(874 - 110),
+    );
+
+    await tester.tap(closeIcon);
+    await tester.pumpAndSettle();
+    expect(find.text('Scanning Tips'), findsNothing);
+  });
+
+  testWidgets('camera selector drops down at the top like the web picker', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(402, 874);
+    addTearDown(tester.view.reset);
+    String? picked;
+
     await tester.pumpWidget(
       wrapApp(
         Builder(
           builder: (context) => ElevatedButton(
             onPressed: () => showScannerCameraSelectorSheet(
               context,
-              onSelectBackCamera: () {},
-              onSelectFrontCamera: () {},
+              choices: <ScannerCameraChoice>[
+                ScannerCameraChoice(
+                  id: 'ultra',
+                  label: 'Ultra wide (0.5x)',
+                  selected: false,
+                  onSelect: () => picked = 'ultra',
+                ),
+                ScannerCameraChoice(
+                  id: 'back',
+                  label: 'Wide (1x)',
+                  selected: true,
+                  onSelect: () => picked = 'back',
+                ),
+                ScannerCameraChoice(
+                  id: 'front',
+                  label: 'Front Camera',
+                  selected: false,
+                  onSelect: () => picked = 'front',
+                ),
+              ],
             ),
             child: const Text('Open cameras'),
           ),
@@ -1594,17 +1686,24 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Select Camera'), findsOneWidget);
+    final panel = find.byKey(const Key('scanner_camera_picker_panel'));
+    expect(tester.getRect(panel).top, lessThan(874 / 2));
+    expect(find.byType(BottomSheet), findsNothing);
+    final backRow = find.byKey(const Key('scanner_camera_option_back'));
     expect(
-      find.byWidgetPredicate(
-        (widget) => widget is AirQrIcon && widget.name == 'photo_camera_back',
+      find.descendant(
+        of: backRow,
+        matching: find.byWidgetPredicate(
+          (widget) => widget is AirQrIcon && widget.name == 'check',
+        ),
       ),
       findsOneWidget,
     );
-    expect(
-      find.byWidgetPredicate(
-        (widget) => widget is AirQrIcon && widget.name == 'photo_camera_front',
-      ),
-      findsOneWidget,
-    );
+
+    expect(find.text('Ultra wide (0.5x)'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('scanner_camera_option_front')));
+    await tester.pumpAndSettle();
+    expect(picked, 'front');
+    expect(panel, findsNothing);
   });
 }

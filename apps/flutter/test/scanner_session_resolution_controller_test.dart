@@ -46,8 +46,12 @@ void main() {
       },
     );
 
+    // Scanning the same animated QR again (e.g. the same GIF shown on the
+    // PC) used to be silently ignored: the file still completed but the live
+    // counters and the "Scanned in" timer stayed empty on the first scan
+    // after launch. History de-duplicates by serverId, so a rescan is safe.
     test(
-      'resolve skips sessions already present in local scanned history',
+      'resolve treats a code already in scanned history as a live rescan',
       () async {
         var removedSessionId = '';
         final controller = ScannerSessionResolutionController(
@@ -72,10 +76,10 @@ void main() {
           ignoredCompletedSessionIds: <String>{},
         );
 
-        expect(result.sessionId, isNull);
-        expect(result.skipSession, isTrue);
-        expect(result.ignoredCompletedSessionIds, contains('scan-2'));
-        expect(removedSessionId, 'scan-2');
+        expect(result.sessionId, 'scan-2');
+        expect(result.skipSession, isFalse);
+        expect(result.ignoredCompletedSessionIds, isNot(contains('scan-2')));
+        expect(removedSessionId, isEmpty);
       },
     );
 

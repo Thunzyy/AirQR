@@ -3,6 +3,7 @@ import 'dart:ui' show SemanticsAction, Tristate;
 import 'package:airqr_mobile/airqr_icon.dart';
 import 'package:airqr_mobile/airqr_theme.dart';
 import 'package:airqr_mobile/app/app_shell.dart';
+import 'package:airqr_mobile/app/nav_insets.dart';
 import 'package:airqr_mobile/l10n/app_localizations.dart';
 import 'package:airqr_mobile/scanner_result_view.dart';
 import 'package:flutter/material.dart';
@@ -185,32 +186,61 @@ void main() {
     expect(titleRect.right, lessThanOrEqualTo(closeRect.left));
   });
 
-  testWidgets('ScannerResultPreview outlines its container outside content', (
+  testWidgets('ScannerResultPreview uses the web icon tile for files', (
     tester,
   ) async {
     await tester.pumpWidget(
       wrapApp(
-        const ScannerResultPreview(
-          filename: 'archive.zip',
-          previewPath: null,
-          primaryColor: AirQrTheme.accentBlue,
-          successColor: AirQrTheme.success,
+        const Center(
+          child: ScannerResultPreview(
+            filename: 'archive.zip',
+            previewPath: null,
+            primaryColor: AirQrTheme.accentBlue,
+            successColor: AirQrTheme.success,
+          ),
         ),
       ),
     );
 
-    final previewFinder = find.byKey(const Key('scanner_result_preview'));
-    final preview = tester.widget<Container>(previewFinder);
-    final decoration = preview.decoration! as BoxDecoration;
-    final context = tester.element(previewFinder);
-    expect(decoration.borderRadius, AirQrRadii.panel);
+    // Web: no card around a file icon, only the 128px rounded tile.
+    expect(find.byKey(const Key('scanner_result_preview')), findsNothing);
+    final boxFinder = find.byKey(const Key('scanner_result_icon_box'));
+    expect(tester.getSize(boxFinder), const Size(128, 128));
+    final box = tester.widget<Container>(boxFinder);
+    final decoration = box.decoration! as BoxDecoration;
+    final context = tester.element(boxFinder);
+    expect(decoration.borderRadius, BorderRadius.circular(32));
+    expect(decoration.color, AirQrTheme.navActive(context));
     expect(
       decoration.border,
       Border.all(color: AirQrTheme.controlBorder(context)),
     );
-    expect(decoration.boxShadow, isNull);
-    expect(preview.padding, const EdgeInsets.all(1));
-    expect(preview.clipBehavior, Clip.antiAlias);
+    expect(
+      find.descendant(
+        of: boxFinder,
+        matching: find.byWidgetPredicate(
+          (widget) =>
+              widget is AirQrIcon &&
+              widget.name == 'folder_zip' &&
+              widget.size == 64,
+        ),
+      ),
+      findsOneWidget,
+    );
+
+    // Web badge: -bottom-2 -right-2, emerald-500, 4px card-coloured ring.
+    final badgeFinder = find.byKey(const Key('scanner_result_success_badge'));
+    final boxRect = tester.getRect(boxFinder);
+    final badgeRect = tester.getRect(badgeFinder);
+    expect(badgeRect.right, closeTo(boxRect.right + 8, 0.5));
+    expect(badgeRect.bottom, closeTo(boxRect.bottom + 8, 0.5));
+    final badge = tester.widget<Container>(badgeFinder);
+    final badgeDecoration = badge.decoration! as BoxDecoration;
+    expect(badgeDecoration.color, const Color(0xFF10B981));
+    expect(
+      badgeDecoration.border,
+      Border.all(color: AirQrTheme.card(context), width: 4),
+    );
   });
 
   testWidgets(
@@ -367,5 +397,115 @@ void main() {
     await tester.pump();
 
     expect(copied, isTrue);
+  });
+
+  ScannerResultView fileResult() => ScannerResultView(
+    primaryColor: AirQrTheme.accentBlue,
+    successColor: AirQrTheme.success,
+    filename: 'diagnostic-sites.json',
+    sizeLabel: '611.12 KB',
+    durationLabel: '4.5s',
+    subtitle: null,
+    canDownload: true,
+    isSaving: false,
+    onDownload: () {},
+    onClose: () {},
+  );
+
+  // On device the real font makes "File saved" narrow; the header Stack used
+  // to shrink to the title and pull the back/close actions toward the middle.
+  testWidgets('ScannerResultView header actions sit at the screen edges', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(900, 844);
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(wrapApp(fileResult()));
+
+    final back = find.byKey(const Key('scanner_result_back_button'));
+    final close = find.byKey(const Key('scanner_result_close_button'));
+    expect(tester.getRect(back).left, closeTo(12, 0.5));
+    expect(tester.getRect(close).right, closeTo(900 - 12, 0.5));
+  });
+
+  testWidgets('ScannerResultView back button matches the web round button', (
+    tester,
+  ) async {
+    await tester.pumpWidget(wrapApp(fileResult()));
+
+    final back = find.byKey(const Key('scanner_result_back_button'));
+    expect(tester.getSize(back), const Size(46, 46));
+    final button = tester.widget<IconButton>(back);
+    final context = tester.element(back);
+    expect(
+      button.style?.backgroundColor?.resolve(<WidgetState>{}),
+      AirQrTheme.backSurface(context),
+    );
+    expect(button.style?.shape?.resolve(<WidgetState>{}), isA<CircleBorder>());
+  });
+
+  testWidgets('ScannerResultView keeps its actions above the app navigation', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(402, 874);
+    addTearDown(tester.view.reset);
+    const navClearance = 110.0;
+
+    await tester.pumpWidget(
+      wrapApp(
+        AirQrNavInsets(bottomClearance: navClearance, child: fileResult()),
+      ),
+    );
+
+    final navTop = 874 - navClearance;
+    expect(
+      tester
+          .getRect(find.byKey(const Key('scanner_result_download_button')))
+          .bottom,
+      lessThanOrEqualTo(navTop),
+    );
+    expect(
+      tester.getRect(find.text('Scan again')).bottom,
+      lessThanOrEqualTo(navTop),
+    );
+  });
+
+  testWidgets('ScannerResultView uses the web title and scan again text', (
+    tester,
+  ) async {
+    await tester.pumpWidget(wrapApp(fileResult()));
+
+    expect(find.text('Scan Result'), findsOneWidget);
+    expect(find.text('Scan again'), findsOneWidget);
+    expect(find.text('File saved'), findsNothing);
+  });
+
+  testWidgets('scan duration reads like the web', (tester) async {
+    late String english;
+    late String french;
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Builder(
+          builder: (context) {
+            english = formatScanDuration(
+              lookupAppLocalizations(const Locale('en')),
+              4.51,
+            );
+            french = formatScanDuration(
+              lookupAppLocalizations(const Locale('fr')),
+              4.51,
+            );
+            return const SizedBox();
+          },
+        ),
+      ),
+    );
+
+    expect(english, 'Scanned in 4.5s');
+    expect(french, 'Scanné en 4.5s');
   });
 }

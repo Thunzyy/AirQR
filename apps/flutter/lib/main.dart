@@ -38,6 +38,7 @@ import 'scanner_resume_flow_controller.dart';
 import 'scanner_resume_replay_controller.dart';
 import 'scanner_result_download_controller.dart';
 import 'scanner_result_view.dart';
+import 'scanner_standard_lens.dart';
 import 'scanner_session_progress.dart';
 import 'scanner_session_resolution_controller.dart';
 import 'scanner_settings_controller.dart';
@@ -255,6 +256,8 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
 
   String? _currentScanId;
   String? _rescanAllowedSessionId;
+  // iPhone back lens (0.5x / 1x / 2x), kept across camera restarts.
+  final IosLensState _iosLens = IosLensState();
   String? _currentFilename;
   int _receivedPackets = 0; // Track received packets from decoder
   int _expectedPackets = 0; // Track expected packets from decoder
@@ -1179,6 +1182,7 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
           disposeController: (existingController) =>
               existingController.dispose(),
           createController: () => _currentSettings.createController(
+            iosLens: _iosLens,
             facing:
                 _preferredMobileCameraFacing ==
                     MobileCameraFacingPreference.front
@@ -1201,6 +1205,59 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
 
   final _scannerOperations = ScannerOperationController();
   Object? _remoteProgressRequestToken;
+
+  /// Front/back on Android; on iPhone the back camera is offered per lens
+  /// (0.5x only when the device has an ultra-wide lens).
+  List<ScannerCameraChoice> _mobileCameraChoices(AppLocalizations l10n) {
+    final isFront = controller?.value.cameraDirection == CameraFacing.front;
+    final front = ScannerCameraChoice(
+      id: 'front',
+      label: l10n.scanner_frontCamera,
+      selected: isFront,
+      onSelect: () => unawaited(_selectMobileCamera(CameraFacing.front)),
+    );
+    if (kIsWeb || !Platform.isIOS) {
+      return <ScannerCameraChoice>[
+        ScannerCameraChoice(
+          id: 'back',
+          label: l10n.scanner_backCamera,
+          selected: !isFront,
+          onSelect: () => unawaited(_selectMobileCamera(CameraFacing.back)),
+        ),
+        front,
+      ];
+    }
+    ScannerCameraChoice lens(IosBackLens value, String id, String label) =>
+        ScannerCameraChoice(
+          id: id,
+          label: label,
+          selected: !isFront && _iosLens.lens == value,
+          onSelect: () => unawaited(_selectIosBackLens(value)),
+        );
+    return <ScannerCameraChoice>[
+      if (_iosLens.hasUltraWide)
+        lens(IosBackLens.ultraWide, 'ultra_wide', l10n.scanner_lensUltraWide),
+      lens(IosBackLens.wide, 'back', l10n.scanner_lensWide),
+      lens(IosBackLens.zoom2x, 'zoom_2x', l10n.scanner_lensZoom2x),
+      front,
+    ];
+  }
+
+  Future<void> _selectIosBackLens(IosBackLens value) async {
+    _iosLens.lens = value;
+    final activeController = controller;
+    if (activeController == null) return;
+    if (activeController.value.cameraDirection == CameraFacing.front) {
+      // The lens is applied when the back camera starts.
+      await activeController.switchCamera();
+      return;
+    }
+    try {
+      await applyIosBackLens(activeController, _iosLens);
+    } catch (error) {
+      debugPrint('[SCANNER] Lens change failed: $error');
+    }
+  }
 
   Future<void> _selectMobileCamera(CameraFacing facing) async {
     final activeController = controller;
@@ -1594,14 +1651,6 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
         sourcePath: outcome.sourcePath,
       );
       _resultSavedPath = successUpdate.resultSavedPath;
-
-      final savedPath = outcome.savedPath;
-      if (mounted && !_isDisposed && savedPath != null) {
-        final l10n = AppLocalizations.of(context)!;
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(l10n.decoder_fileSaved)));
-      }
     } catch (e) {
       if (mounted && !_isDisposed) {
         final l10n = AppLocalizations.of(context)!;
@@ -1664,7 +1713,10 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
           ? formatBytes(_resultFileSizeBytes!)
           : null;
       final durationLabel = _resultDurationSeconds > 0
-          ? '${_resultDurationSeconds.toStringAsFixed(1)}s'
+          ? formatScanDuration(
+              AppLocalizations.of(context)!,
+              _resultDurationSeconds,
+            )
           : null;
       final canDownload =
           !_resultIsNote &&
@@ -1784,12 +1836,9 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
                 ? () {
                     showScannerCameraSelectorSheet(
                       context,
-                      onSelectBackCamera: () {
-                        unawaited(_selectMobileCamera(CameraFacing.back));
-                      },
-                      onSelectFrontCamera: () {
-                        unawaited(_selectMobileCamera(CameraFacing.front));
-                      },
+                      choices: _mobileCameraChoices(
+                        AppLocalizations.of(context)!,
+                      ),
                     );
                   }
                 : null,

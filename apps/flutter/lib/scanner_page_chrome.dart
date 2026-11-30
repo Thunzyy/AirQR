@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import 'airqr_icon.dart';
 import 'airqr_theme.dart';
+import 'app/nav_insets.dart';
 import 'l10n/app_localizations.dart';
 import 'scanner_session_progress.dart';
 
@@ -563,9 +564,14 @@ class _ScannerChromeOverlayState extends State<ScannerChromeOverlay> {
                       Container(
                         key: const Key('scanner_stats_panel'),
                         padding: const EdgeInsets.all(12),
+                        // Same translucent panel as the web scanner
+                        // (bg-black/60, border-white/10, rounded-[28px]).
                         decoration: BoxDecoration(
-                          color: AirQrTheme.navSurface(context),
-                          borderRadius: BorderRadius.circular(18),
+                          color: Colors.black.withValues(alpha: 0.6),
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.1),
+                          ),
+                          borderRadius: BorderRadius.circular(28),
                           boxShadow: [
                             BoxShadow(
                               color: Colors.black.withValues(alpha: 0.2),
@@ -1485,133 +1491,293 @@ class _ScannerChunkMetricTile extends StatelessWidget {
   }
 }
 
+/// One entry of the camera picker (a camera or, on iPhone, a back lens).
+class ScannerCameraChoice {
+  final String id;
+  final String label;
+  final bool selected;
+  final VoidCallback onSelect;
+
+  const ScannerCameraChoice({
+    required this.id,
+    required this.label,
+    required this.selected,
+    required this.onSelect,
+  });
+}
+
+/// Camera picker that drops down under the top controls, like the web app
+/// (not a bottom sheet).
 Future<void> showScannerCameraSelectorSheet(
   BuildContext context, {
-  required VoidCallback onSelectBackCamera,
-  required VoidCallback onSelectFrontCamera,
+  required List<ScannerCameraChoice> choices,
 }) {
-  return showModalBottomSheet<void>(
+  final topInset = MediaQuery.paddingOf(context).top;
+  final l10n = AppLocalizations.of(context);
+  return showGeneralDialog<void>(
     context: context,
-    backgroundColor: AirQrTheme.card(context),
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-    ),
-    builder: (context) {
-      final l10n = AppLocalizations.of(context);
-      return Container(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              l10n?.scanner_selectCamera ?? 'Select Camera',
-              style: AirQrTypography.of(context).compactStatus.copyWith(
-                color: AirQrTheme.textSecondary(context),
-                fontWeight: FontWeight.w600,
+    barrierDismissible: true,
+    barrierLabel: l10n?.common_close ?? 'Close',
+    barrierColor: Colors.transparent,
+    transitionDuration: const Duration(milliseconds: 140),
+    pageBuilder: (dialogContext, _, _) {
+      return Stack(
+        children: [
+          Positioned(
+            top: topInset + 64,
+            left: 12,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: math.min(
+                  340,
+                  MediaQuery.sizeOf(dialogContext).width - 24,
+                ),
+              ),
+              child: Material(
+                key: const Key('scanner_camera_picker_panel'),
+                color: AirQrTheme.card(dialogContext),
+                elevation: 12,
+                shadowColor: Colors.black54,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(24),
+                  side: BorderSide(
+                    color: AirQrTheme.controlBorder(dialogContext),
+                  ),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: IntrinsicWidth(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(18, 14, 18, 10),
+                        child: Text(
+                          l10n?.scanner_selectCamera ?? 'Select Camera',
+                          style: AirQrTypography.of(dialogContext).compactStatus
+                              .copyWith(
+                                color: AirQrTheme.textSecondary(dialogContext),
+                                fontWeight: FontWeight.w600,
+                              ),
+                        ),
+                      ),
+                      Divider(
+                        height: 1,
+                        color: AirQrTheme.divider(dialogContext),
+                      ),
+                      for (final choice in choices)
+                        _ScannerCameraOption(
+                          key: Key('scanner_camera_option_${choice.id}'),
+                          label: choice.label,
+                          selected: choice.selected,
+                          onTap: () {
+                            Navigator.of(dialogContext).pop();
+                            choice.onSelect();
+                          },
+                        ),
+                    ],
+                  ),
+                ),
               ),
             ),
-            const SizedBox(height: 12),
-            ListTile(
-              leading: AirQrIcon(
-                'photo_camera_back',
-                color: AirQrTheme.textPrimary(context),
-              ),
-              title: Text(
-                l10n?.scanner_backCamera ?? 'Back Camera',
-                style: TextStyle(color: AirQrTheme.textPrimary(context)),
-              ),
-              onTap: () {
-                Navigator.pop(context);
-                onSelectBackCamera();
-              },
-            ),
-            ListTile(
-              leading: AirQrIcon(
-                'photo_camera_front',
-                color: AirQrTheme.textPrimary(context),
-              ),
-              title: Text(
-                l10n?.scanner_frontCamera ?? 'Front Camera',
-                style: TextStyle(color: AirQrTheme.textPrimary(context)),
-              ),
-              onTap: () {
-                Navigator.pop(context);
-                onSelectFrontCamera();
-              },
-            ),
-          ],
-        ),
+          ),
+        ],
       );
     },
   );
 }
 
+class _ScannerCameraOption extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _ScannerCameraOption({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final foreground = AirQrTheme.textPrimary(context);
+    return Material(
+      color: selected
+          ? AirQrTheme.accentBlue.withValues(alpha: 0.28)
+          : Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+            child: Row(
+              children: [
+                AirQrIcon('photo_camera', size: 22, color: foreground),
+                const SizedBox(width: 14),
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: foreground,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 24),
+                if (selected)
+                  AirQrIcon(
+                    'check',
+                    size: 22,
+                    color: AirQrTheme.accentText(context),
+                  )
+                else
+                  const SizedBox(width: 22),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Scanning tips, laid out like the web dialog: title with a round close
+/// icon, one card per tip, and a full-width Close button kept above the
+/// floating bottom navigation.
 Future<void> showScannerHelpDialog(BuildContext context) {
+  final navClearance = AirQrNavInsets.bottomClearanceOf(context);
   return showDialog<void>(
     context: context,
     builder: (context) {
       final l10n = AppLocalizations.of(context);
-      return AlertDialog(
-        backgroundColor: AirQrTheme.card(context),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: Text(
-          l10n?.scanner_helpTitle ?? 'Scanning Tips',
-          style: TextStyle(
-            color: AirQrTheme.textPrimary(context),
-            fontWeight: FontWeight.bold,
-          ),
+      final tips = <(String, String, String)>[
+        (
+          'qr_code_scanner',
+          l10n?.scanner_helpTip_positioning ?? 'Positioning',
+          l10n?.scanner_helpTip_positioningDesc ??
+              'Keep the QR code centered and fully visible in the frame',
         ),
-        content: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxHeight: MediaQuery.sizeOf(context).height * 0.55,
-          ),
-          child: SingleChildScrollView(
-            key: const Key('scanner_help_scroll'),
+        (
+          'light_mode',
+          l10n?.scanner_helpTip_lighting ?? 'Lighting',
+          l10n?.scanner_helpTip_lightingDesc ??
+              'Ensure good lighting for best results',
+        ),
+        (
+          'flashlight_on',
+          l10n?.scanner_helpTip_torch ?? 'Torch',
+          l10n?.scanner_helpTip_torchDesc ??
+              'Use the torch in low-light conditions',
+        ),
+        (
+          'speed',
+          l10n?.scanner_helpTip_speed ?? 'Speed',
+          l10n?.scanner_helpTip_speedDesc ??
+              'Hold steady while scanning animated QR codes',
+        ),
+      ];
+      final closeLabel = l10n?.common_close ?? 'Close';
+      return Dialog(
+        backgroundColor: AirQrTheme.card(context),
+        insetPadding: EdgeInsets.fromLTRB(
+          16,
+          16,
+          16,
+          navClearance > 0 ? navClearance + 16 : 24,
+        ),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(28),
+          side: BorderSide(color: AirQrTheme.controlBorder(context)),
+        ),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 384),
+          child: Padding(
+            padding: const EdgeInsets.all(24),
             child: Column(
               mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _ScannerHelpTip(
-                  iconName: 'qr_code_scanner',
-                  title: l10n?.scanner_helpTip_positioning ?? 'Positioning',
-                  description:
-                      l10n?.scanner_helpTip_positioningDesc ??
-                      'Keep the QR code centered and fully visible in the frame',
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        l10n?.scanner_helpTitle ?? 'Scanning Tips',
+                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                          color: AirQrTheme.textPrimary(context),
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      key: const Key('scanner_help_close_icon'),
+                      tooltip: closeLabel,
+                      onPressed: Navigator.of(context).pop,
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints.tightFor(
+                        width: 32,
+                        height: 32,
+                      ),
+                      style: IconButton.styleFrom(
+                        backgroundColor: AirQrTheme.actionSurface(context),
+                        foregroundColor: AirQrTheme.textPrimary(context),
+                        shape: const CircleBorder(),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      icon: AirQrIcon(
+                        'close',
+                        size: 20,
+                        color: AirQrTheme.textPrimary(context),
+                      ),
+                    ),
+                  ],
                 ),
-                SizedBox(height: 12),
-                _ScannerHelpTip(
-                  iconName: 'light_mode',
-                  title: l10n?.scanner_helpTip_lighting ?? 'Lighting',
-                  description:
-                      l10n?.scanner_helpTip_lightingDesc ??
-                      'Ensure good lighting for best results',
+                const SizedBox(height: 16),
+                Flexible(
+                  child: SingleChildScrollView(
+                    key: const Key('scanner_help_scroll'),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        for (var i = 0; i < tips.length; i++) ...[
+                          if (i > 0) const SizedBox(height: 16),
+                          _ScannerHelpTip(
+                            iconName: tips[i].$1,
+                            title: tips[i].$2,
+                            description: tips[i].$3,
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
                 ),
-                SizedBox(height: 12),
-                _ScannerHelpTip(
-                  iconName: 'flashlight_on',
-                  title: l10n?.scanner_helpTip_torch ?? 'Torch',
-                  description:
-                      l10n?.scanner_helpTip_torchDesc ??
-                      'Use the torch in low-light conditions',
-                ),
-                SizedBox(height: 12),
-                _ScannerHelpTip(
-                  iconName: 'speed',
-                  title: l10n?.scanner_helpTip_speed ?? 'Speed',
-                  description:
-                      l10n?.scanner_helpTip_speedDesc ??
-                      'Hold steady while scanning animated QR codes',
+                const SizedBox(height: 20),
+                SizedBox(
+                  height: 52,
+                  child: ElevatedButton(
+                    key: const Key('scanner_help_close_button'),
+                    onPressed: Navigator.of(context).pop,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AirQrTheme.primaryButtonSurface(context),
+                      foregroundColor: AirQrTheme.primaryButtonForeground(
+                        context,
+                      ),
+                      shape: const StadiumBorder(),
+                    ),
+                    child: Text(
+                      closeLabel,
+                      style: AirQrTypography.of(context).primaryAction,
+                    ),
+                  ),
                 ),
               ],
             ),
           ),
         ),
-        actions: [
-          TextButton(
-            onPressed: Navigator.of(context).pop,
-            child: Text(l10n?.scanner_helpConfirm ?? 'Got it'),
-          ),
-        ],
       );
     },
   );
@@ -1630,43 +1796,56 @@ class _ScannerHelpTip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Container(
-          padding: const EdgeInsets.all(8),
-          decoration: BoxDecoration(
-            color: AirQrTheme.accentBlue.withValues(alpha: 0.2),
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: AirQrIcon(
-            iconName,
-            color: AirQrTheme.accentText(context),
-            size: 20,
-          ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                title,
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  color: AirQrTheme.textPrimary(context),
-                ),
+    return Container(
+      key: const Key('scanner_help_tip_card'),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AirQrTheme.subcardSurface(context),
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: AirQrTheme.iconSurface(context),
+              shape: BoxShape.circle,
+            ),
+            child: Center(
+              child: AirQrIcon(
+                iconName,
+                color: AirQrTheme.accentText(context),
+                size: 20,
               ),
-              const SizedBox(height: 2),
-              Text(
-                description,
-                style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                  color: AirQrTheme.textSecondary(context),
-                ),
-              ),
-            ],
+            ),
           ),
-        ),
-      ],
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                    color: AirQrTheme.textPrimary(context),
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  description,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: AirQrTheme.textSecondary(context),
+                    height: 1.6,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -1804,11 +1983,13 @@ class _ScannerStatCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Web tiles: bg-white/5, rounded-[18px], label text-white/45.
     return Container(
+      key: const Key('scanner_stat_tile'),
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
       decoration: BoxDecoration(
-        color: AirQrTheme.navActive(context),
-        borderRadius: BorderRadius.circular(12),
+        color: Colors.white.withValues(alpha: 0.05),
+        borderRadius: BorderRadius.circular(18),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -1816,7 +1997,7 @@ class _ScannerStatCard extends StatelessWidget {
           Text(
             label,
             style: AirQrTypography.of(context).compactStatus.copyWith(
-              color: AirQrTheme.textSecondary(context),
+              color: Colors.white.withValues(alpha: 0.45),
               fontWeight: FontWeight.w700,
               letterSpacing: 0.6,
             ),

@@ -322,6 +322,9 @@
   "scanner_chunkMissing": "Missing",
   "scanner_backCamera": "Back Camera",
   "scanner_frontCamera": "Front Camera",
+  "scanner_lensUltraWide": "Ultra wide (0.5x)",
+  "scanner_lensWide": "Wide (1x)",
+  "scanner_lensZoom2x": "Zoom (2x)",
   "scanner_helpConfirm": "Got it",
   "scanner_currentChunk": "Chunk {current}/{total}",
   "@scanner_currentChunk": {
@@ -364,6 +367,16 @@
   },
   "scanner_paused": "Paused",
   "scanner_scanAnother": "Scan Another",
+  "scanner_scanAgain": "Scan again",
+  "scanner_resultTitle": "Scan Result",
+  "scanner_scannedIn": "Scanned in {seconds}s",
+  "@scanner_scannedIn": {
+    "placeholders": {
+      "seconds": {
+        "type": "String"
+      }
+    }
+  },
   "scanner_resumingWithPackets": "Resuming scan... ({count} packets loaded)",
   "@scanner_resumingWithPackets": {
     "placeholders": {

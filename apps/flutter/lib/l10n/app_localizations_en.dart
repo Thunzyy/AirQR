@@ -655,6 +655,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get scanner_frontCamera => 'Front Camera';
 
   @override
+  String get scanner_lensUltraWide => 'Ultra wide (0.5x)';
+
+  @override
+  String get scanner_lensWide => 'Wide (1x)';
+
+  @override
+  String get scanner_lensZoom2x => 'Zoom (2x)';
+
+  @override
   String get scanner_helpConfirm => 'Got it';
 
   @override
@@ -738,6 +747,17 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get scanner_scanAnother => 'Scan Another';
+
+  @override
+  String get scanner_scanAgain => 'Scan again';
+
+  @override
+  String get scanner_resultTitle => 'Scan Result';
+
+  @override
+  String scanner_scannedIn(String seconds) {
+    return 'Scanned in ${seconds}s';
+  }
 
   @override
   String scanner_resumingWithPackets(int count) {

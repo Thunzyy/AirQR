@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../decoder_page.dart';
@@ -10,6 +12,7 @@ import '../resume_service.dart';
 import '../settings_page.dart';
 import '../widgets/airqr_press_feedback.dart';
 import 'app_preferences.dart';
+import 'nav_insets.dart';
 
 typedef ScannerPageBuilder =
     Widget Function({
@@ -255,6 +258,11 @@ class _MainPageState extends State<MainPage> {
       children: pages,
     );
     final settingsActive = _currentIndex == 4;
+    // Same geometry as AirQrBottomNav: its height plus the bottom inset its
+    // SafeArea keeps (device inset, at least 14).
+    final navClearance =
+        _airQrBottomNavHeight(context) +
+        math.max(MediaQuery.viewPaddingOf(context).bottom, 14.0);
 
     return Scaffold(
       extendBody: true,
@@ -264,7 +272,7 @@ class _MainPageState extends State<MainPage> {
       body: MediaQuery.removePadding(
         context: context,
         removeBottom: true,
-        child: pageStack,
+        child: AirQrNavInsets(bottomClearance: navClearance, child: pageStack),
       ),
       // Keep the navigation mounted at the screen bottom. The system keyboard
       // covers it without an extra hide/show transition or layout change.

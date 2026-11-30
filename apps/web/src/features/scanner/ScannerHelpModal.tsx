@@ -78,16 +78,19 @@ const ScannerHelpModal: React.FC<ScannerHelpModalProps> = ({
   }
 
   return (
-    <div className="absolute inset-0 z-50 flex items-center justify-center bg-[rgb(11_20_31/0.62)] backdrop-blur-sm animate-fade-in">
+    // Bottom padding is the same clearance the scanner bottom overlay uses for
+    // the floating BottomNav, so the dialog (and its Close button) never sits
+    // underneath it on phones; the tips list scrolls when space runs out.
+    <div className="absolute inset-0 z-50 flex items-center justify-center bg-[rgb(11_20_31/0.62)] px-4 pt-[calc(env(safe-area-inset-top,0px)+1rem)] pb-[calc(env(safe-area-inset-bottom,0px)+7rem)] backdrop-blur-sm animate-fade-in">
       <div
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
         onKeyDown={handleKeyDown}
-        className="airqr-card mx-4 max-h-[80vh] w-full max-w-sm overflow-y-auto p-6"
+        className="airqr-card flex max-h-full w-full max-w-sm flex-col p-6"
       >
-        <div className="flex items-center justify-between mb-4">
+        <div className="mb-4 flex shrink-0 items-center justify-between">
           <h2 id={titleId} className="text-lg font-semibold text-[var(--airqr-text-primary)]">
             {title}
           </h2>
@@ -100,7 +103,10 @@ const ScannerHelpModal: React.FC<ScannerHelpModalProps> = ({
             <Icon name="close" className="text-[20px]" />
           </button>
         </div>
-        <div className="space-y-4">
+        <div
+          data-testid="scanner-help-tips"
+          className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain"
+        >
           {helpTips.map((tip) => (
             <div key={tip.title} className="airqr-liquid-subcard flex gap-3 rounded-[18px] p-3">
               <div className="airqr-liquid-icon size-10 flex-shrink-0">
@@ -115,7 +121,7 @@ const ScannerHelpModal: React.FC<ScannerHelpModalProps> = ({
         </div>
         <button
           onClick={onClose}
-          className="airqr-primary-button mt-5 w-full rounded-full py-3 font-bold transition-colors"
+          className="airqr-primary-button mt-5 w-full shrink-0 rounded-full py-3 font-bold transition-colors"
         >
           {closeLabel}
         </button>

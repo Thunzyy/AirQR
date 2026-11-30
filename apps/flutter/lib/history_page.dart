@@ -977,42 +977,6 @@ class _HistoryPageState extends State<HistoryPage> with WidgetsBindingObserver {
     await _refresh();
   }
 
-  Future<void> _confirmDelete(String path, String fileName) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: AirQrTheme.card(context),
-        title: Text(
-          AppLocalizations.of(context)!.history_deleteFileTitle,
-          style: TextStyle(color: AirQrTheme.textPrimary(context)),
-        ),
-        content: Text(
-          AppLocalizations.of(context)!.history_deleteFileConfirm(fileName),
-          style: TextStyle(color: AirQrTheme.textSecondary(context)),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(
-              AppLocalizations.of(context)!.common_cancel,
-              style: TextStyle(color: AirQrTheme.textSecondary(context)),
-            ),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(
-              AppLocalizations.of(context)!.common_delete,
-              style: TextStyle(color: AirQrTheme.dangerText(context)),
-            ),
-          ),
-        ],
-      ),
-    );
-    if (confirmed == true) {
-      await _deleteFile(path);
-    }
-  }
-
   void _resumeScan(IncompleteScan scan) {
     widget.onResumeRequested?.call(scan.id);
   }
@@ -1066,18 +1030,7 @@ class _HistoryPageState extends State<HistoryPage> with WidgetsBindingObserver {
       if (!await file.exists()) return;
 
       final name = p.basename(path);
-      final filePath = await saveExistingFileToDevice(
-        sourcePath: path,
-        fileName: name,
-      );
-
-      if (mounted && filePath != null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(AppLocalizations.of(context)!.decoder_fileSaved),
-          ),
-        );
-      }
+      await saveExistingFileToDevice(sourcePath: path, fileName: name);
     } catch (e) {
       debugPrint('Save error: $e');
       if (mounted) {
@@ -1498,10 +1451,7 @@ class _HistoryPageState extends State<HistoryPage> with WidgetsBindingObserver {
                                     ? () => _syncItem(item)
                                     : null,
                                 onSave: () => _saveHistoryItemOnDemand(item),
-                                onDelete: () => _confirmDelete(
-                                  item.path,
-                                  p.basename(item.path),
-                                ),
+                                onDelete: () => _deleteFile(item.path),
                                 onDismissed: () => _deleteFile(item.path),
                                 selectionMode: _selectionMode,
                                 selected: _selectedItemPaths.contains(

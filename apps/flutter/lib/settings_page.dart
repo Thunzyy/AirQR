@@ -853,31 +853,45 @@ class _SettingsPageState extends State<SettingsPage> {
       context,
     ).firstWhere((entry) => entry.section == selectedSection);
 
-    return ListView(
-      key: const Key('settings-detail-list'),
-      padding: EdgeInsets.fromLTRB(
-        16,
-        20,
-        16,
-        keyboardInset > 0
-            ? keyboardInset + 16
-            : settingsBottomNavigationClearance(context),
+    void backToMenu() {
+      setState(() {
+        _selectedSettingsSection = null;
+      });
+    }
+
+    // The back button and title stay pinned while the section scrolls, and
+    // a swipe from the left edge goes back, like an iOS navigation stack.
+    return _SettingsEdgeSwipeBack(
+      onBack: backToMenu,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
+            child: _SettingsDetailHeader(
+              title: selectedEntry.label,
+              textColor: _primaryTextColor,
+              buttonColor: _fieldBackgroundColor,
+              borderColor: _subtleBorderColor,
+              onBack: backToMenu,
+            ),
+          ),
+          Expanded(
+            child: ListView(
+              key: const Key('settings-detail-list'),
+              padding: EdgeInsets.fromLTRB(
+                16,
+                16,
+                16,
+                keyboardInset > 0
+                    ? keyboardInset + 16
+                    : settingsBottomNavigationClearance(context),
+              ),
+              children: _buildSelectedSectionWidgets(context, selectedSection),
+            ),
+          ),
+        ],
       ),
-      children: [
-        _SettingsDetailHeader(
-          title: selectedEntry.label,
-          textColor: _primaryTextColor,
-          buttonColor: _fieldBackgroundColor,
-          borderColor: _subtleBorderColor,
-          onBack: () {
-            setState(() {
-              _selectedSettingsSection = null;
-            });
-          },
-        ),
-        const SizedBox(height: 16),
-        ..._buildSelectedSectionWidgets(context, selectedSection),
-      ],
     );
   }
 
@@ -1443,6 +1457,54 @@ class _SettingsDetailHeader extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Goes back when a horizontal drag that starts at the left edge moves far
+/// or fast enough to the right. Drags that start elsewhere are left to the
+/// content (sliders, segmented controls).
+class _SettingsEdgeSwipeBack extends StatefulWidget {
+  static const double edgeWidth = 32;
+  static const double minDistance = 80;
+  static const double minVelocity = 400;
+
+  final VoidCallback onBack;
+  final Widget child;
+
+  const _SettingsEdgeSwipeBack({required this.onBack, required this.child});
+
+  @override
+  State<_SettingsEdgeSwipeBack> createState() => _SettingsEdgeSwipeBackState();
+}
+
+class _SettingsEdgeSwipeBackState extends State<_SettingsEdgeSwipeBack> {
+  bool _fromEdge = false;
+  double _distance = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onHorizontalDragStart: (details) {
+        _fromEdge =
+            details.localPosition.dx <= _SettingsEdgeSwipeBack.edgeWidth;
+        _distance = 0;
+      },
+      onHorizontalDragUpdate: (details) {
+        if (_fromEdge) _distance += details.delta.dx;
+      },
+      onHorizontalDragEnd: (details) {
+        final fast =
+            (details.primaryVelocity ?? 0) > _SettingsEdgeSwipeBack.minVelocity;
+        if (_fromEdge &&
+            (_distance > _SettingsEdgeSwipeBack.minDistance || fast)) {
+          widget.onBack();
+        }
+        _fromEdge = false;
+        _distance = 0;
+      },
+      child: widget.child,
     );
   }
 }

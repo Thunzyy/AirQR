@@ -67,12 +67,13 @@ class ScannerSessionResolutionController {
       (item) => item.origin == 'scanned' && item.serverId == qrSessionId,
     );
     if (alreadyInLocalHistory) {
-      updatedIgnored.add(qrSessionId);
-      await _removeIncompleteScan(qrSessionId);
+      // The user is scanning this code again: run it as a live session so
+      // the counters and the scan timer work. History replaces the earlier
+      // entry (it de-duplicates by serverId), so nothing is duplicated.
       return ScannerSessionResolutionResult(
-        sessionId: null,
+        sessionId: qrSessionId,
         lockToCurrent: false,
-        skipSession: true,
+        skipSession: false,
         ignoredCompletedSessionIds: updatedIgnored,
       );
     }

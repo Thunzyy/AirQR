@@ -716,7 +716,7 @@ void main() {
       detailList.padding,
       EdgeInsets.fromLTRB(
         16,
-        20,
+        16,
         16,
         settingsBottomNavigationClearance(
           tester.element(find.byKey(const Key('settings-detail-list'))),
@@ -1031,6 +1031,89 @@ void main() {
 
     expect(find.text('Server sync'), findsOneWidget);
     expect(find.byType(SettingsEncoderSection), findsNothing);
+  });
+
+  Future<void> pumpSettingsDetail(WidgetTester tester, String section) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(402, 874);
+    addTearDown(tester.view.reset);
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final controller = _FakeSettingsPageController(
+      SettingsPageSnapshot(
+        selectedPreset: ScannerPreset.fast,
+        scannerSettings: ScannerSettings.fast(),
+        encoderSettings: const EncoderSettingsData(
+          fps: 10,
+          ecc: 'MEDIUM',
+          packetSize: 800,
+          raptorqOverhead: 1.2,
+          targetSize: 177,
+          compressionEnabled: true,
+          forceChunkMode: false,
+        ),
+        syncSettings: const SyncSettings(),
+        desktopCameraSelection: const DesktopCameraSelectionState(
+          devices: <String>[],
+          selectedDeviceName: null,
+        ),
+      ),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: SettingsPage(
+          settingsChangedNotifier: ValueNotifier<int>(0),
+          pageController: controller,
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+    await tester.tap(find.text(section));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('settings detail keeps its back button and title pinned', (
+    tester,
+  ) async {
+    await pumpSettingsDetail(tester, 'Scanner');
+    final back = find.bySemanticsLabel('Back to settings');
+    final before = tester.getRect(back);
+
+    await tester.drag(
+      find.byKey(const Key('settings-detail-list')),
+      const Offset(0, -600),
+    );
+    await tester.pumpAndSettle();
+
+    expect(tester.getRect(back), before);
+    expect(back.hitTestable(), findsOneWidget);
+    expect(find.text('Scanner').hitTestable(), findsOneWidget);
+  });
+
+  testWidgets('swiping right from the left edge returns to the menu', (
+    tester,
+  ) async {
+    await pumpSettingsDetail(tester, 'Scanner');
+
+    await tester.dragFrom(const Offset(4, 420), const Offset(220, 0));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Server sync'), findsOneWidget);
+    expect(find.bySemanticsLabel('Back to settings'), findsNothing);
+  });
+
+  testWidgets('a horizontal drag away from the edge stays in the detail', (
+    tester,
+  ) async {
+    await pumpSettingsDetail(tester, 'Scanner');
+
+    // Sliders in the detail need horizontal drags.
+    await tester.dragFrom(const Offset(200, 420), const Offset(150, 0));
+    await tester.pumpAndSettle();
+
+    expect(find.bySemanticsLabel('Back to settings'), findsOneWidget);
   });
 
   testWidgets('system Back returns a settings detail to the menu', (

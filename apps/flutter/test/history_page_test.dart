@@ -547,6 +547,25 @@ void main() {
     expect(savedPath, 'C:/safe/materialized.txt');
   });
 
+  testWidgets('deleting a history file removes it without a confirmation', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final controller = _StaticItemsRefreshController(<HistoryItem>[
+      _localItem('C:/safe/report.txt', 'delete-id'),
+    ]);
+
+    await tester.pumpWidget(_historyApp(controller));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('report'), findsWidgets);
+
+    await tester.tap(find.bySemanticsLabel('Delete').first);
+    await tester.pump();
+
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.textContaining('report'), findsNothing);
+  });
+
   testWidgets('remote-only keep local materializes before marking local', (
     tester,
   ) async {
@@ -916,4 +935,18 @@ class _LifecycleBlockingRefreshController extends HistoryPageRefreshController {
       ),
     );
   }
+}
+
+class _StaticItemsRefreshController extends HistoryPageRefreshController {
+  final List<HistoryItem> items;
+
+  _StaticItemsRefreshController(this.items);
+
+  @override
+  Future<HistoryPageSnapshot> refresh({bool forceSync = false}) async =>
+      HistoryPageSnapshot(
+        items: List<HistoryItem>.of(items),
+        incompleteScans: const <IncompleteScan>[],
+        syncEnabled: false,
+      );
 }

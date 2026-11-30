@@ -168,14 +168,6 @@ const fr = {
     processingFile: 'Traitement de {{filename}} ({{current}}/{{total}})...',
     incompleteStreaming: 'Decodage streaming incomplet. Pas assez de chunks decodes avec succes.',
     failedToDecodeAny: 'Impossible de decoder un GIF de l\'archive. Derniere erreur : {{error}}',
-    measuredWallTimeLabel: 'Temps reel mesure',
-    measuredWallTimeValue: '{{seconds}}s',
-    measuredWorkerTimeLabel: 'Temps decode worker',
-    measuredWorkerTimeValue: '{{seconds}}s',
-    measuredFramesPerSecondLabel: 'Debit mesure',
-    measuredFramesPerSecondValue: '{{fps}} images/s',
-    measuredQrDetectionsLabel: 'QR detectes',
-    measuredQrDetectionsValue: '{{count}} detections',
   },
 
   // Scanner
