@@ -6,7 +6,6 @@ import 'package:airqr_mobile/airqr_icon.dart';
 import 'package:airqr_mobile/airqr_theme.dart';
 import 'package:airqr_mobile/scanner_session_progress.dart';
 import 'package:airqr_mobile/app/nav_insets.dart';
-import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -1648,7 +1647,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(402, 874);
     addTearDown(tester.view.reset);
-    CameraFacing? picked;
+    String? picked;
 
     await tester.pumpWidget(
       wrapApp(
@@ -1656,9 +1655,26 @@ void main() {
           builder: (context) => ElevatedButton(
             onPressed: () => showScannerCameraSelectorSheet(
               context,
-              selected: CameraFacing.back,
-              onSelectBackCamera: () => picked = CameraFacing.back,
-              onSelectFrontCamera: () => picked = CameraFacing.front,
+              choices: <ScannerCameraChoice>[
+                ScannerCameraChoice(
+                  id: 'ultra',
+                  label: 'Ultra wide (0.5x)',
+                  selected: false,
+                  onSelect: () => picked = 'ultra',
+                ),
+                ScannerCameraChoice(
+                  id: 'back',
+                  label: 'Wide (1x)',
+                  selected: true,
+                  onSelect: () => picked = 'back',
+                ),
+                ScannerCameraChoice(
+                  id: 'front',
+                  label: 'Front Camera',
+                  selected: false,
+                  onSelect: () => picked = 'front',
+                ),
+              ],
             ),
             child: const Text('Open cameras'),
           ),
@@ -1684,9 +1700,10 @@ void main() {
       findsOneWidget,
     );
 
+    expect(find.text('Ultra wide (0.5x)'), findsOneWidget);
     await tester.tap(find.byKey(const Key('scanner_camera_option_front')));
     await tester.pumpAndSettle();
-    expect(picked, CameraFacing.front);
+    expect(picked, 'front');
     expect(panel, findsNothing);
   });
 }

@@ -659,6 +659,15 @@ class AppLocalizationsFr extends AppLocalizations {
   String get scanner_frontCamera => 'Caméra avant';
 
   @override
+  String get scanner_lensUltraWide => 'Ultra grand-angle (0,5x)';
+
+  @override
+  String get scanner_lensWide => 'Grand-angle (1x)';
+
+  @override
+  String get scanner_lensZoom2x => 'Zoom (2x)';
+
+  @override
   String get scanner_helpConfirm => 'Compris';
 
   @override

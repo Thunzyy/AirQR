@@ -1196,6 +1196,24 @@ abstract class AppLocalizations {
   /// **'Front Camera'**
   String get scanner_frontCamera;
 
+  /// No description provided for @scanner_lensUltraWide.
+  ///
+  /// In en, this message translates to:
+  /// **'Ultra wide (0.5x)'**
+  String get scanner_lensUltraWide;
+
+  /// No description provided for @scanner_lensWide.
+  ///
+  /// In en, this message translates to:
+  /// **'Wide (1x)'**
+  String get scanner_lensWide;
+
+  /// No description provided for @scanner_lensZoom2x.
+  ///
+  /// In en, this message translates to:
+  /// **'Zoom (2x)'**
+  String get scanner_lensZoom2x;
+
   /// No description provided for @scanner_helpConfirm.
   ///
   /// In en, this message translates to:

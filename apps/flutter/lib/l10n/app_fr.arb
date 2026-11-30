@@ -212,6 +212,9 @@
   "scanner_chunkMissing": "Manquant",
   "scanner_backCamera": "Caméra arrière",
   "scanner_frontCamera": "Caméra avant",
+  "scanner_lensUltraWide": "Ultra grand-angle (0,5x)",
+  "scanner_lensWide": "Grand-angle (1x)",
+  "scanner_lensZoom2x": "Zoom (2x)",
   "scanner_helpConfirm": "Compris",
   "scanner_currentChunk": "Chunk {current}/{total}",
   "@scanner_currentChunk": {

@@ -2,7 +2,6 @@ import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:mobile_scanner/mobile_scanner.dart' show CameraFacing;
 
 import 'airqr_icon.dart';
 import 'airqr_theme.dart';
@@ -1492,13 +1491,26 @@ class _ScannerChunkMetricTile extends StatelessWidget {
   }
 }
 
+/// One entry of the camera picker (a camera or, on iPhone, a back lens).
+class ScannerCameraChoice {
+  final String id;
+  final String label;
+  final bool selected;
+  final VoidCallback onSelect;
+
+  const ScannerCameraChoice({
+    required this.id,
+    required this.label,
+    required this.selected,
+    required this.onSelect,
+  });
+}
+
 /// Camera picker that drops down under the top controls, like the web app
 /// (not a bottom sheet).
 Future<void> showScannerCameraSelectorSheet(
   BuildContext context, {
-  CameraFacing selected = CameraFacing.back,
-  required VoidCallback onSelectBackCamera,
-  required VoidCallback onSelectFrontCamera,
+  required List<ScannerCameraChoice> choices,
 }) {
   final topInset = MediaQuery.paddingOf(context).top;
   final l10n = AppLocalizations.of(context);
@@ -1509,20 +1521,6 @@ Future<void> showScannerCameraSelectorSheet(
     barrierColor: Colors.transparent,
     transitionDuration: const Duration(milliseconds: 140),
     pageBuilder: (dialogContext, _, _) {
-      final options = <(String, CameraFacing, String, VoidCallback)>[
-        (
-          'scanner_camera_option_back',
-          CameraFacing.back,
-          l10n?.scanner_backCamera ?? 'Back Camera',
-          onSelectBackCamera,
-        ),
-        (
-          'scanner_camera_option_front',
-          CameraFacing.front,
-          l10n?.scanner_frontCamera ?? 'Front Camera',
-          onSelectFrontCamera,
-        ),
-      ];
       return Stack(
         children: [
           Positioned(
@@ -1567,14 +1565,14 @@ Future<void> showScannerCameraSelectorSheet(
                         height: 1,
                         color: AirQrTheme.divider(dialogContext),
                       ),
-                      for (final (key, facing, label, onTap) in options)
+                      for (final choice in choices)
                         _ScannerCameraOption(
-                          key: Key(key),
-                          label: label,
-                          selected: facing == selected,
+                          key: Key('scanner_camera_option_${choice.id}'),
+                          label: choice.label,
+                          selected: choice.selected,
                           onTap: () {
                             Navigator.of(dialogContext).pop();
-                            onTap();
+                            choice.onSelect();
                           },
                         ),
                     ],

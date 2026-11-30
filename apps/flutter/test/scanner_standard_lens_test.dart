@@ -49,4 +49,23 @@ void main() {
     running.value = true;
     await Future<void>.delayed(Duration.zero);
   });
+
+  // mobile_scanner (iOS) maps setZoomScale(s) to videoZoomFactor 1 + 4s.
+  // On a triple camera factor 1 is the 0.5x ultra-wide and factor 2 the 1x
+  // wide lens; on a single wide camera factor 1 is already 1x.
+  test('lens zoom scales for a triple camera', () {
+    expect(iosBackLensZoomScale(IosBackLens.ultraWide, hasUltraWide: true), 0);
+    expect(iosBackLensZoomScale(IosBackLens.wide, hasUltraWide: true), isNull);
+    expect(iosBackLensZoomScale(IosBackLens.zoom2x, hasUltraWide: true), 0.75);
+  });
+
+  test('lens zoom scales for a camera without ultra-wide', () {
+    expect(iosBackLensZoomScale(IosBackLens.wide, hasUltraWide: false), isNull);
+    expect(iosBackLensZoomScale(IosBackLens.zoom2x, hasUltraWide: false), 0.25);
+  });
+
+  test('ultra-wide is detected from the 1x zoom scale', () {
+    expect(standardZoomScaleShowsUltraWide(0.25), isTrue);
+    expect(standardZoomScaleShowsUltraWide(0), isFalse);
+  });
 }

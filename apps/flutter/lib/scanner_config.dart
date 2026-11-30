@@ -101,7 +101,10 @@ class ScannerSettings {
 
   factory ScannerSettings.fromJson(Object? json) {
     final object = asWireObject(json);
-    final detectionSpeed = _enumAt(DetectionSpeed.values, object['detectionSpeed']);
+    final detectionSpeed = _enumAt(
+      DetectionSpeed.values,
+      object['detectionSpeed'],
+    );
     final detectionTimeoutMs = asWireInt(object['detectionTimeoutMs']);
     final resolutionPreset = _enumAt(
       CameraResolutionPreset.values,
@@ -133,6 +136,7 @@ class ScannerSettings {
 
   MobileScannerController createController({
     CameraFacing facing = CameraFacing.back,
+    IosLensState? iosLens,
   }) {
     // Animated fountain QR streams can legitimately repeat symbols.
     // MobileScanner's noDuplicates mode suppresses repeated detections at source,
@@ -158,6 +162,7 @@ class ScannerSettings {
         facing: facing,
         autoStart: true,
       ),
+      lensState: iosLens,
     );
   }
 
