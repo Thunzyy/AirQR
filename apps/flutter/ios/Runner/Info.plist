@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Airqr Mobile</string>
+	<string>AirQR</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -13,9 +13,15 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>airqr_mobile</string>
+	<string>AirQR</string>
 	<key>NSCameraUsageDescription</key>
-	<string>This app needs camera access to scan QR codes</string>
+	<string>AirQR uses the camera to scan the animated QR codes that carry your files.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>AirQR opens the photos or videos you choose so you can send them as QR codes.</string>
+	<key>NSAppleMusicUsageDescription</key>
+	<string>AirQR opens the audio files you choose so you can send them as QR codes.</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
