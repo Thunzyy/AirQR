@@ -83,16 +83,29 @@ Future<String?> saveBytesToDevice({
     return destPath;
   }
 
-  final tempPath = p.join(Directory.systemTemp.path, safeName);
-  await File(tempPath).writeAsBytes(data, flush: true);
-  return saveExistingFileToDevice(
-    sourcePath: tempPath,
-    fileName: safeName,
-    dialogTitle: dialogTitle,
-    useDesktopPicker: false,
-    pickSavePath: pickSavePath,
-    saveOnMobile: saveOnMobile,
-  );
+  // Stage the bytes in a private subfolder. On iOS, flutter_file_dialog makes
+  // its own copy at NSTemporaryDirectory()/<fileName> (the same folder as
+  // Directory.systemTemp) and deletes that path first: a source written there
+  // would be removed before the copy and the save would fail.
+  final stagingDir = await Directory.systemTemp.createTemp('airqr_export_');
+  try {
+    final stagedPath = p.join(stagingDir.path, safeName);
+    await File(stagedPath).writeAsBytes(data, flush: true);
+    return await saveExistingFileToDevice(
+      sourcePath: stagedPath,
+      fileName: safeName,
+      dialogTitle: dialogTitle,
+      useDesktopPicker: false,
+      pickSavePath: pickSavePath,
+      saveOnMobile: saveOnMobile,
+    );
+  } finally {
+    try {
+      await stagingDir.delete(recursive: true);
+    } on FileSystemException {
+      // Best effort: the OS clears the temp folder anyway.
+    }
+  }
 }
 
 Future<String?> _pickDesktopSavePath({

@@ -5,6 +5,7 @@ import 'package:path/path.dart' as p;
 
 import 'airqr_icon.dart';
 import 'airqr_theme.dart';
+import 'app/nav_insets.dart';
 import 'l10n/app_localizations.dart';
 import 'note_view.dart';
 
@@ -45,6 +46,7 @@ class ScannerResultView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final navClearance = AirQrNavInsets.bottomClearanceOf(context);
 
     if (isNote && noteContent != null) {
       return NoteViewerScaffold(
@@ -85,7 +87,7 @@ class ScannerResultView extends StatelessWidget {
         child: Column(
           children: [
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
               child: LayoutBuilder(
                 builder: (context, constraints) {
                   final textScaler = MediaQuery.textScalerOf(context);
@@ -93,8 +95,13 @@ class ScannerResultView extends StatelessWidget {
                       constraints.maxWidth <= 360 && textScaler.scale(14) >= 24;
                   final actionWidth = useCompactActions ? 48.0 : 96.0;
 
+                  // Full width: a Stack sizes to its non-positioned child, so
+                  // a short title would otherwise pull both actions inward.
                   return ConstrainedBox(
-                    constraints: const BoxConstraints(minHeight: 48),
+                    constraints: BoxConstraints(
+                      minWidth: constraints.maxWidth,
+                      minHeight: 48,
+                    ),
                     child: Stack(
                       alignment: Alignment.center,
                       children: [
@@ -129,10 +136,32 @@ class ScannerResultView extends StatelessWidget {
                               enabled: true,
                               onTap: onClose,
                               excludeSemantics: true,
+                              // Same round back button as the web app.
                               child: IconButton(
+                                key: const Key('scanner_result_back_button'),
                                 onPressed: onClose,
+                                padding: EdgeInsets.zero,
+                                constraints: const BoxConstraints.tightFor(
+                                  width: 46,
+                                  height: 46,
+                                ),
+                                style: IconButton.styleFrom(
+                                  foregroundColor: AirQrTheme.textPrimary(
+                                    context,
+                                  ),
+                                  backgroundColor: AirQrTheme.backSurface(
+                                    context,
+                                  ),
+                                  side: BorderSide(
+                                    color: AirQrTheme.controlBorder(context),
+                                  ),
+                                  shape: const CircleBorder(),
+                                  tapTargetSize:
+                                      MaterialTapTargetSize.shrinkWrap,
+                                ),
                                 icon: AirQrIcon(
                                   'arrow_back',
+                                  size: 25,
                                   color: AirQrTheme.textPrimary(context),
                                 ),
                               ),
@@ -284,7 +313,14 @@ class ScannerResultView extends StatelessWidget {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+              // Inside the app shell the floating navigation covers the
+              // bottom of the screen; keep the actions above it.
+              padding: EdgeInsets.fromLTRB(
+                24,
+                0,
+                24,
+                navClearance > 0 ? navClearance + 16 : 24,
+              ),
               child: Column(
                 children: [
                   SizedBox(
@@ -292,6 +328,7 @@ class ScannerResultView extends StatelessWidget {
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(minHeight: 54),
                       child: ElevatedButton.icon(
+                        key: const Key('scanner_result_download_button'),
                         onPressed: isNote
                             ? onCopy
                             : (canDownload ? onDownload : null),

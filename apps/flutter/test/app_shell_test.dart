@@ -3,6 +3,7 @@ import 'dart:ui' show PointerDeviceKind, SemanticsAction, Tristate;
 import 'package:airqr_mobile/airqr_icon.dart';
 import 'package:airqr_mobile/airqr_theme.dart';
 import 'package:airqr_mobile/app/app_shell.dart';
+import 'package:airqr_mobile/app/nav_insets.dart';
 import 'package:airqr_mobile/l10n/app_localizations.dart';
 import 'package:airqr_mobile/settings_page.dart';
 import 'package:airqr_mobile/history_page.dart';
@@ -414,6 +415,39 @@ void main() {
     expect(pageStackRect.bottom, 844);
     expect(pageStackRect.bottom, greaterThan(navRect.top));
     expect(find.text('0.0'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('MainPage tells pages how much room the bottom nav covers', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(402, 874);
+    tester.view.padding = const FakeViewPadding(bottom: 34);
+    tester.view.viewPadding = const FakeViewPadding(bottom: 34);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: MainPage(
+          buildScannerPage:
+              ({required settingsChangedNotifier, required isActive}) =>
+                  Builder(
+                    builder: (context) => Text(
+                      '${AirQrNavInsets.bottomClearanceOf(context)}',
+                      key: const Key('scanner-nav-clearance'),
+                    ),
+                  ),
+        ),
+      ),
+    );
+
+    final navRect = tester.getRect(find.byKey(const Key('airqr-bottom-nav')));
+    final clearance = double.parse(
+      tester.widget<Text>(find.byKey(const Key('scanner-nav-clearance'))).data!,
+    );
+    expect(clearance, closeTo(874 - navRect.top, 0.5));
     expect(tester.takeException(), isNull);
   });
 

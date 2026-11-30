@@ -3,6 +3,7 @@ import 'dart:ui' show SemanticsAction, Tristate;
 import 'package:airqr_mobile/airqr_icon.dart';
 import 'package:airqr_mobile/airqr_theme.dart';
 import 'package:airqr_mobile/app/app_shell.dart';
+import 'package:airqr_mobile/app/nav_insets.dart';
 import 'package:airqr_mobile/l10n/app_localizations.dart';
 import 'package:airqr_mobile/scanner_result_view.dart';
 import 'package:flutter/material.dart';
@@ -367,5 +368,78 @@ void main() {
     await tester.pump();
 
     expect(copied, isTrue);
+  });
+
+  ScannerResultView fileResult() => ScannerResultView(
+    primaryColor: AirQrTheme.accentBlue,
+    successColor: AirQrTheme.success,
+    filename: 'diagnostic-sites.json',
+    sizeLabel: '611.12 KB',
+    durationLabel: '4.5s',
+    subtitle: null,
+    canDownload: true,
+    isSaving: false,
+    onDownload: () {},
+    onClose: () {},
+  );
+
+  // On device the real font makes "File saved" narrow; the header Stack used
+  // to shrink to the title and pull the back/close actions toward the middle.
+  testWidgets('ScannerResultView header actions sit at the screen edges', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(900, 844);
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(wrapApp(fileResult()));
+
+    final back = find.byKey(const Key('scanner_result_back_button'));
+    final close = find.byKey(const Key('scanner_result_close_button'));
+    expect(tester.getRect(back).left, closeTo(12, 0.5));
+    expect(tester.getRect(close).right, closeTo(900 - 12, 0.5));
+  });
+
+  testWidgets('ScannerResultView back button matches the web round button', (
+    tester,
+  ) async {
+    await tester.pumpWidget(wrapApp(fileResult()));
+
+    final back = find.byKey(const Key('scanner_result_back_button'));
+    expect(tester.getSize(back), const Size(46, 46));
+    final button = tester.widget<IconButton>(back);
+    final context = tester.element(back);
+    expect(
+      button.style?.backgroundColor?.resolve(<WidgetState>{}),
+      AirQrTheme.backSurface(context),
+    );
+    expect(button.style?.shape?.resolve(<WidgetState>{}), isA<CircleBorder>());
+  });
+
+  testWidgets('ScannerResultView keeps its actions above the app navigation', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(402, 874);
+    addTearDown(tester.view.reset);
+    const navClearance = 110.0;
+
+    await tester.pumpWidget(
+      wrapApp(
+        AirQrNavInsets(bottomClearance: navClearance, child: fileResult()),
+      ),
+    );
+
+    final navTop = 874 - navClearance;
+    expect(
+      tester
+          .getRect(find.byKey(const Key('scanner_result_download_button')))
+          .bottom,
+      lessThanOrEqualTo(navTop),
+    );
+    expect(
+      tester.getRect(find.text('Scan Another')).bottom,
+      lessThanOrEqualTo(navTop),
+    );
   });
 }

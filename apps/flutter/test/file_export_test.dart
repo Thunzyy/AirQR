@@ -112,7 +112,40 @@ void main() {
       );
       expect(canceled, isNull);
     } finally {
-      await File(p.join(Directory.systemTemp.path, filename)).delete();
+      final legacy = File(p.join(Directory.systemTemp.path, filename));
+      if (await legacy.exists()) await legacy.delete();
     }
   });
+
+  // iOS: flutter_file_dialog stages its own copy at
+  // NSTemporaryDirectory()/<fileName> (== Directory.systemTemp) and deletes
+  // whatever is there first. A source written at that same path is deleted
+  // before the copy, so the save fails ("Failed to save file" on GIF export).
+  test(
+    'mobile byte export never stages the source where the iOS plugin copies',
+    () async {
+      final filename =
+          'ios-collision-${DateTime.now().microsecondsSinceEpoch}.gif';
+      final bytes = <int>[71, 73, 70, 56, 57, 97];
+      String? stagedSource;
+
+      final saved = await saveBytesToDevice(
+        data: bytes,
+        fileName: filename,
+        useDesktopPicker: false,
+        saveOnMobile: ({required sourcePath, required fileName}) async {
+          stagedSource = sourcePath;
+          final pluginTemp = p.join(Directory.systemTemp.path, fileName);
+          expect(p.equals(sourcePath, pluginTemp), isFalse);
+          expect(p.basename(sourcePath), filename);
+          expect(await File(sourcePath).readAsBytes(), bytes);
+          return '/private/var/mobile/export.gif';
+        },
+      );
+
+      expect(saved, '/private/var/mobile/export.gif');
+      expect(stagedSource, isNotNull);
+      expect(await File(stagedSource!).exists(), isFalse);
+    },
+  );
 }
