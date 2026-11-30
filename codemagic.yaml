@@ -12,7 +12,7 @@ workflows:
     environment:
       flutter: '3.38.6'
       # App Store Connect rejects uploads built with an SDK older than iOS 26.
-      xcode: '26.x'
+      xcode: '26.4'
       ios_signing:
         distribution_type: app_store
         bundle_identifier: com.airqr.mobile
