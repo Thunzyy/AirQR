@@ -1,4 +1,51 @@
 workflows:
+  # Signed build uploaded to App Store Connect / TestFlight.
+  # Prerequisites (one-time, in Codemagic): Team settings > Integrations >
+  # Developer Portal > add the App Store Connect API key under the name "AirQR".
+  # Codemagic then creates the distribution certificate and provisioning profile.
+  airqr-ios-app-store:
+    name: AirQR iOS App Store
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    integrations:
+      app_store_connect: AirQR
+    environment:
+      flutter: '3.38.6'
+      xcode: '16.4'
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.airqr.mobile
+    scripts:
+      - name: Install Rust iOS target
+        script: |
+          set -euo pipefail
+          if ! command -v rustup >/dev/null; then
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
+          fi
+          export PATH="$HOME/.cargo/bin:$PATH"
+          rustup target add aarch64-apple-ios
+      - name: Apply code signing profiles to the Xcode project
+        script: xcode-project use-profiles
+      - name: Build signed IPA
+        script: |
+          set -euo pipefail
+          export PATH="$HOME/.cargo/bin:$PATH"
+          cd apps/flutter
+          flutter pub get --enforce-lockfile
+          # Version name comes from pubspec.yaml; the build number is Codemagic's
+          # per-workflow counter, so every upload gets a new, increasing number.
+          flutter build ipa --release --no-pub \
+            --build-number="$BUILD_NUMBER" \
+            --export-options-plist=/Users/builder/export_options.plist
+    artifacts:
+      - apps/flutter/build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true
+        submit_to_app_store: false
+
   airqr-ios-ipa:
     name: AirQR iOS IPA (unsigned)
     instance_type: mac_mini_m2
