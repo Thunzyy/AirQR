@@ -827,7 +827,9 @@ impl StreamingDecoder {
                         }
 
                         let filename_bytes = &decompressed[4..total_header];
-                        let filename = String::from_utf8_lossy(filename_bytes).to_string();
+                        let filename = crate::filename::repair_mojibake_filename(
+                            &String::from_utf8_lossy(filename_bytes),
+                        );
                         let chunk_data = decompressed[total_header..].to_vec();
 
                         // Store filename (from any chunk, they should all match)
