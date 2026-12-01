@@ -926,6 +926,73 @@ mod tests {
     }
 
     #[test]
+    fn gif_and_zip_roundtrip_non_ascii_filenames() {
+        let _guard = DECODE_TEST_LOCK.lock().unwrap();
+        let data: Vec<u8> = (0..4096).map(|n| (n % 241) as u8).collect();
+        // NFC and NFD spellings of the same name, plus non-Latin scripts.
+        for filename in [
+            "Ech\u{e9}ancier.pdf",
+            "Eche\u{301}ancier.pdf",
+            "\u{65e5}\u{672c}\u{8a9e}.txt",
+            "\u{1f4c4} r\u{e9}sum\u{e9}.docx",
+        ] {
+            for compress in [false, true] {
+                let encoded = encode_to_gif(
+                    filename.to_string(),
+                    data.clone(),
+                    10,
+                    "LOW".into(),
+                    500,
+                    1.3,
+                    compress,
+                );
+                assert!(encoded.success, "{:?}", encoded.error_msg);
+                let result = decode_gif_file(encoded.gif_data.unwrap());
+                assert!(result.success, "{:?}", result.error_msg);
+                assert_eq!(result.filename.as_deref(), Some(filename));
+
+                let encoded = encode_chunked_to_zip(
+                    filename.to_string(),
+                    data.clone(),
+                    2,
+                    10,
+                    "LOW".into(),
+                    500,
+                    1.3,
+                    compress,
+                );
+                assert!(encoded.success, "{:?}", encoded.error_msg);
+                let result = decode_zip_file(encoded.zip_data.unwrap());
+                assert!(result.success, "{:?}", result.error_msg);
+                assert_eq!(result.filename.as_deref(), Some(filename));
+                assert_eq!(result.file_data.unwrap(), data);
+            }
+        }
+    }
+
+    #[test]
+    fn decoding_repairs_utf8_read_as_latin1_filenames_from_existing_gifs() {
+        let _guard = DECODE_TEST_LOCK.lock().unwrap();
+        let data = b"pdf bytes".to_vec();
+        // GIFs already in the wild carry "Echéancier.pdf" whose UTF-8 bytes
+        // were read as Latin-1 before encoding.
+        let encoded = encode_to_gif(
+            "Ech\u{c3}\u{a9}ancier.pdf".to_string(),
+            data.clone(),
+            10,
+            "LOW".into(),
+            500,
+            1.3,
+            false,
+        );
+        assert!(encoded.success, "{:?}", encoded.error_msg);
+        let result = decode_gif_file(encoded.gif_data.unwrap());
+        assert!(result.success, "{:?}", result.error_msg);
+        assert_eq!(result.filename.as_deref(), Some("Ech\u{e9}ancier.pdf"));
+        assert_eq!(result.file_data.unwrap(), data);
+    }
+
+    #[test]
     fn decode_gif_file_default_settings_roundtrip() {
         let _guard = DECODE_TEST_LOCK.lock().unwrap();
         let data: Vec<u8> = (0..40_000u32)

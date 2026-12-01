@@ -31,6 +31,22 @@ void main() {
       expect(source.data, orderedEquals(const <int>[1, 2, 3, 4]));
     });
 
+    test('pickSingleFile repairs a UTF-8 name read as Latin-1', () async {
+      final controller = EncoderSourceController(
+        pickFile: ({allowedExtensions}) async => const PickedSourceFile(
+          path: '/tmp/statement.pdf',
+          name: 'EchÃ©ancier.pdf',
+        ),
+        pickDirectory: () async => null,
+        readFileBytes: (_) async => Uint8List.fromList(const <int>[1]),
+        zipDirectory: (_) async => Uint8List(0),
+      );
+
+      final source = await controller.pickSingleFile();
+
+      expect(source!.fileName, 'Echéancier.pdf');
+    });
+
     test('pickZipFile requests zip extension and returns selected source', () async {
       List<String>? receivedExtensions;
       final controller = EncoderSourceController(

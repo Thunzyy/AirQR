@@ -6,6 +6,16 @@ import {
 } from "@web/features/scanner/scanDecoderResult";
 
 describe("normalizeDecodeResult", () => {
+  it("repairs filenames whose UTF-8 bytes were read as Latin-1", () => {
+    const result = normalizeDecodeResult({
+      type: "completed",
+      filename: "EchÃ©ancier.pdf",
+      data: new Uint8Array([1]),
+    });
+
+    expect(result.filename).toBe("Echéancier.pdf");
+  });
+
   it("normalizes shared packet counters from legacy aliases", () => {
     const result = normalizeDecodeResult({
       type: "progress",

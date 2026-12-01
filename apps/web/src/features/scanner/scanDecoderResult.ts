@@ -5,6 +5,7 @@ import {
   isWireObject,
   type WireValue,
 } from "../../parse/wire";
+import { repairMojibakeFilename } from "../../utils/filenameMojibake";
 
 interface NormalizedDecodeResultBase {
   chunkId?: number;
@@ -67,6 +68,10 @@ export function isCompletedDecodeResult(
   return result.type === "completed";
 }
 
+function repairFilename(filename: string | undefined): string | undefined {
+  return filename === undefined ? undefined : repairMojibakeFilename(filename);
+}
+
 export function normalizeDecodeResult(rawResult: WireValue): NormalizedDecodeResult {
   const result = isWireObject(rawResult) ? rawResult : {};
   const type = asWireString(result.type) ?? "error";
@@ -91,7 +96,7 @@ export function normalizeDecodeResult(rawResult: WireValue): NormalizedDecodeRes
     chunkId: firstWireFiniteNumber(result.chunkId),
     chunksCompleted: firstWireFiniteNumber(result.chunksCompleted),
     expectedPackets,
-    filename: asWireString(result.filename),
+    filename: repairFilename(asWireString(result.filename)),
     overallPercent: firstWireFiniteNumber(result.overallPercent),
     packetsExpectedChunk,
     packetsReceivedChunk: firstWireFiniteNumber(

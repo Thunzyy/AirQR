@@ -3,6 +3,8 @@ import 'dart:typed_data';
 
 import 'package:path/path.dart' as path;
 
+import 'filename_mojibake.dart';
+
 class PickedSourceFile {
   final String path;
   final String name;
@@ -83,7 +85,7 @@ class EncoderSourceController {
     return EncoderSelectedSource(
       selectedFile: File(pickedFile.path),
       data: data,
-      fileName: pickedFile.name,
+      fileName: repairMojibakeFilename(pickedFile.name),
     );
   }
 

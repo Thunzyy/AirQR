@@ -41,6 +41,7 @@ pub fn init_logger() {
 #[cfg(feature = "wasm")]
 pub mod wasm;
 
+pub mod filename;
 pub mod streaming;
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -1140,7 +1141,9 @@ impl AirqrDecoder {
                             }
 
                             let filename_bytes = &decompressed[4..total_header];
-                            let filename = String::from_utf8_lossy(filename_bytes).to_string();
+                            let filename = crate::filename::repair_mojibake_filename(
+                                &String::from_utf8_lossy(filename_bytes),
+                            );
                             let file_data = decompressed[total_header..].to_vec();
                             let duration = Duration::from_secs(0); // self.start_time.unwrap_or_else(Instant::now).elapsed();
 
