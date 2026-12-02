@@ -1,0 +1,1 @@
+Move files, folders and notes from one device to another with animated QR codes. No account, no cloud, works offline.

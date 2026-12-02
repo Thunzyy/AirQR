@@ -1,0 +1,1 @@
+Transfiere archivos, carpetas y notas de un dispositivo a otro con códigos QR animados. Sin cuenta, sin nube, incluso sin conexión.

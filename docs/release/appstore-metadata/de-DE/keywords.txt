@@ -1,0 +1,1 @@
+qr,qr-code,datei,übertragen,offline,air gap,teilen,scanner,senden,ohne internet,dateitransfer

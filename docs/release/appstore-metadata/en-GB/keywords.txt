@@ -1,0 +1,1 @@
+qr,qr code,transfer,file,offline,air gap,share,scanner,send,no internet,camera,folder

@@ -1,0 +1,14 @@
+AirQR überträgt Dateien, Ordner und Notizen, indem es sie in animierte QR-Codes verwandelt.
+
+Wähle einen Inhalt aus, und AirQR spielt ihn als Folge von QR-Codes ab. Richte die Kamera des anderen Geräts auf den Bildschirm, und die Datei wird originalgetreu wiederhergestellt. Die beiden Geräte brauchen kein gemeinsames Netzwerk: Die Kamera genügt.
+
+Funktionen:
+• Dateien, Ordner und Notizen als animierte QR-Codes senden
+• Mit der Kamera scannen und empfangene Inhalte wiederherstellen
+• Unterbrochene Übertragungen fortsetzen
+• Lokaler Verlauf deiner Übertragungen
+• Optionale Synchronisierung mit deinem eigenen Server
+
+Datenschutz: kein Konto, keine Werbung, kein Tracking. Übertragungen bleiben auf deinen Geräten. Die Synchronisierung ist standardmäßig aus und nutzt nur den Server, den du einrichtest.
+
+AirQR gibt es auch für den Desktop und im Browser unter airqr.pgnrd.fr.

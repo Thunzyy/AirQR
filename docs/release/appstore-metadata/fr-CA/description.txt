@@ -1,0 +1,14 @@
+AirQR transfère vos fichiers, dossiers et notes en les transformant en QR codes animés.
+
+Choisissez un contenu, AirQR génère une animation de QR codes, puis scannez-la avec l'autre appareil pour reconstruire le fichier à l'identique. Aucun réseau n'est nécessaire entre les deux appareils : la caméra suffit.
+
+Fonctions principales :
+• QR codes animés pour fichiers, dossiers et notes
+• Scanner caméra qui reconstruit les contenus reçus
+• Reprise des scans incomplets
+• Historique local des transferts
+• Synchronisation optionnelle vers votre propre serveur
+
+Confidentialité : pas de compte, pas de publicité, pas de suivi. Les transferts restent sur vos appareils. La synchronisation est désactivée par défaut et n'utilise que le serveur que vous configurez.
+
+AirQR fonctionne aussi sur ordinateur et dans le navigateur sur airqr.pgnrd.fr.

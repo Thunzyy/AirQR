@@ -1,0 +1,14 @@
+AirQR verstuurt bestanden, mappen en notities door ze om te zetten in geanimeerde QR-codes.
+
+Kies wat je wilt versturen en AirQR speelt het af als een reeks QR-codes. Richt de camera van het andere apparaat op het scherm en het bestand wordt exact opnieuw opgebouwd. De twee apparaten hoeven geen netwerk te delen: de camera is genoeg.
+
+Functies:
+• Bestanden, mappen en notities versturen als geanimeerde QR-codes
+• Scannen met de camera en ontvangen inhoud herstellen
+• Onderbroken overdrachten hervatten
+• Lokale geschiedenis van je overdrachten
+• Optionele synchronisatie met je eigen server
+
+Privacy: geen account, geen advertenties, geen tracking. Overdrachten blijven op je apparaten. Synchronisatie staat standaard uit en gebruikt alleen de server die je instelt.
+
+AirQR werkt ook op de desktop en in de browser via airqr.pgnrd.fr.

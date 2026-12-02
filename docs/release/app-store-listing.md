@@ -35,7 +35,7 @@ Fonctions principales :
 
 Confidentialité : pas de compte, pas de publicité, pas de suivi. Les transferts restent sur vos appareils. La synchronisation est désactivée par défaut et n'utilise que le serveur que vous configurez.
 
-AirQR existe aussi sur Android, Windows, Linux et dans le navigateur.
+AirQR fonctionne aussi sur ordinateur et dans le navigateur sur airqr.pgnrd.fr.
 ```
 
 Keywords:
@@ -48,7 +48,8 @@ qr,qr code,transfert,fichier,hors ligne,offline,air gap,partage,scanner,envoyer,
 - Marketing URL: `https://get-airqr.pgnrd.fr/`
 - Privacy policy URL: `https://get-airqr.pgnrd.fr/privacy`
 - Copyright: `2026 SenTent`
-- Screenshots (iPhone 6.9"): `docs/release/store-assets-2026-08/appstore/ios-01..05` (1290x2796).
+- Screenshots: `docs/release/store-assets-2026-08/appstore/<fr|en>/ios-01..05` (1290x2796, iPhone 6.9") and `appstore/<fr|en>/1206x2622/` (iPhone 6.3").
+- Translated texts for every storefront language: `docs/release/appstore-metadata/` (see its README).
 
 App Review notes:
 
@@ -79,3 +80,15 @@ policy URL and "Data Not Collected".
 Left to the account owner: App Review contact (name, phone, email), Publish
 on the App Privacy page, EU trader status (Digital Services Act), then
 "Ajouter pour vérification" / submit.
+
+## Status after release (2026-12-02)
+
+Version 1.1.0 went live on 2026-12-01 but is missing from every EU storefront
+(FR, DE, BE, IT, ES, NL, AT, PL, IE, LI return no result from the iTunes lookup
+API, while US, GB, CH, NO, IS, CA, JP do). Cause: the EU trader status (Digital
+Services Act) was never declared. Fix in App Store Connect > Business (or App
+Information > Digital Services Act), no new build needed.
+
+Version 1.1.1 brings: `CFBundleLocalizations` (en, fr) so iOS shows the French
+UI and the store lists both languages (1.1.0 shows English only), English as
+primary listing language, translated listings and English screenshots.

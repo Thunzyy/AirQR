@@ -1,0 +1,1 @@
+qr,qr code,transfert,fichier,hors ligne,offline,air gap,partage,scanner,envoyer,sans internet

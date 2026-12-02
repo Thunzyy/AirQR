@@ -377,5 +377,39 @@
         </div>
       </div>
     </section>
+
+    <script>
+      // ?lang=en swaps the slide copy and, when source/<lang>/<file> exists,
+      // the app capture (captured with the iPhone set to that language).
+      const COPY = {
+        en: {
+          "01-scanner": ["Scan", "Point your phone at the screen."],
+          "02-encode": ["Encode", "One animated QR. The other device reads it."],
+          "03-history": ["Resume", "Unfinished transfers wait here."],
+          "04-file": ["Send", "A file, a folder or a note."],
+          "05-offline": ["Sync", "Across your devices."],
+        },
+      };
+      const lang = new URLSearchParams(location.search).get("lang") || "fr";
+      document.documentElement.lang = lang;
+      for (const slide of document.querySelectorAll(".canvas.play, .canvas.store")) {
+        const key = slide.dataset.id.replace(/^(ios|play)-/, "");
+        const copy = COPY[lang]?.[key];
+        if (copy) {
+          slide.querySelector("h1").textContent = copy[0];
+          slide.querySelector(".lede").textContent = copy[1];
+        }
+      }
+      if (lang !== "fr") {
+        for (const img of document.querySelectorAll('img[src^="./source/iphone-"]')) {
+          const fallback = img.getAttribute("src");
+          img.onerror = () => {
+            img.onerror = null;
+            img.src = fallback;
+          };
+          img.src = fallback.replace("./source/", `./source/${lang}/`);
+        }
+      }
+    </script>
   </body>
 </html>
