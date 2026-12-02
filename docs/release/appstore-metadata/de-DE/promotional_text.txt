@@ -1,0 +1,1 @@
+Übertrage Dateien, Ordner und Notizen per animiertem QR-Code von Gerät zu Gerät. Ohne Konto, ohne Cloud, auch offline.

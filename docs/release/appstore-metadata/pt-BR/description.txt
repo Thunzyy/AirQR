@@ -1,0 +1,14 @@
+O AirQR transfere arquivos, pastas e notas transformando-os em QR codes animados.
+
+Escolha um conteúdo e o AirQR o exibe como uma sequência de QR codes. Aponte a câmera do outro aparelho para a tela e o arquivo é reconstruído de forma idêntica. Os dois aparelhos não precisam compartilhar nenhuma rede: a câmera basta.
+
+Recursos:
+• Envie arquivos, pastas e notas como QR codes animados
+• Escaneie com a câmera e reconstrua o que recebe
+• Retome transferências interrompidas
+• Histórico local das suas transferências
+• Sincronização opcional com seu próprio servidor
+
+Privacidade: sem conta, sem anúncios, sem rastreamento. As transferências ficam nos seus aparelhos. A sincronização vem desativada e usa apenas o servidor que você configurar.
+
+O AirQR também funciona no computador e no navegador em airqr.pgnrd.fr.

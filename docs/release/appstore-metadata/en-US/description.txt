@@ -1,0 +1,14 @@
+AirQR moves files, folders and notes between devices by turning them into animated QR codes.
+
+Pick what you want to send and AirQR plays it as a sequence of QR codes. Point the other device's camera at the screen and the file is rebuilt exactly as it was. The two devices never need to share a network: the camera is the only link.
+
+What you can do:
+• Send files, folders and notes as animated QR codes
+• Scan with the camera and rebuild what you receive
+• Resume a transfer that was interrupted
+• Keep a local history of your transfers
+• Optionally sync with a server you host yourself
+
+Privacy: no account, no ads, no tracking. Transfers stay on your devices. Sync is off by default and only talks to the server you configure.
+
+AirQR also runs on desktop and in the browser at airqr.pgnrd.fr.
