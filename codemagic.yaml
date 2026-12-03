@@ -72,8 +72,14 @@ workflows:
           rustup target add aarch64-apple-ios-sim
           cd apps/flutter
           flutter pub get --enforce-lockfile
+          mkdir -p build/smoke
+          xcrun simctl list runtimes
           # Simulator builds are debug-only in Flutter; the scene setup is the same.
-          flutter build ios --simulator --debug --no-pub
+          if ! flutter build ios --simulator --debug --no-pub -v > build/smoke/flutter-build.log 2>&1; then
+            grep -n -E "error:|Error \(Xcode\)|\*\* BUILD FAILED|Command .* failed|xcodebuild: error" build/smoke/flutter-build.log | grep -v "Target Integrity" | head -60
+            tail -60 build/smoke/flutter-build.log
+            exit 1
+          fi
           test -d build/ios/iphonesimulator/Runner.app
       - name: Launch and capture evidence
         script: |
