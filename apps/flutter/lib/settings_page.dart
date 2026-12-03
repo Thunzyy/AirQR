@@ -159,7 +159,7 @@ class _SettingsPageState extends State<SettingsPage> {
   _SettingsSection? _selectedSettingsSection;
 
   static const primaryColor = AirQrTheme.accentBlue;
-  static const _aboutVersion = 'v1.1.0';
+  static const _aboutVersion = 'v1.1.2';
   static const _aboutAuthor = 'Thunzyy';
   static final Uri _aboutAuthorUrl = Uri.parse('https://github.com/Thunzyy');
   static final Uri _aboutRepoUrl = Uri.parse(

@@ -5,8 +5,8 @@ const recommendations = {
     device: "Android",
   },
   ios: {
-    label: "Download the iPhone IPA",
-    href: "https://github.com/Thunzyy/AirQR/releases/download/v1.1.0/AirQR.ipa",
+    label: "Download on the App Store",
+    href: "https://apps.apple.com/app/airqr/id6840980709",
     device: "an iPhone or iPad",
   },
   windows: {
@@ -16,12 +16,12 @@ const recommendations = {
   },
   linux: {
     label: "Download for Debian / Ubuntu",
-    href: "https://github.com/Thunzyy/AirQR/releases/download/v1.1.0/AirQR-linux-x64.deb",
+    href: "https://github.com/Thunzyy/AirQR/releases/download/v1.1.2/AirQR-linux-x64.deb",
     device: "Linux",
   },
   macos: {
     label: "Download AirQR for Mac",
-    href: "https://github.com/Thunzyy/AirQR/releases/download/v1.1.0/AirQR-macos-universal.zip",
+    href: "https://github.com/Thunzyy/AirQR/releases/download/v1.1.2/AirQR-macos-universal.zip",
     device: "macOS",
   },
 };
