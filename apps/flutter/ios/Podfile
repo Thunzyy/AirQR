@@ -43,6 +43,8 @@ post_install do |installer|
       if current.nil? || Gem::Version.new(current) < Gem::Version.new('15.0')
         config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '15.0'
       end
+      # Flutter's simulator engine is arm64-only; Xcode 27 also asks for x86_64.
+      config.build_settings['EXCLUDED_ARCHS[sdk=iphonesimulator*]'] = 'x86_64'
     end
   end
 
