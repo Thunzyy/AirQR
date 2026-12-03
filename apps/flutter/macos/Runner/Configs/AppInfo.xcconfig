@@ -8,7 +8,8 @@
 PRODUCT_NAME = AirQR
 
 // The application's bundle identifier
-PRODUCT_BUNDLE_IDENTIFIER = fr.pgnrd.airqr
+// Same identifier as the iPhone app: one App Store record (universal purchase).
+PRODUCT_BUNDLE_IDENTIFIER = com.airqr.mobile
 
 // The copyright displayed in application information
 PRODUCT_COPYRIGHT = Copyright © 2026 Lucas Poignard. All rights reserved.

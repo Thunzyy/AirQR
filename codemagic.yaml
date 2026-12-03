@@ -50,6 +50,73 @@ workflows:
         submit_to_testflight: false
         submit_to_app_store: false
 
+  # Mac App Store build (same App Store record and bundle ID as the iPhone app).
+  # Prerequisite (one-time, in Codemagic): app Environment variables > group
+  # "airqr_mac_signing" with a secret CERTIFICATE_PRIVATE_KEY (2048-bit RSA, PEM).
+  # Codemagic creates the Mac App Distribution / Mac Installer Distribution
+  # certificates and the Mac App Store profile with that key.
+  airqr-macos-app-store:
+    name: AirQR macOS App Store
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    integrations:
+      app_store_connect: AirQR
+    environment:
+      flutter: '3.38.6'
+      xcode: '27.1'
+      groups:
+        - airqr_mac_signing
+      vars:
+        BUNDLE_ID: com.airqr.mobile
+    scripts:
+      - name: Install universal Rust targets
+        script: |
+          set -euo pipefail
+          if ! command -v rustup >/dev/null; then
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
+          fi
+          export PATH="$HOME/.cargo/bin:$PATH"
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+      - name: Set up Mac App Store signing
+        script: |
+          set -euo pipefail
+          keychain initialize
+          app-store-connect fetch-signing-files "$BUNDLE_ID" \
+            --platform MAC_OS --type MAC_APP_STORE --create
+          app-store-connect certificates list --type MAC_INSTALLER_DISTRIBUTION --save || \
+            app-store-connect certificates create --type MAC_INSTALLER_DISTRIBUTION --save
+          keychain add-certificates
+          xcode-project use-profiles --project apps/flutter/macos/Runner.xcodeproj
+      - name: Build the universal app
+        script: |
+          set -euo pipefail
+          export PATH="$HOME/.cargo/bin:$PATH"
+          cd apps/flutter
+          flutter pub get --enforce-lockfile
+          flutter build macos --release --no-pub --build-number="$BUILD_NUMBER"
+          app=build/macos/Build/Products/Release/AirQR.app
+          lipo "$app/Contents/MacOS/AirQR" -verify_arch arm64 x86_64
+          codesign --verify --deep --strict "$app"
+          codesign -d --entitlements - "$app"
+      - name: Package a signed installer
+        script: |
+          set -euo pipefail
+          cd apps/flutter/build/macos/Build/Products/Release
+          installer=$(keychain list-certificates \
+            | jq -r '.[] | select(.common_name | test("Installer")) | .common_name' | head -1)
+          echo "Installer certificate: $installer"
+          xcrun productbuild --component AirQR.app /Applications unsigned.pkg
+          xcrun productsign --sign "$installer" unsigned.pkg AirQR.pkg
+          rm -f unsigned.pkg
+          pkgutil --check-signature AirQR.pkg
+    artifacts:
+      - apps/flutter/build/macos/Build/Products/Release/AirQR.pkg
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: false
+        submit_to_app_store: false
+
   # Builds for the iOS simulator with the same Xcode as the App Store build and
   # checks that UIKit launches the app (iOS 27 SDK refuses apps without UIScene).
   airqr-ios-launch-check:
