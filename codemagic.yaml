@@ -75,22 +75,28 @@ workflows:
           mkdir -p build/smoke
           xcrun simctl list runtimes
           # Simulator builds are debug-only in Flutter; the scene setup is the same.
-          if ! flutter build ios --simulator --debug --no-pub -v > build/smoke/flutter-build.log 2>&1; then
-            grep -n -E "error:|Error \(Xcode\)|\*\* BUILD FAILED|Command .* failed|xcodebuild: error" build/smoke/flutter-build.log | grep -v "Target Integrity" | head -60
-            # Output of the failing script phase (Rust/cargokit or Flutter).
-            first=$(grep -n -m1 "PhaseScriptExecution failed" build/smoke/flutter-build.log | cut -d: -f1 || true)
+          # Generate the Xcode config and pods, then build arm64 only: Xcode 27 asks
+          # for arm64 + x86_64 but Flutter's simulator engine is arm64-only.
+          flutter build ios --simulator --debug --no-pub --config-only
+          test -d ios/Pods || (cd ios && pod install)
+          if ! xcodebuild -workspace ios/Runner.xcworkspace -scheme Runner \
+              -configuration Debug -sdk iphonesimulator \
+              -destination 'generic/platform=iOS Simulator' ARCHS=arm64 ONLY_ACTIVE_ARCH=YES \
+              -derivedDataPath build/sim CODE_SIGNING_ALLOWED=NO build > build/smoke/xcodebuild.log 2>&1; then
+            grep -n -E "error:|\*\* BUILD FAILED|Command .* failed|does not contain" build/smoke/xcodebuild.log | grep -v "Target Integrity" | head -60
+            first=$(grep -n -m1 "PhaseScriptExecution failed" build/smoke/xcodebuild.log | cut -d: -f1 || true)
             if [ -n "$first" ]; then
-              sed -n "$((first > 120 ? first - 120 : 1)),${first}p" build/smoke/flutter-build.log | grep -v "Target Integrity" | cut -c1-400
+              sed -n "$((first > 120 ? first - 120 : 1)),${first}p" build/smoke/xcodebuild.log | grep -v "Target Integrity" | cut -c1-400
             fi
             exit 1
           fi
-          test -d build/ios/iphonesimulator/Runner.app
+          test -d build/sim/Build/Products/Debug-iphonesimulator/Runner.app
       - name: Launch and capture evidence
         script: |
           set -uo pipefail
           out=apps/flutter/build/smoke
           mkdir -p "$out"
-          app=apps/flutter/build/ios/iphonesimulator/Runner.app
+          app=apps/flutter/build/sim/Build/Products/Debug-iphonesimulator/Runner.app
           plutil -p "$app/Info.plist" | grep -A3 UIApplicationSceneManifest || { echo "No scene manifest in the built app"; exit 1; }
           udid=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print(next(x["udid"] for r,l in sorted(d.items(), reverse=True) if "iOS" in r for x in l if x["name"].startswith("iPhone")))')
           echo "Simulator: $udid"
