@@ -77,7 +77,11 @@ workflows:
           # Simulator builds are debug-only in Flutter; the scene setup is the same.
           if ! flutter build ios --simulator --debug --no-pub -v > build/smoke/flutter-build.log 2>&1; then
             grep -n -E "error:|Error \(Xcode\)|\*\* BUILD FAILED|Command .* failed|xcodebuild: error" build/smoke/flutter-build.log | grep -v "Target Integrity" | head -60
-            tail -60 build/smoke/flutter-build.log
+            # Output of the failing script phase (Rust/cargokit or Flutter).
+            first=$(grep -n -m1 "PhaseScriptExecution failed" build/smoke/flutter-build.log | cut -d: -f1 || true)
+            if [ -n "$first" ]; then
+              sed -n "$((first > 120 ? first - 120 : 1)),${first}p" build/smoke/flutter-build.log | grep -v "Target Integrity" | cut -c1-400
+            fi
             exit 1
           fi
           test -d build/ios/iphonesimulator/Runner.app
