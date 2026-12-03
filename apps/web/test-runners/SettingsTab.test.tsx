@@ -78,7 +78,7 @@ describe('SettingsTab server auth flow', () => {
 
     await openSettingsSection(/About/i);
 
-    expect(screen.getAllByText('v1.1.0')).toHaveLength(2);
+    expect(screen.getAllByText('v1.1.2')).toHaveLength(2);
     const githubLink = screen.getByRole('link', { name: /star on github/i });
     expect(githubLink).toHaveClass('mt-1.5');
     expect(githubLink).not.toHaveClass('mt-3');
