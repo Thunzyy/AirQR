@@ -234,7 +234,7 @@ h1 {
   max-width: 12ch;
   margin: 0 0 1.4rem;
   font-size: clamp(3.2rem, 6.4vw, 5.6rem);
-  line-height: 1;
+  line-height: 1.05;
   letter-spacing: -0.045em;
   font-weight: 800;
 }
