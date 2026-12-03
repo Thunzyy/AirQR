@@ -11,8 +11,10 @@ workflows:
       app_store_connect: AirQR
     environment:
       flutter: '3.38.6'
-      # App Store Connect rejects uploads built with an SDK older than iOS 26.
-      xcode: '26.4'
+      # From April 2027 App Store Connect only accepts builds made with the
+      # iOS 27 SDK (Xcode 27). Apps built with it must use the UIScene life
+      # cycle (see ios/Runner/Info.plist) or they do not launch.
+      xcode: '27.2'
       ios_signing:
         distribution_type: app_store
         bundle_identifier: com.airqr.mobile
