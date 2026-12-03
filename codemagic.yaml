@@ -11,8 +11,10 @@ workflows:
       app_store_connect: AirQR
     environment:
       flutter: '3.38.6'
-      # App Store Connect rejects uploads built with an SDK older than iOS 26.
-      xcode: '26.4'
+      # From April 2027 App Store Connect only accepts builds made with the
+      # iOS 27 SDK (Xcode 27). Apps built with it must use the UIScene life
+      # cycle (see ios/Runner/Info.plist) or they do not launch.
+      xcode: '27.1'
       ios_signing:
         distribution_type: app_store
         bundle_identifier: com.airqr.mobile
@@ -47,6 +49,81 @@ workflows:
         # Upload only: internal TestFlight testers get the build without beta review.
         submit_to_testflight: false
         submit_to_app_store: false
+
+  # Builds for the iOS simulator with the same Xcode as the App Store build and
+  # checks that UIKit launches the app (iOS 27 SDK refuses apps without UIScene).
+  airqr-ios-launch-check:
+    name: AirQR iOS launch check (simulator)
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      flutter: '3.38.6'
+      xcode: '27.1'
+      vars:
+        BUNDLE_ID: com.airqr.mobile
+    scripts:
+      - name: Build for the simulator
+        script: |
+          set -euo pipefail
+          if ! command -v rustup >/dev/null; then
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
+          fi
+          export PATH="$HOME/.cargo/bin:$PATH"
+          rustup target add aarch64-apple-ios-sim
+          cd apps/flutter
+          flutter pub get --enforce-lockfile
+          mkdir -p build/smoke
+          xcrun simctl list runtimes
+          # Simulator builds are debug-only in Flutter; the scene setup is the same.
+          # Generate the Xcode config and pods, then build arm64 only: Xcode 27 asks
+          # for arm64 + x86_64 but Flutter's simulator engine is arm64-only.
+          flutter build ios --simulator --debug --no-pub --config-only
+          test -d ios/Pods || (cd ios && pod install)
+          if ! xcodebuild -workspace ios/Runner.xcworkspace -scheme Runner \
+              -configuration Debug -sdk iphonesimulator \
+              -destination 'generic/platform=iOS Simulator' ARCHS=arm64 ONLY_ACTIVE_ARCH=YES \
+              -derivedDataPath build/sim CODE_SIGNING_ALLOWED=NO build > build/smoke/xcodebuild.log 2>&1; then
+            grep -n -E "error:|\*\* BUILD FAILED|Command .* failed|does not contain" build/smoke/xcodebuild.log | grep -v "Target Integrity" | head -60
+            first=$(grep -n -m1 "PhaseScriptExecution failed" build/smoke/xcodebuild.log | cut -d: -f1 || true)
+            if [ -n "$first" ]; then
+              sed -n "$((first > 120 ? first - 120 : 1)),${first}p" build/smoke/xcodebuild.log | grep -v "Target Integrity" | cut -c1-400
+            fi
+            exit 1
+          fi
+          test -d build/sim/Build/Products/Debug-iphonesimulator/Runner.app
+      - name: Launch and capture evidence
+        script: |
+          set -uo pipefail
+          out=apps/flutter/build/smoke
+          mkdir -p "$out"
+          app=apps/flutter/build/sim/Build/Products/Debug-iphonesimulator/Runner.app
+          plutil -p "$app/Info.plist" | grep -A3 UIApplicationSceneManifest || { echo "No scene manifest in the built app"; exit 1; }
+          udid=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print(next(x["udid"] for r,l in sorted(d.items(), reverse=True) if "iOS" in r for x in l if x["name"].startswith("iPhone")))')
+          echo "Simulator: $udid"
+          xcrun simctl boot "$udid"
+          xcrun simctl bootstatus "$udid" -b
+          xcrun simctl install "$udid" "$app"
+          xcrun simctl spawn "$udid" log stream --style compact --level debug \
+            --predicate 'process == "Runner"' > "$out/log.txt" 2>&1 &
+          logpid=$!
+          sleep 2
+          xcrun simctl launch "$udid" "$BUNDLE_ID" > "$out/launch.txt" 2>&1
+          sleep 30
+          xcrun simctl io "$udid" screenshot "$out/screen.png" >/dev/null 2>&1
+          kill "$logpid" 2>/dev/null
+          status=0
+          if grep -q -E "Application failed to launch|UIScene life cycle is required" "$out/log.txt"; then
+            echo "UIKit refused to launch the app"; status=1
+          # Simulator apps run as host processes; `simctl launch` prints "<bundle>: <pid>".
+          elif pid=$(awk -F': ' '{print $2}' "$out/launch.txt") && [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
+            echo "Running after 30 s (pid $pid)"
+          else
+            echo "NOT RUNNING after 30 s"; status=1
+          fi
+          grep -h -i -E "scene|fatal|exception|crash" "$out/log.txt" | head -40
+          exit $status
+    artifacts:
+      - apps/flutter/build/smoke/**
 
   airqr-ios-ipa:
     name: AirQR iOS IPA (unsigned)

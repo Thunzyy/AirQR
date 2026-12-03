@@ -47,7 +47,7 @@ qr,qr code,transfert,fichier,hors ligne,offline,air gap,partage,scanner,envoyer,
 - Support URL: `https://get-airqr.pgnrd.fr/`
 - Marketing URL: `https://get-airqr.pgnrd.fr/`
 - Privacy policy URL: `https://get-airqr.pgnrd.fr/privacy`
-- Copyright: `2026 SenTent`
+- Copyright: `2026 Lucas Poignard` (legal holder, same as LICENSE; SenTent stays the publisher name)
 - Screenshots: `docs/release/store-assets-2026-08/appstore/<fr|en>/ios-01..05` (1290x2796, iPhone 6.9") and `appstore/<fr|en>/1206x2622/` (iPhone 6.3").
 - Translated texts for every storefront language: `docs/release/appstore-metadata/` (see its README).
 
