@@ -69,7 +69,7 @@ function applyRecommendation() {
 
   const note = document.querySelector("[data-detect-note]");
   if (note) {
-    note.textContent = `This looks like ${recommendation.device}, so its build is marked in green. Every other build is listed too.`;
+    note.textContent = `This looks like ${recommendation.device}, so its build comes first. Every other build is listed too.`;
   }
 }
 

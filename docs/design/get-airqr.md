@@ -8,7 +8,7 @@ Reading this as: a product download page for technical users who move files betw
 
 - **Theme: dark only.** Every product screenshot on the page is the dark AirQR UI, and a light page would frame them as foreign objects. A QR code is also read best as a white square on a dark field, so the dark page leaves the QR as the brightest thing on screen.
 - **Palette:** near-black ground `#111213`, one warm off-white for text `#f5f5f4`, white for the primary action. Grey comes only from alpha steps of the text color.
-- **Accent: scanner green `#3dd68c`.** It is the color the AirQR scanner uses when a frame is accepted. On this page it marks one thing only: the build that fits the visitor's device (a "Your device" tag, the card ring and a soft green wash at the top of that card, which is also moved to the first slot). It never decorates.
+- **Accent: logo cyan `#48c2e1`.** It is the only color in the AirQR logo, so the one accent on the page ties back to the mark in the header. On this page it marks one thing only: the build that fits the visitor's device (a "Your device" tag, the card ring and a soft cyan wash at the top of that card, which is also moved to the first slot). It never decorates.
 - **Motif: the QR frame itself.** The hero plays real frames from the AirQR encoder at the app's default 10 fps, four times (4 s), then holds the last frame. It is the only repeating motion on the page.
 - **Type:** the system UI stack, heavy (800) and tightly tracked for display, regular for body. The reason is speed and a native feel on every platform AirQR ships to, with no web font request and no CSP exception.
 - **Radius:** 14 px controls, 22 to 28 px cards, pills only for the nav action and the recommendation tag.

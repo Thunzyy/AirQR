@@ -11,9 +11,9 @@
   --accent: #f5f5f4;
   --accent-strong: #ffffff;
   --accent-ink: #111213;
-  --ready: #3dd68c;
-  --ready-soft: rgb(61 214 140 / 0.12);
-  --ready-line: rgb(61 214 140 / 0.55);
+  --signal: #48c2e1;
+  --signal-soft: rgb(72 194 225 / 0.12);
+  --signal-line: rgb(72 194 225 / 0.55);
   --warning: #e8b86d;
   --max-width: 1180px;
   --page-pad: clamp(1.25rem, 4vw, 3.5rem);
@@ -235,7 +235,7 @@ h1 {
   margin: 0 0 1.4rem;
   font-size: clamp(3.2rem, 6.4vw, 5.6rem);
   line-height: 1;
-  letter-spacing: -0.055em;
+  letter-spacing: -0.045em;
   font-weight: 800;
 }
 
@@ -409,8 +409,8 @@ h1 {
 .trust-strip h2 {
   margin: 0 0 0.9rem;
   font-size: clamp(2.2rem, 4.6vw, 4.1rem);
-  line-height: 1.02;
-  letter-spacing: -0.045em;
+  line-height: 1.04;
+  letter-spacing: -0.035em;
   font-weight: 800;
 }
 
@@ -476,15 +476,15 @@ h1 {
 }
 
 .platform-row.is-recommended {
-  background: linear-gradient(var(--ready-soft), transparent 70%), rgb(255 255 255 / 0.04);
-  box-shadow: 0 0 0 1px var(--ready-line);
+  background: linear-gradient(var(--signal-soft), transparent 70%), rgb(255 255 255 / 0.04);
+  box-shadow: 0 0 0 1px var(--signal-line);
 }
 
 .recommended-tag {
   padding: 0.3rem 0.6rem;
   border-radius: 999px;
-  background: var(--ready-soft);
-  color: var(--ready);
+  background: var(--signal-soft);
+  color: var(--signal);
   font-size: 0.76rem;
   font-weight: 700;
   line-height: 1.1;
@@ -511,9 +511,9 @@ h1 {
 }
 
 .is-recommended .platform-icon {
-  background: var(--ready-soft);
-  box-shadow: 0 0 0 1px var(--ready-line);
-  color: var(--ready);
+  background: var(--signal-soft);
+  box-shadow: 0 0 0 1px var(--signal-line);
+  color: var(--signal);
 }
 
 .platform-copy {
@@ -592,22 +592,9 @@ h1 {
 
 .button-row {
   width: auto;
-  min-height: 44px;
+  min-height: 50px;
   background: rgb(255 255 255 / 0.05);
   color: var(--text);
-}
-
-.button-row-accent {
-  background: var(--accent-strong);
-  color: var(--accent-ink);
-  box-shadow:
-    0 0 0 1px rgb(255 255 255 / 0.16),
-    0 10px 24px rgb(0 0 0 / 0.2);
-}
-
-.button-row-accent:hover {
-  background: var(--text);
-  color: var(--accent-ink);
 }
 
 .platform-row-offline {
