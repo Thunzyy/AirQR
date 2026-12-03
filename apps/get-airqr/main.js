@@ -55,6 +55,9 @@ function applyRecommendation() {
   const row = document.querySelector(`[data-platform="${platform}"]`);
   if (!row) return;
   row.classList.add("is-recommended");
+  // The visitor's own build comes first, in the DOM too, so tab order
+  // and reading order match what is on screen.
+  row.parentElement?.prepend(row);
 
   const titleLine = row.querySelector(".platform-title-line");
   if (titleLine) {
