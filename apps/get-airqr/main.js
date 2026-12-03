@@ -44,10 +44,6 @@ function applyRecommendation() {
   const recommendation = platform ? recommendations[platform] : null;
   if (!recommendation) return;
 
-  document.querySelectorAll("[data-device-name]").forEach((element) => {
-    element.textContent = recommendation.device;
-  });
-
   const heroLink = document.querySelector("[data-recommended-link]");
   if (heroLink) {
     heroLink.textContent = recommendation.label;
@@ -57,7 +53,21 @@ function applyRecommendation() {
   }
 
   const row = document.querySelector(`[data-platform="${platform}"]`);
-  row?.classList.add("is-recommended");
+  if (!row) return;
+  row.classList.add("is-recommended");
+
+  const titleLine = row.querySelector(".platform-title-line");
+  if (titleLine) {
+    const tag = document.createElement("span");
+    tag.className = "recommended-tag";
+    tag.textContent = "Your device";
+    titleLine.append(tag);
+  }
+
+  const note = document.querySelector("[data-detect-note]");
+  if (note) {
+    note.textContent = `This looks like ${recommendation.device}, so its build is marked in green. Every other build is listed too.`;
+  }
 }
 
 function bindHeaderState() {

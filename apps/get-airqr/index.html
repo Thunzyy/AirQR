@@ -9,7 +9,7 @@
     />
     <meta name="theme-color" content="#111213" />
     <meta name="color-scheme" content="dark" />
-    <meta property="og:title" content="AirQR — Offline File Transfer via Animated QR Codes" />
+    <meta property="og:title" content="AirQR: Offline File Transfer via Animated QR Codes" />
     <meta
       property="og:description"
       content="Move files through animated QR codes. No cable, internet connection, upload, or pairing."
@@ -17,7 +17,7 @@
     <meta name="robots" content="index, follow" />
     <meta property="og:site_name" content="AirQR" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="AirQR — Offline File Transfer via Animated QR Codes" />
+    <meta name="twitter:title" content="AirQR: Offline File Transfer via Animated QR Codes" />
     <meta name="twitter:description" content="Transfer files without a network using animated QR codes. Download AirQR or try it in your browser." />
     <meta name="twitter:image" content="https://get-airqr.pgnrd.fr/assets/feature-graphic.png" />
     <meta property="og:type" content="website" />
@@ -27,9 +27,9 @@
     <link rel="icon" href="./assets/favicon-32x32.png" sizes="32x32" />
     <link rel="apple-touch-icon" href="./assets/apple-touch-icon.png" />
     <link rel="manifest" href="./site.webmanifest" />
-    <link rel="stylesheet" href="./styles.css?v=20261203-app-store" />
-    <script src="./main.js?v=20261203-app-store" defer></script>
-    <title>AirQR — Offline File Transfer via Animated QR Codes</title>
+    <link rel="stylesheet" href="./styles.css?v=20261203-polish" />
+    <script src="./main.js?v=20261203-polish" defer></script>
+    <title>AirQR: Offline File Transfer via Animated QR Codes</title>
   </head>
   <body>
     <a class="skip-link" href="#downloads">Skip to downloads</a>
@@ -41,16 +41,10 @@
           <span>AirQR</span>
         </a>
         <nav aria-label="Primary navigation">
-          <a href="#downloads">Downloads</a>
-          <a href="https://lucas.pgnrd.fr/en/blog/airqr" target="_blank" rel="noopener noreferrer">Blog</a>
+          <a class="nav-secondary" href="#how">How it works</a>
+          <a class="nav-secondary" href="https://lucas.pgnrd.fr/en/blog/airqr" target="_blank" rel="noopener noreferrer">Blog</a>
           <a href="https://airqr-demo.pgnrd.fr/" target="_blank" rel="external noopener noreferrer">Live demo</a>
-          <a
-            class="nav-cta"
-            target="_blank" href="https://github.com/Thunzyy/AirQR/releases/tag/v1.1.2"
-            rel="external noopener noreferrer"
-          >
-            Release
-          </a>
+          <a class="nav-cta" href="#downloads">Downloads</a>
         </nav>
         <span class="header-balance" aria-hidden="true"></span>
       </div>
@@ -63,8 +57,8 @@
             <h1 id="hero-title">AirQR. Files through light.</h1>
             <p class="hero-lede">
               A file becomes a looping QR animation on one screen. Another
-              device’s camera rebuilds it locally — no cable, no cloud, no
-              pairing, even if some frames never arrive.
+              device’s camera rebuilds it locally. No cable, no cloud, no
+              pairing, and missed frames do not stop the transfer.
             </p>
             <div class="hero-actions">
               <a
@@ -83,11 +77,10 @@
                 Open the live demo
               </a>
             </div>
-            <ul class="proof-list" aria-label="AirQR benefits">
-              <li>No pairing</li>
-              <li>Air-gapped</li>
-              <li>No account</li>
-            </ul>
+            <p class="hero-platforms">
+              For iPhone, Android, Mac, Windows and Linux, or as one offline
+              HTML file.
+            </p>
           </div>
 
           <div class="product-stage" aria-label="AirQR transferring a file from a computer to a phone">
@@ -97,8 +90,22 @@
                   src="./assets/pc-screen.png"
                   width="1100"
                   height="733"
+                  fetchpriority="high"
                   alt="AirQR on a computer screen showing an animated QR code ready to be scanned"
                 />
+                <picture class="hero-qr-loop">
+                  <source
+                    srcset="./assets/hero-qr-loop.webp"
+                    type="image/webp"
+                    media="(prefers-reduced-motion: no-preference)"
+                  />
+                  <img
+                    src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
+                    width="294"
+                    height="334"
+                    alt=""
+                  />
+                </picture>
               </div>
               <div class="phone-shell">
                 <div class="phone-speaker" aria-hidden="true"></div>
@@ -110,26 +117,20 @@
                 />
               </div>
             </div>
-            <div class="stage-note">
-              <p>Encode on one screen. Scan on the other.</p>
-            </div>
           </div>
         </div>
       </section>
 
       <section class="story" id="why" aria-labelledby="story-title">
         <div class="wrap">
-          <div class="section-heading">
-            <p class="section-index">Why AirQR</p>
-            <div>
-              <h2 id="story-title">When two devices should stay air-gapped.</h2>
-              <p>
-                Encode a file into animated QR codes on one screen. Scan on the
-                other until the progress fills. The original is rebuilt on-device
-                — fountain codes mean you need enough unique packets, not every
-                frame in order.
-              </p>
-            </div>
+          <div class="section-heading section-heading-split">
+            <h2 id="story-title">When two devices should stay air-gapped.</h2>
+            <p>
+              Encode a file into animated QR codes on one screen. Scan on the
+              other until the progress fills. The original is rebuilt on the
+              receiving device. Fountain codes mean it needs enough unique
+              packets, not every frame in order.
+            </p>
           </div>
           <div class="story-points">
             <article>
@@ -163,14 +164,11 @@
       <section class="download-section" id="downloads" aria-labelledby="downloads-title">
         <div class="wrap">
           <div class="section-heading">
-            <p class="section-index">Downloads</p>
-            <div>
-              <h2 id="downloads-title">Pick your device.</h2>
-              <p>
-                We detected <strong data-device-name>your device</strong>.
-                The recommended option is marked below.
-              </p>
-            </div>
+            <h2 id="downloads-title">Pick your device.</h2>
+            <p data-detect-note>
+              Every build of AirQR 1.1.2 is listed below. Store versions update
+              themselves.
+            </p>
           </div>
 
           <noscript>
@@ -180,7 +178,7 @@
           </noscript>
 
           <div class="platform-list">
-            <article class="platform-row" data-platform="android" data-reveal>
+            <article class="platform-row" data-platform="android">
               <div class="platform-head">
                 <div class="platform-icon" aria-hidden="true">
                   <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor">
@@ -216,7 +214,7 @@
               </div>
             </article>
 
-            <article class="platform-row" data-platform="ios" data-reveal>
+            <article class="platform-row" data-platform="ios">
               <div class="platform-head">
                 <div class="platform-icon" aria-hidden="true">
                   <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor">
@@ -253,7 +251,7 @@
               </div>
             </article>
 
-            <article class="platform-row" data-platform="windows" data-reveal>
+            <article class="platform-row" data-platform="windows">
               <div class="platform-head">
                 <div class="platform-icon" aria-hidden="true">
                   <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
@@ -285,14 +283,14 @@
                   />
                 </a>
                 <a
-                  class="text-link"
+                  class="button button-row"
                   target="_blank" href="https://github.com/Thunzyy/AirQR/releases/download/v1.1.2/AirQR-windows-x64-setup.exe"
                   rel="noopener noreferrer"
                 >
-                  Download setup
+                  Setup .exe
                 </a>
                 <a
-                  class="text-link"
+                  class="button button-row"
                   target="_blank" href="https://github.com/Thunzyy/AirQR/releases/download/v1.1.2/AirQR-windows-x64.zip"
                   rel="noopener noreferrer"
                 >
@@ -301,11 +299,11 @@
               </div>
             </article>
 
-            <article class="platform-row" data-platform="linux" data-reveal>
+            <article class="platform-row" data-platform="linux">
               <div class="platform-head">
                 <div class="platform-icon" aria-hidden="true">
                   <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor">
-                    <path d="M12 3.2c-1.4 0-2.5 1.4-2.5 3 0 .6.2 1.2.5 1.7-.9.4-1.6 1.3-1.8 2.4-.7-.2-1.5 0-1.9.7-.5.8-.2 1.8.6 2.3-.2.8 0 1.7.6 2.3.2.2.4.3.6.4-.2 1.4.3 2.7 1.4 3.5 1.3 1 3.1 1.2 4.7.6 1.5-.6 2.5-1.9 2.6-3.5.3-.1.5-.2.7-.4.6-.6.8-1.5.6-2.3.8-.5 1.1-1.5.6-2.3-.4-.7-1.2-.9-1.9-.7-.2-1.1-.9-2-1.8-2.4.3-.5.5-1.1.5-1.7 0-1.6-1.1-3-2.5-3Zm-1.3 4.4c.3 0 .6.2.6.6s-.3.6-.6.6-.6-.3-.6-.6.3-.6.6-.6Zm2.6 0c.3 0 .6.2.6.6s-.3.6-.6.6-.6-.3-.6-.6.3-.6.6-.6Z"/>
+                    <path d="M12 2.6 3.8 6.9v10.2L12 21.4l8.2-4.3V6.9L12 2.6Zm0 2.1 5.9 3.1L12 10.9 6.1 7.8 12 4.7ZM5.8 9.5l5.2 2.8v6.6l-5.2-2.8V9.5Zm7.2 9.4v-6.6l5.2-2.8v6.6L13 18.9Z"/>
                   </svg>
                 </div>
                 <div class="platform-title-line">
@@ -329,7 +327,7 @@
               </div>
             </article>
 
-            <article class="platform-row" data-platform="macos" data-reveal>
+            <article class="platform-row" data-platform="macos">
               <div class="platform-head">
                 <div class="platform-icon" aria-hidden="true">
                   <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor">
@@ -338,7 +336,6 @@
                 </div>
                 <div class="platform-title-line">
                   <h3>macOS</h3>
-                  <span class="availability">Apple silicon + Intel</span>
                 </div>
               </div>
               <div class="platform-copy">
@@ -354,7 +351,7 @@
               </div>
             </article>
 
-            <article class="platform-row platform-row-offline" data-platform="offline" data-reveal>
+            <article class="platform-row platform-row-offline" data-platform="offline">
               <div class="platform-head">
                 <div class="platform-icon" aria-hidden="true">
                   <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor">
@@ -385,58 +382,58 @@
         </div>
       </section>
 
-      <section class="workflow" aria-labelledby="workflow-title">
+      <section class="workflow" id="how" aria-labelledby="workflow-title">
         <div class="wrap">
           <div class="section-heading">
-            <p class="section-index">How it works</p>
-            <div>
-              <h2 id="workflow-title">A screen becomes the cable.</h2>
-            </div>
+            <h2 id="workflow-title">A screen becomes the cable.</h2>
           </div>
           <ol class="workflow-steps">
-            <li data-reveal>
+            <li>
               <div class="workflow-visual">
                 <img
                   src="./assets/how-choose-file.png"
                   width="800"
                   height="1000"
+                  loading="lazy"
+                  decoding="async"
                   alt="AirQR file picker with a document selected, ready to generate the QR animation"
                 />
               </div>
               <div class="workflow-copy">
-                <span>01</span>
                 <h3>Choose a file</h3>
-                <p>AirQR splits it into resilient packets on your device.</p>
+                <p>On the sending device, AirQR splits it into resilient packets.</p>
               </div>
             </li>
-            <li data-reveal>
+            <li>
               <div class="workflow-visual">
                 <img
                   src="./assets/how-qr-animation.png"
                   width="800"
                   height="1000"
+                  loading="lazy"
+                  decoding="async"
                   alt="AirQR playing an animated QR code on a phone screen"
                 />
               </div>
               <div class="workflow-copy">
-                <span>02</span>
                 <h3>Show the QR animation</h3>
-                <p>No upload happens. The data travels as light between screens.</p>
+                <p>Nothing is uploaded. The data travels as light from one screen to the other camera.</p>
               </div>
             </li>
-            <li data-reveal>
+            <li>
               <div class="workflow-visual">
                 <img
                   src="./assets/how-scan-rebuild.png"
                   width="800"
                   height="1000"
+                  loading="lazy"
+                  decoding="async"
                   alt="AirQR scanner pointed at a computer screen to rebuild the file"
                 />
               </div>
               <div class="workflow-copy">
-                <span>03</span>
                 <h3>Scan and rebuild</h3>
-                <p>The receiver restores the file even if a few frames were missed.</p>
+                <p>The receiving device restores the file, even if a few frames were missed.</p>
               </div>
             </li>
           </ol>
@@ -446,10 +443,7 @@
       <section class="trust-strip" aria-label="Privacy and availability">
         <div class="wrap">
           <div class="trust-inner">
-            <div>
-              <p class="section-index">Local by design</p>
-              <h2>Your files stay between your devices.</h2>
-            </div>
+            <h2>Your files stay between your devices.</h2>
             <div class="trust-copy">
               <p>
                 Encoding and decoding stay on the devices you control. There is no
@@ -480,10 +474,10 @@
           <a href="https://lucas.pgnrd.fr/en/blog/airqr" target="_blank" rel="noopener noreferrer">Read the blog</a>
           <a href="./privacy">Privacy</a>
           <a target="_blank" href="https://github.com/Thunzyy/AirQR/releases/tag/v1.1.2" rel="noopener noreferrer">
-            Release
+            Release notes
           </a>
           <a target="_blank" href="https://github.com/Thunzyy/AirQR" rel="noopener noreferrer">
-            Downloads
+            Source on GitHub
           </a>
           <a href="https://airqr-demo.pgnrd.fr/" target="_blank" rel="noopener noreferrer">Live demo</a>
         </div>

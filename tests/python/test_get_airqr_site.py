@@ -42,6 +42,17 @@ def test_download_platform_order_and_release_links() -> None:
     assert html.index("<h3>Debian / Ubuntu</h3>") < html.index("<h3>macOS</h3>")
 
 
+def test_landing_copy_has_no_em_dash_or_template_labels() -> None:
+    for name in ("index.html", "privacy.html"):
+        assert "—" not in (SITE / name).read_text(encoding="utf-8"), name
+    html = (SITE / "index.html").read_text(encoding="utf-8")
+    assert "section-index" not in html
+    assert "proof-list" not in html
+    assert "<span>01</span>" not in html
+    assert "data-detect-note" in html
+    assert 'media="(prefers-reduced-motion: no-preference)"' in html
+
+
 def test_static_site_has_no_inline_code_and_all_local_assets_exist() -> None:
     html = (SITE / "index.html").read_text(encoding="utf-8")
 
@@ -54,6 +65,7 @@ def test_static_site_has_no_inline_code_and_all_local_assets_exist() -> None:
         "logo.svg",
         "phone-encoder.png",
         "pc-screen.png",
+        "hero-qr-loop.webp",
         "feature-graphic.png",
         "google-play-badge.png",
         "app-store-badge.svg",
