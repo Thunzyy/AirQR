@@ -14,7 +14,7 @@ workflows:
       # From April 2027 App Store Connect only accepts builds made with the
       # iOS 27 SDK (Xcode 27). Apps built with it must use the UIScene life
       # cycle (see ios/Runner/Info.plist) or they do not launch.
-      xcode: '27.2'
+      xcode: '27.1'
       ios_signing:
         distribution_type: app_store
         bundle_identifier: com.airqr.mobile
@@ -58,7 +58,7 @@ workflows:
     max_build_duration: 60
     environment:
       flutter: '3.38.6'
-      xcode: '27.2'
+      xcode: '27.1'
       vars:
         BUNDLE_ID: com.airqr.mobile
     scripts:
