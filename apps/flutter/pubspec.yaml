@@ -23,7 +23,7 @@ dependencies:
   flutter_secure_storage: ^9.2.4
   intl: ^0.20.2
   wakelock_plus: ^1.2.8
-  device_info_plus: ^10.1.0
+  device_info_plus: 12.4.0
   flutter_file_dialog: ^3.0.2
   archive: ^3.6.1
   image: ^4.3.0
