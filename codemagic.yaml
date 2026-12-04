@@ -65,7 +65,11 @@ workflows:
       app_store_connect: AirQR
     environment:
       flutter: '3.38.6'
-      xcode: '27.1'
+      # Xcode 27.1 + Flutter 3.38: flutter's release_unpack_macos step rejects
+      # the universal FlutterMacOS framework (lipo -verify_arch fails although
+      # both slices are there). App Store Connect accepts Xcode 26 builds until
+      # April 2027; move back to 27.x with a Flutter release that fixes it.
+      xcode: '26.4'
       ios_signing:
         # Codemagic requires a profile next to a certificate reference; the
         # iOS profile is removed before the Mac signing step uses the key.
