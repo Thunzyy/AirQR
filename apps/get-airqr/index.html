@@ -27,8 +27,8 @@
     <link rel="icon" href="./assets/favicon-32x32.png" sizes="32x32" />
     <link rel="apple-touch-icon" href="./assets/apple-touch-icon.png" />
     <link rel="manifest" href="./site.webmanifest" />
-    <link rel="stylesheet" href="./styles.css?v=20261203-polish" />
-    <script src="./main.js?v=20261203-polish" defer></script>
+    <link rel="stylesheet" href="./styles.css?v=20261204-qr" />
+    <script src="./main.js?v=20261204-qr" defer></script>
     <title>AirQR: Offline File Transfer via Animated QR Codes</title>
   </head>
   <body>
@@ -58,7 +58,7 @@
             <p class="hero-lede">
               A file becomes a looping QR animation on one screen. Another
               device’s camera rebuilds it locally. No cable, no cloud, no
-              pairing, and missed frames do not stop the transfer.
+              pairing, and missed frames don’t stop the transfer.
             </p>
             <div class="hero-actions">
               <a
@@ -83,41 +83,41 @@
             </p>
           </div>
 
-          <div class="product-stage" aria-label="AirQR transferring a file from a computer to a phone">
-            <div class="device-scene">
-              <div class="laptop-shell">
+          <figure class="qr-stage" data-qr-player>
+            <div class="qr-screen">
+              <div class="qr-frame">
                 <img
-                  src="./assets/pc-screen.png"
-                  width="1100"
-                  height="733"
+                  class="qr-still"
+                  src="./assets/hero-qr-frame.png"
+                  width="141"
+                  height="141"
                   fetchpriority="high"
-                  alt="AirQR on a computer screen showing an animated QR code ready to be scanned"
+                  alt="A frame of the animated QR code that AirQR shows on the sending screen"
                 />
-                <picture class="hero-qr-loop">
-                  <source
-                    srcset="./assets/hero-qr-loop.webp"
-                    type="image/webp"
-                    media="(prefers-reduced-motion: no-preference)"
-                  />
-                  <img
-                    src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
-                    width="294"
-                    height="334"
-                    alt=""
-                  />
-                </picture>
-              </div>
-              <div class="phone-shell">
-                <div class="phone-speaker" aria-hidden="true"></div>
-                <img
-                  src="./assets/phone-encoder.png"
-                  width="1080"
-                  height="2400"
-                  alt="AirQR encoder on a phone, ready to send or receive the transfer"
-                />
+                <canvas
+                  class="qr-canvas"
+                  width="141"
+                  height="141"
+                  role="img"
+                  aria-label="The animated QR code that AirQR shows on the sending screen"
+                  hidden
+                ></canvas>
+                <span class="qr-corner qr-corner-tl" aria-hidden="true"></span>
+                <span class="qr-corner qr-corner-tr" aria-hidden="true"></span>
+                <span class="qr-corner qr-corner-bl" aria-hidden="true"></span>
+                <span class="qr-corner qr-corner-br" aria-hidden="true"></span>
               </div>
             </div>
-          </div>
+            <figcaption class="qr-readout">
+              <span>
+                <span class="qr-count" data-qr-count>10&nbsp;frames</span>
+                · 912&#8209;byte note · 10&nbsp;fps
+              </span>
+              <button class="qr-toggle" type="button" data-qr-toggle hidden>
+                Play
+              </button>
+            </figcaption>
+          </figure>
         </div>
       </section>
 

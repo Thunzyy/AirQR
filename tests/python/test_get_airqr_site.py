@@ -50,7 +50,10 @@ def test_landing_copy_has_no_em_dash_or_template_labels() -> None:
     assert "proof-list" not in html
     assert "<span>01</span>" not in html
     assert "data-detect-note" in html
-    assert 'media="(prefers-reduced-motion: no-preference)"' in html
+    assert "data-qr-player" in html
+    js = (SITE / "main.js").read_text(encoding="utf-8")
+    assert "prefers-reduced-motion: reduce" in js
+    assert "AUTOPLAY_LOOPS = 4" in js
 
 
 def test_static_site_has_no_inline_code_and_all_local_assets_exist() -> None:
@@ -63,9 +66,8 @@ def test_static_site_has_no_inline_code_and_all_local_assets_exist() -> None:
 
     local_assets = [
         "logo.svg",
-        "phone-encoder.png",
-        "pc-screen.png",
-        "hero-qr-loop.webp",
+        "hero-qr-frame.png",
+        "hero-qr-frames.png",
         "feature-graphic.png",
         "google-play-badge.png",
         "app-store-badge.svg",

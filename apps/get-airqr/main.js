@@ -85,6 +85,65 @@ function bindHeaderState() {
   window.addEventListener("scroll", sync, { passive: true });
 }
 
+// Hero QR: 10 real frames from the AirQR encoder, stacked in one 1-bit
+// sprite, drawn at the app's default 10 fps. It plays 4 loops (4 s) on load,
+// then stops; the button replays or pauses it. With reduced motion it waits
+// for the button.
+function bindQrPlayer() {
+  const root = document.querySelector("[data-qr-player]");
+  const canvas = root?.querySelector("canvas");
+  const still = root?.querySelector(".qr-still");
+  const count = root?.querySelector("[data-qr-count]");
+  const toggle = root?.querySelector("[data-qr-toggle]");
+  const context = canvas?.getContext("2d");
+  if (!root || !canvas || !still || !count || !toggle || !context) return;
+
+  const FRAMES = 10;
+  const FRAME_MS = 100;
+  const AUTOPLAY_LOOPS = 4;
+  const size = canvas.width;
+  const sprite = new Image();
+  let frame = 0;
+  let timer = null;
+  let remaining = 0;
+
+  const draw = () => {
+    context.drawImage(sprite, 0, frame * size, size, size, 0, 0, size, size);
+    count.textContent = `Frame ${frame + 1}/${FRAMES}`;
+  };
+
+  const stop = () => {
+    window.clearInterval(timer);
+    timer = null;
+    toggle.textContent = "Play";
+  };
+
+  const play = (loops) => {
+    if (timer) return;
+    remaining = loops * FRAMES;
+    toggle.textContent = "Pause";
+    timer = window.setInterval(() => {
+      frame = (frame + 1) % FRAMES;
+      draw();
+      remaining -= 1;
+      if (remaining <= 0) stop();
+    }, FRAME_MS);
+  };
+
+  sprite.addEventListener("load", () => {
+    context.imageSmoothingEnabled = false;
+    draw();
+    canvas.hidden = false;
+    still.hidden = true;
+    toggle.hidden = false;
+    toggle.addEventListener("click", () => (timer ? stop() : play(AUTOPLAY_LOOPS)));
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (!reduce) play(AUTOPLAY_LOOPS);
+  });
+  sprite.src = "./assets/hero-qr-frames.png";
+}
+
 document.documentElement.classList.add("js");
 applyRecommendation();
 bindHeaderState();
+bindQrPlayer();
