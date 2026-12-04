@@ -67,6 +67,11 @@ workflows:
       flutter: '3.38.6'
       xcode: '27.1'
       ios_signing:
+        # Codemagic requires a profile next to a certificate reference; the
+        # iOS profile is removed before the Mac signing step uses the key.
+        provisioning_profiles:
+          - profile: airqr_app_store
+            environment_variable: AIRQR_IOS_PROFILE
         certificates:
           - certificate: AirQR Distribution
             environment_variable: AIRQR_DISTRIBUTION_P12
@@ -92,8 +97,9 @@ workflows:
             echo "Cannot read the AirQR Distribution key with an empty p12 password."
             exit 1
           fi
-          # Keep only the files created below in the certificates directory.
+          # Keep only the Mac files created below on disk.
           mv "$AIRQR_DISTRIBUTION_P12" "$work/"
+          rm -f "$AIRQR_IOS_PROFILE"
           export CERTIFICATE_PRIVATE_KEY="$(cat "$key")"
           app-store-connect fetch-signing-files "$BUNDLE_ID" \
             --platform MAC_OS --type MAC_APP_STORE --create
