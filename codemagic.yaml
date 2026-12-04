@@ -130,8 +130,13 @@ workflows:
           export CERTIFICATE_PRIVATE_KEY="$(cat "$key")"
           app-store-connect fetch-signing-files "$BUNDLE_ID" \
             --platform MAC_OS --type MAC_APP_STORE --create
-          app-store-connect certificates list --type MAC_INSTALLER_DISTRIBUTION --save || \
+          # "list" exits 0 even when no certificate matches the key, so check
+          # for the saved file before creating the installer certificate.
+          certs="$HOME/Library/Developer/Xcode/UserData/Certificates"
+          app-store-connect certificates list --type MAC_INSTALLER_DISTRIBUTION --save || true
+          if ! ls "$certs"/MAC_INSTALLER_DISTRIBUTION_*.p12 >/dev/null 2>&1; then
             app-store-connect certificates create --type MAC_INSTALLER_DISTRIBUTION --save
+          fi
           keychain add-certificates
           keychain list-certificates | jq -r '.[].common_name'
           xcode-project use-profiles --project apps/flutter/macos/Runner.xcodeproj
