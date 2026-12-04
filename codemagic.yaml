@@ -160,6 +160,22 @@ workflows:
         script: |
           set -euo pipefail
           cd apps/flutter/build/macos/Build/Products/Release
+          # App Store Connect rejects an upload (ITMS-91061) when a third-party
+          # SDK framework has no privacy manifest; check every plugin framework
+          # here instead. App, FlutterMacOS and our Rust library are not
+          # third-party plugins.
+          missing=0
+          for fw in AirQR.app/Contents/Frameworks/*.framework; do
+            name=$(basename "$fw" .framework)
+            case "$name" in App|FlutterMacOS|rust_lib_*) continue ;; esac
+            if find "$fw" -name PrivacyInfo.xcprivacy | grep -q .; then
+              echo "privacy manifest ok: $name"
+            else
+              echo "MISSING privacy manifest: $name"
+              missing=1
+            fi
+          done
+          [ "$missing" -eq 0 ]
           installer=$(keychain list-certificates \
             | jq -r '.[] | select(.common_name | test("Installer")) | .common_name' | head -1)
           echo "Installer certificate: $installer"
