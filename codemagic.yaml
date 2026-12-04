@@ -92,11 +92,26 @@ workflows:
           # The key is read on this temporary machine only and never printed.
           work=$(mktemp -d)
           key="$work/key.pem"
-          if ! openssl pkcs12 -in "$AIRQR_DISTRIBUTION_P12" -nocerts -nodes -passin pass: -out "$key" 2>/dev/null \
-            && ! openssl pkcs12 -legacy -in "$AIRQR_DISTRIBUTION_P12" -nocerts -nodes -passin pass: -out "$key" 2>/dev/null; then
-            echo "Cannot read the AirQR Distribution key with an empty p12 password."
+          # Names only (never values) of the variables Codemagic set for signing.
+          env | cut -d= -f1 | grep -iE 'cert|p12|sign|keychain|password' || true
+          security list-keychains
+          security find-identity -v -p codesigning || true
+          # Export the AirQR Distribution identity from the keychain Codemagic
+          # filled, with a throwaway password, then read its key.
+          pass=$(openssl rand -hex 16)
+          exported=""
+          for kc in $(security list-keychains | tr -d '"'); do
+            if security export -k "$kc" -t identities -f pkcs12 -P "$pass" -o "$work/id.p12" 2>/dev/null \
+              && { openssl pkcs12 -in "$work/id.p12" -nocerts -nodes -passin "pass:$pass" -out "$key" 2>/dev/null \
+                || openssl pkcs12 -legacy -in "$work/id.p12" -nocerts -nodes -passin "pass:$pass" -out "$key" 2>/dev/null; }; then
+              exported="$kc"; break
+            fi
+          done
+          if [ -z "$exported" ]; then
+            echo "Cannot export the AirQR Distribution key from any keychain."
             exit 1
           fi
+          echo "Key exported from $exported"
           # Keep only the Mac files created below on disk.
           mv "$AIRQR_DISTRIBUTION_P12" "$work/"
           rm -f "$AIRQR_IOS_PROFILE"
