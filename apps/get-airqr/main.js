@@ -109,7 +109,7 @@ function bindQrPlayer() {
 
   const draw = () => {
     context.drawImage(sprite, 0, frame * size, size, size, 0, 0, size, size);
-    count.textContent = `frame ${frame + 1} of ${FRAMES}`;
+    count.textContent = `Frame ${frame + 1}/${FRAMES}`;
   };
 
   const stop = () => {

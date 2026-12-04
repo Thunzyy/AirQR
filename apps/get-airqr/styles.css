@@ -233,7 +233,7 @@ li {
 h1 {
   max-width: 12ch;
   margin: 0 0 1.4rem;
-  font-size: clamp(3.2rem, 6.4vw, 5.6rem);
+  font-size: clamp(3.2rem, 5.4vw, 4.9rem);
   line-height: 1.05;
   letter-spacing: -0.045em;
   font-weight: 800;
@@ -372,6 +372,8 @@ h1 {
 }
 
 .qr-count {
+  display: inline-block;
+  min-width: 7.4ch;
   color: var(--text);
   font-variant-numeric: tabular-nums;
 }
@@ -618,8 +620,8 @@ h1 {
 }
 
 .store-link img {
-  width: 168px;
-  height: auto;
+  width: auto;
+  height: 50px;
   outline: 1px solid rgb(255 255 255 / 0.1);
   outline-offset: -1px;
   border-radius: 8px;
@@ -630,10 +632,6 @@ h1 {
   grid-template-columns: minmax(0, 168px) max-content;
   grid-auto-rows: minmax(56px, auto);
   justify-content: start;
-}
-
-.mobile-download-actions .store-link img {
-  width: 100%;
 }
 
 .button-row {
@@ -927,7 +925,15 @@ footer p {
   }
 
   .hero {
-    padding-top: 2.6rem;
+    padding-top: 1.75rem;
+  }
+
+  .hero-actions {
+    margin-top: 1.5rem;
+  }
+
+  .hero-platforms {
+    display: none;
   }
 
   h1 {
