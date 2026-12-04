@@ -1,0 +1,35 @@
+name: Bug report
+description: A transfer failed, was slow, or the app misbehaved
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what you saw instead.
+    validations:
+      required: true
+  - type: input
+    id: sender
+    attributes:
+      label: Sending device
+      placeholder: "e.g. Windows 11 laptop, Microsoft Store app 1.1.2"
+    validations:
+      required: true
+  - type: input
+    id: receiver
+    attributes:
+      label: Receiving device
+      placeholder: "e.g. iPhone 12, App Store app 1.1.0"
+    validations:
+      required: true
+  - type: input
+    id: payload
+    attributes:
+      label: File type and size
+      placeholder: "e.g. 40 KB .txt"
+  - type: textarea
+    id: settings
+    attributes:
+      label: Settings and screenshots
+      description: FPS, packet size, ECC level if you changed them, and a screenshot if useful.

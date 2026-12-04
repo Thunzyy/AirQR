@@ -181,6 +181,7 @@ Wi-Fi is on the order of **5,000×** faster. Use AirQR when those channels are b
 - [Sync server](services/sync-server/README.md) — CLI, auth, API (optional)
 - [Build scripts](build/README.md) — portable HTML, desktop and mobile bundles
 - [Tests](tests/README.md) — Vitest, Playwright, Pytest, Cargo
+- [Contributing](CONTRIBUTING.md) — ideas, bug reports, translations, pull requests
 - Blog: [Animated QR transfer](docs/blog/airqr-animated-qr-transfer.mdx)
 - Machine-readable overview: [llms.txt](llms.txt)
 
