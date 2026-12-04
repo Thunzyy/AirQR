@@ -15,7 +15,6 @@ AirQR encodes a file into a looping QR-code GIF. A second device scans the scree
 - App Store (iPhone / iPad): https://apps.apple.com/app/airqr/id6840980709
 - macOS, Linux, Windows installers and portable HTML: https://github.com/Thunzyy/AirQR/releases/latest
 - Issues: https://github.com/Thunzyy/AirQR/issues
-- Contributing: https://github.com/Thunzyy/AirQR/blob/main/CONTRIBUTING.md
 
 ## Docs
 
