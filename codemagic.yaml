@@ -51,10 +51,12 @@ workflows:
         submit_to_app_store: false
 
   # Mac App Store build (same App Store record and bundle ID as the iPhone app).
-  # Prerequisite (one-time, in Codemagic): app Environment variables > group
-  # "airqr_mac_signing" with a secret CERTIFICATE_PRIVATE_KEY (2048-bit RSA, PEM).
-  # Codemagic creates the Mac App Distribution / Mac Installer Distribution
-  # certificates and the Mac App Store profile with that key.
+  # No signing secret lives in this file or in an environment group. Codemagic
+  # installs the "AirQR Distribution" certificate (Apple Distribution, key held
+  # by Codemagic, also used for iOS) on the build machine. Its key backs the
+  # Mac App Distribution and Mac Installer Distribution certificates and the
+  # Mac App Store profile, created on the first run through the App Store
+  # Connect API key of the "AirQR" integration and reused afterwards.
   airqr-macos-app-store:
     name: AirQR macOS App Store
     instance_type: mac_mini_m2
@@ -63,9 +65,20 @@ workflows:
       app_store_connect: AirQR
     environment:
       flutter: '3.38.6'
-      xcode: '27.1'
-      groups:
-        - airqr_mac_signing
+      # Xcode 27.1 + Flutter 3.38: flutter's release_unpack_macos step rejects
+      # the universal FlutterMacOS framework (lipo -verify_arch fails although
+      # both slices are there). App Store Connect accepts Xcode 26 builds until
+      # April 2027; move back to 27.x with a Flutter release that fixes it.
+      xcode: '26.4'
+      ios_signing:
+        # Codemagic requires a profile next to a certificate reference; the
+        # iOS profile is removed before the Mac signing step uses the key.
+        provisioning_profiles:
+          - profile: airqr_app_store
+            environment_variable: AIRQR_IOS_PROFILE
+        certificates:
+          - certificate: AirQR Distribution
+            environment_variable: AIRQR_DISTRIBUTION_P12
       vars:
         BUNDLE_ID: com.airqr.mobile
     scripts:
@@ -80,13 +93,58 @@ workflows:
       - name: Set up Mac App Store signing
         script: |
           set -euo pipefail
-          keychain initialize
+          # The key is read on this temporary machine only and never printed.
+          work=$(mktemp -d)
+          key="$work/key.pem"
+          # Names only (never values) of the variables Codemagic set for signing.
+          env | cut -d= -f1 | grep -iE 'cert|p12|sign|keychain|password' || true
+          security list-keychains
+          security find-identity -v -p codesigning || true
+          src="$AIRQR_DISTRIBUTION_P12"
+          # Block types only (no content): tells PEM from PKCS#12.
+          grep -a -- '-----BEGIN' "$src" || echo "no PEM blocks (binary PKCS#12)"
+          exported=""
+          if grep -aq -- '-----BEGIN .*PRIVATE KEY-----' "$src"; then
+            openssl pkey -in "$src" -out "$key" && exported="PEM file"
+          elif openssl pkcs12 -in "$src" -nocerts -nodes -passin pass: -out "$key" 2>/dev/null \
+            || openssl pkcs12 -legacy -in "$src" -nocerts -nodes -passin pass: -out "$key" 2>/dev/null; then
+            exported="p12 file"
+          else
+            # Export the identity from the keychain Codemagic filled, with a
+            # throwaway password, then read its key.
+            pass=$(openssl rand -hex 16)
+            for kc in $(security list-keychains | tr -d '"'); do
+              case "$kc" in *codemagic*|*login*) ;; *) continue ;; esac
+              security unlock-keychain -p "" "$kc" || true
+              if security export -k "$kc" -t identities -f pkcs12 -P "$pass" -o "$work/id.p12" \
+                && { openssl pkcs12 -in "$work/id.p12" -nocerts -nodes -passin "pass:$pass" -out "$key" 2>/dev/null \
+                  || openssl pkcs12 -legacy -in "$work/id.p12" -nocerts -nodes -passin "pass:$pass" -out "$key" 2>/dev/null; }; then
+                exported="keychain $kc"; break
+              fi
+            done
+          fi
+          if [ -z "$exported" ]; then
+            echo "Cannot read the AirQR Distribution key."
+            exit 1
+          fi
+          echo "Key read from: $exported"
+          # Keep only the Mac files created below on disk.
+          mv "$AIRQR_DISTRIBUTION_P12" "$work/"
+          rm -f "$AIRQR_IOS_PROFILE"
+          export CERTIFICATE_PRIVATE_KEY="$(cat "$key")"
           app-store-connect fetch-signing-files "$BUNDLE_ID" \
             --platform MAC_OS --type MAC_APP_STORE --create
-          app-store-connect certificates list --type MAC_INSTALLER_DISTRIBUTION --save || \
+          # "list" exits 0 even when no certificate matches the key, so check
+          # for the saved file before creating the installer certificate.
+          certs="$HOME/Library/Developer/Xcode/UserData/Certificates"
+          app-store-connect certificates list --type MAC_INSTALLER_DISTRIBUTION --save || true
+          if ! ls "$certs"/MAC_INSTALLER_DISTRIBUTION_*.p12 >/dev/null 2>&1; then
             app-store-connect certificates create --type MAC_INSTALLER_DISTRIBUTION --save
+          fi
           keychain add-certificates
+          keychain list-certificates | jq -r '.[].common_name'
           xcode-project use-profiles --project apps/flutter/macos/Runner.xcodeproj
+          rm -rf "$work"
       - name: Build the universal app
         script: |
           set -euo pipefail
