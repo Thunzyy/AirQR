@@ -24,17 +24,38 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const captureDirectory = String.fromEnvironment('AIRQR_CAPTURE_DIR');
+// Logical window size and pixel ratio, e.g. 1280x800 at 2.0 for Mac App Store
+// screenshots. Defaults to the iPhone viewport used for the parity review.
+const _captureWidth = int.fromEnvironment(
+  'AIRQR_CAPTURE_WIDTH',
+  defaultValue: 402,
+);
+const _captureHeight = int.fromEnvironment(
+  'AIRQR_CAPTURE_HEIGHT',
+  defaultValue: 874,
+);
+const _captureRatio = String.fromEnvironment(
+  'AIRQR_CAPTURE_RATIO',
+  defaultValue: '1',
+);
+// Settings sub-pages are opened by their English labels, so other locales
+// capture the main pages and the settings menu only.
+const _captureLocale = String.fromEnvironment(
+  'AIRQR_CAPTURE_LOCALE',
+  defaultValue: 'en',
+);
 const _boundaryKey = Key('parity-capture');
-const _navItems = [
-  AirQrNavItem(iconName: 'qr_code_2', label: 'Encoder'),
-  AirQrNavItem(iconName: 'qr_code_scanner', label: 'Decoder'),
+// Same labels as AppShell, localized like the real app.
+List<AirQrNavItem> _navItems(AppLocalizations l10n) => [
+  AirQrNavItem(iconName: 'qr_code_2', label: l10n.nav_encoder),
+  AirQrNavItem(iconName: 'qr_code_scanner', label: l10n.nav_decoder),
   AirQrNavItem(
     iconName: 'center_focus_weak',
     assetPath: 'assets/logo.png',
-    label: 'Scanner',
+    label: l10n.nav_scanner,
   ),
-  AirQrNavItem(iconName: 'history', label: 'History'),
-  AirQrNavItem(iconName: 'settings', label: 'Settings'),
+  AirQrNavItem(iconName: 'history', label: l10n.nav_history),
+  AirQrNavItem(iconName: 'settings', label: l10n.nav_settings),
 ];
 
 class _VisualHistory extends HistoryPageRefreshController {
@@ -101,8 +122,12 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   for (final dark in [false, true]) {
     testWidgets('capture all pages ${dark ? 'dark' : 'light'}', (tester) async {
-      tester.view.physicalSize = const Size(402, 874);
-      tester.view.devicePixelRatio = 1;
+      final ratio = double.parse(_captureRatio);
+      tester.view.physicalSize = Size(
+        _captureWidth * ratio,
+        _captureHeight * ratio,
+      );
+      tester.view.devicePixelRatio = ratio;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
       SharedPreferences.setMockInitialValues({});
@@ -147,16 +172,18 @@ void main() {
             child: MaterialApp(
               debugShowCheckedModeBanner: false,
               theme: dark ? buildAirQrDarkTheme() : buildAirQrLightTheme(),
-              locale: const Locale('en'),
+              locale: const Locale(_captureLocale),
               localizationsDelegates: AppLocalizations.localizationsDelegates,
               supportedLocales: AppLocalizations.supportedLocales,
               home: Scaffold(
                 extendBody: true,
                 body: child,
-                bottomNavigationBar: AirQrBottomNav(
-                  currentIndex: index,
-                  onTap: (_) {},
-                  items: _navItems,
+                bottomNavigationBar: Builder(
+                  builder: (context) => AirQrBottomNav(
+                    currentIndex: index,
+                    onTap: (_) {},
+                    items: _navItems(AppLocalizations.of(context)!),
+                  ),
                 ),
               ),
             ),
@@ -178,7 +205,7 @@ void main() {
           find.byKey(_boundaryKey),
         );
         await tester.runAsync(() async {
-          final image = await boundary.toImage();
+          final image = await boundary.toImage(pixelRatio: ratio);
           final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
           final output = File(
             '$captureDirectory/${dark ? 'dark' : 'light'}-$name.png',
@@ -233,13 +260,15 @@ void main() {
       await capture('history');
       for (final section in <String?>[
         null,
-        'Encoder',
-        'Scanner',
-        'Server sync',
-        'Offline web app',
-        'Appearance',
-        'Logging',
-        'About',
+        if (_captureLocale == 'en') ...[
+          'Encoder',
+          'Scanner',
+          'Server sync',
+          'Offline web app',
+          'Appearance',
+          'Logging',
+          'About',
+        ],
       ]) {
         await mount(
           SettingsPage(

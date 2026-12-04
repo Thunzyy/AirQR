@@ -253,6 +253,82 @@
         width: 48px;
         height: 48px;
       }
+
+      /* Mac App Store, 2880x1800 (16:10). */
+      .canvas.mac {
+        width: 2880px;
+        height: 1800px;
+      }
+
+      .mac .pad {
+        align-items: center;
+        text-align: center;
+        padding: 104px 160px 0;
+      }
+
+      .mac h1 {
+        font-size: 132px;
+        font-weight: 800;
+        letter-spacing: -0.04em;
+        line-height: 1;
+      }
+
+      .mac .lede {
+        margin-top: 28px;
+        font-size: 54px;
+      }
+
+      .mac-window {
+        margin-top: 72px;
+        width: 2080px;
+        border-radius: 26px;
+        overflow: hidden;
+        background: #0b141f;
+        box-shadow:
+          0 0 0 2px rgb(255 255 255 / 0.10),
+          0 40px 90px rgb(0 0 0 / 0.55);
+      }
+
+      .mac-titlebar {
+        position: relative;
+        height: 58px;
+        display: flex;
+        align-items: center;
+        gap: 18px;
+        padding: 0 24px;
+        background: #1c2430;
+        color: rgb(255 255 255 / 0.72);
+        font-size: 26px;
+        font-weight: 600;
+      }
+
+      .mac-titlebar i {
+        width: 22px;
+        height: 22px;
+        border-radius: 50%;
+        background: #ff5f57;
+      }
+
+      .mac-titlebar i:nth-child(2) {
+        background: #febc2e;
+      }
+
+      .mac-titlebar i:nth-child(3) {
+        background: #28c840;
+      }
+
+      .mac-titlebar span {
+        position: absolute;
+        left: 0;
+        right: 0;
+        text-align: center;
+      }
+
+      .mac-window img {
+        display: block;
+        width: 2080px;
+        height: 1302px;
+      }
     </style>
   </head>
   <body>
@@ -378,6 +454,61 @@
       </div>
     </section>
 
+    <section class="canvas mac" data-id="mac-01-scanner">
+      <div class="pad">
+        <h1>Scannez</h1>
+        <p class="lede">Pointez la caméra du Mac vers l’écran.</p>
+        <div class="mac-window">
+          <div class="mac-titlebar"><i></i><i></i><i></i><span>AirQR</span></div>
+          <img data-mac-shot="scanner" alt="" />
+        </div>
+      </div>
+    </section>
+
+    <section class="canvas mac" data-id="mac-02-encode">
+      <div class="pad">
+        <h1>Encodez</h1>
+        <p class="lede">Fichier, dossier ou note, en QR animé.</p>
+        <div class="mac-window">
+          <div class="mac-titlebar"><i></i><i></i><i></i><span>AirQR</span></div>
+          <img data-mac-shot="encoder" alt="" />
+        </div>
+      </div>
+    </section>
+
+    <section class="canvas mac" data-id="mac-03-history">
+      <div class="pad">
+        <h1>Reprenez</h1>
+        <p class="lede">Un transfert incomplet reste ici.</p>
+        <div class="mac-window">
+          <div class="mac-titlebar"><i></i><i></i><i></i><span>AirQR</span></div>
+          <img data-mac-shot="history" alt="" />
+        </div>
+      </div>
+    </section>
+
+    <section class="canvas mac" data-id="mac-04-decode">
+      <div class="pad">
+        <h1>Décodez</h1>
+        <p class="lede">Reconstruisez un fichier depuis un GIF QR.</p>
+        <div class="mac-window">
+          <div class="mac-titlebar"><i></i><i></i><i></i><span>AirQR</span></div>
+          <img data-mac-shot="decoder" alt="" />
+        </div>
+      </div>
+    </section>
+
+    <section class="canvas mac" data-id="mac-05-offline">
+      <div class="pad">
+        <h1>Partagez hors ligne</h1>
+        <p class="lede">Servez AirQR sur votre réseau local.</p>
+        <div class="mac-window">
+          <div class="mac-titlebar"><i></i><i></i><i></i><span>AirQR</span></div>
+          <img data-mac-shot="settings-menu" alt="" />
+        </div>
+      </div>
+    </section>
+
     <script>
       // ?lang=en swaps the slide copy and, when source/<lang>/<file> exists,
       // the app capture (captured with the iPhone set to that language).
@@ -390,8 +521,28 @@
           "05-offline": ["Sync", "Across your devices."],
         },
       };
+      const MAC_COPY = {
+        en: {
+          "01-scanner": ["Scan", "Point your Mac camera at the screen."],
+          "02-encode": ["Encode", "A file, a folder or a note, as an animated QR."],
+          "03-history": ["Resume", "Unfinished transfers wait here."],
+          "04-decode": ["Decode", "Rebuild a file from a QR GIF."],
+          "05-offline": ["Share offline", "Serve AirQR on your local network."],
+        },
+      };
       const lang = new URLSearchParams(location.search).get("lang") || "fr";
       document.documentElement.lang = lang;
+      for (const slide of document.querySelectorAll(".canvas.mac")) {
+        const copy = MAC_COPY[lang]?.[slide.dataset.id.replace(/^mac-/, "")];
+        if (copy) {
+          slide.querySelector("h1").textContent = copy[0];
+          slide.querySelector(".lede").textContent = copy[1];
+        }
+      }
+      // Mac captures: rendered app pages per language (source/mac/<lang>/).
+      for (const img of document.querySelectorAll("img[data-mac-shot]")) {
+        img.src = `./source/mac/${lang === "fr" ? "fr" : "en"}/${img.dataset.macShot}.png`;
+      }
       for (const slide of document.querySelectorAll(".canvas.play, .canvas.store")) {
         const key = slide.dataset.id.replace(/^(ios|play)-/, "");
         const copy = COPY[lang]?.[key];
