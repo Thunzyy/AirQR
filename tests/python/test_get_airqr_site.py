@@ -35,6 +35,10 @@ def test_download_platform_order_and_release_links() -> None:
         )
 
     assert "https://play.google.com/store/apps/details?id=com.airqr.mobile" in html
+    assert "https://apps.apple.com/app/airqr/id6840980709?platform=mac" in html
+    assert "./assets/mac-app-store-badge.svg" in html
+    js = (SITE / "main.js").read_text(encoding="utf-8")
+    assert "https://apps.apple.com/app/airqr/id6840980709?platform=mac" in js
     assert "Use the web app" not in html
     assert "Signing is required" in html
     assert "not notarized" in html
