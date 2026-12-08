@@ -20,8 +20,8 @@ const recommendations = {
     device: "Linux",
   },
   macos: {
-    label: "Download AirQR for Mac",
-    href: "https://github.com/Thunzyy/AirQR/releases/download/v1.1.2/AirQR-macos-universal.zip",
+    label: "Download on the Mac App Store",
+    href: "https://apps.apple.com/app/airqr/id6840980709?platform=mac",
     device: "macOS",
   },
 };

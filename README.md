@@ -24,6 +24,9 @@
   <a href="https://apps.apple.com/app/airqr/id6840980709" target="_blank" rel="noopener noreferrer">
     <img src="assets/app-store-badge.svg" alt="Download AirQR on the App Store" height="60" />
   </a>
+  <a href="https://apps.apple.com/app/airqr/id6840980709?platform=mac" target="_blank" rel="noopener noreferrer">
+    <img src="assets/mac-app-store-badge.svg" alt="Download AirQR on the Mac App Store" height="60" />
+  </a>
   <a href="https://apps.microsoft.com/detail/9P90L5TKGMD5" target="_blank" rel="noopener noreferrer">
     <img src="apps/get-airqr/assets/microsoft-store-badge.svg" alt="Get AirQR from Microsoft Store" width="220" height="60" />
   </a>
@@ -126,7 +129,7 @@ Full install guide (local, Docker, home screen): [docs/deployment/README.md](doc
 - Windows: [Microsoft Store](https://apps.microsoft.com/detail/9P90L5TKGMD5) — recommended for automatic updates.
 - Android: [Google Play](https://play.google.com/store/apps/details?id=com.airqr.mobile) / [Download APK](https://github.com/Thunzyy/AirQR/releases/download/v1.1.2/AirQR.apk)
 - iPhone / iPad: [App Store](https://apps.apple.com/app/airqr/id6840980709) / [Download IPA](https://github.com/Thunzyy/AirQR/releases/download/v1.1.2/AirQR.ipa). The direct IPA is unsigned: sign it before installation.
-- macOS: [Universal app for Apple silicon and Intel](https://github.com/Thunzyy/AirQR/releases/download/v1.1.2/AirQR-macos-universal.zip). Unzip and move AirQR to Applications. This build is not notarized by Apple.
+- macOS: [Mac App Store](https://apps.apple.com/app/airqr/id6840980709?platform=mac) / [Universal ZIP for Apple silicon and Intel](https://github.com/Thunzyy/AirQR/releases/download/v1.1.2/AirQR-macos-universal.zip). The ZIP is not notarized by Apple: unzip and move AirQR to Applications.
 - All builds: [get-airqr.pgnrd.fr](https://get-airqr.pgnrd.fr)
 - Releases: [AirQR v1.1.2](https://github.com/Thunzyy/AirQR/releases/tag/v1.1.2)
 
