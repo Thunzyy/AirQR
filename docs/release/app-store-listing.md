@@ -57,6 +57,18 @@ App Review notes:
 Aucun compte n'est nécessaire. Pour tester la réception, générez un QR animé depuis l'onglet d'envoi d'un second appareil (ou depuis la version web https://airqr.pgnrd.fr sur un ordinateur), puis scannez-le avec le scanner de l'app. La synchronisation serveur est optionnelle et désactivée par défaut.
 ```
 
+Since the 5.6 rejection of 1.1.2 (see `app-review-notes-5.6.md`), every
+submission also lists the optional features a reviewer can find, so nothing
+looks hidden. Add to the notes:
+
+```text
+Optional features, all visible in the app and off by default:
+- Settings > Server sync: syncs history with a server the user hosts themselves. It asks for that server's own username and password; it is not an AirQR account and no AirQR server exists. It cannot be tested without such a server, and the core features never need it.
+- Settings > Offline web app: serves the same AirQR encoder/decoder web page to a browser on another device on the same local network.
+- Encoder tab: a dismissible card linking to the project's open-source GitHub page.
+The app has no remote configuration and nothing changes after review.
+```
+
 ## App privacy
 
 "Data Not Collected": encoding, decoding and history stay on device; the
