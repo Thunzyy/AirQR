@@ -177,8 +177,7 @@ pub fn generate_raptorq_packets_raw(
         (raw_data.len() as f64 / packet_size as f64 * raptorq_overhead as f64).ceil() as u32;
     let packets_to_generate = packets_to_generate.max(10);
 
-    let mut packets = raptorq_encoder.get_encoded_packets(packets_to_generate);
-    packets.truncate(packets_to_generate as usize);
+    let packets = crate::packets::with_budget(&raptorq_encoder, packets_to_generate);
 
     let js_array = js_sys::Array::new();
     let total_size = raw_data.len() as u32;
@@ -220,8 +219,7 @@ pub fn generate_raptorq_packets_raw_packed(
         (raw_data.len() as f64 / packet_size as f64 * raptorq_overhead as f64).ceil() as u32;
     let packets_to_generate = packets_to_generate.max(10);
 
-    let mut packets = raptorq_encoder.get_encoded_packets(packets_to_generate);
-    packets.truncate(packets_to_generate as usize);
+    let packets = crate::packets::with_budget(&raptorq_encoder, packets_to_generate);
 
     let total_size = raw_data.len() as u32;
     let packet_count = packets.len();
@@ -630,26 +628,7 @@ where
 
     progress_cb("Generating packets", 50, 100);
 
-    // WORKAROUND: get_encoded_packets() generates too many packets in WASM
-    // Manually limit to the requested amount
-    let mut all_packets = encoder.get_encoded_packets(packets_to_generate);
-    let _packets_len_before = all_packets.len();
-
-    all_packets.truncate(packets_to_generate as usize);
-    let packets = all_packets;
-
-    #[cfg(target_arch = "wasm32")]
-    {
-        web_sys::console::log_1(
-            &format!(
-                "🦀 ACTUAL packets: {} before truncate, {} after (requested {})",
-                _packets_len_before,
-                packets.len(),
-                packets_to_generate
-            )
-            .into(),
-        );
-    }
+    let packets = crate::packets::with_budget(&encoder, packets_to_generate);
 
     // Report metadata based on ACTUAL generated packets
     progress_cb("Metadata", min_packets as usize, packets.len());
@@ -955,7 +934,7 @@ pub fn encode_streaming_from_bytes(
         .ceil() as u32;
     let packets_to_generate = packets_to_generate.max(10);
 
-    let packets = encoder.get_encoded_packets(packets_to_generate);
+    let packets = crate::packets::with_budget(&encoder, packets_to_generate);
     let exact_chunk_packets = packets.len() as u32;
 
     // Create QR frames with streaming header
@@ -1300,5 +1279,29 @@ pub fn decode_normal_packet(data: Vec<u8>) -> Result<JsValue, JsValue> {
             Ok(obj.into())
         }
         DecodeResult::Error(msg) => Err(JsValue::from_str(&msg)),
+    }
+}
+
+/// A worker owns one session. Only the next matrix crosses the WASM boundary.
+#[wasm_bindgen]
+pub struct LiveQr(crate::live::LiveSource);
+
+#[wasm_bindgen]
+impl LiveQr {
+    #[wasm_bindgen(constructor)]
+    pub fn new(
+        name: &str,
+        data: &[u8],
+        size: u16,
+        ecc: &str,
+        compress: bool,
+    ) -> Result<LiveQr, JsValue> {
+        crate::live::LiveSource::new(name, data, size, parse_qr_ecc_level(ecc), compress)
+            .map(LiveQr)
+            .map_err(|error| JsValue::from_str(&error.to_string()))
+    }
+
+    pub fn next_matrix(&mut self) -> Result<Vec<u8>, JsValue> {
+        self.0.next_matrix().map_err(|error| JsValue::from_str(&error.to_string()))
     }
 }

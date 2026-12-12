@@ -252,6 +252,9 @@ export function useScannerDecoderBootstrap({
 
             if (message.found && message.binaryData) {
               handleDecodedData(toPacketBytes(message.binaryData));
+              for (const packet of message.extraPackets ?? []) {
+                handleDecodedData(toPacketBytes(packet));
+              }
             }
           } catch (error) {
             logger.warn("Decoded packet could not be processed", {

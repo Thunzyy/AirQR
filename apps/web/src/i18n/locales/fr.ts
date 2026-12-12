@@ -51,6 +51,16 @@ const fr = {
   // Encoder
   encoder: {
     title: 'Encodeur',
+    live: 'Diffuser en direct',
+    livePalette: 'Palette du QR',
+    liveMono: 'Noir et blanc',
+    liveColors: '{{count}} couleurs',
+    livePreparing: 'Préparation du QR…',
+    liveCapacity: 'Réduis la taille des paquets ou le niveau de correction.',
+    liveFailed: 'Impossible de démarrer la diffusion.',
+    livePause: 'Pause',
+    liveResume: 'Reprendre',
+    liveStop: 'Arrêter',
     loadingWasm: 'Chargement du module WASM...',
     fileMode: 'Fichier',
     noteMode: 'Note',

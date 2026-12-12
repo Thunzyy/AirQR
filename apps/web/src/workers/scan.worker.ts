@@ -1,8 +1,12 @@
 // High-performance QR Scanner Worker using zxing-wasm
 // zxing-wasm is ZXing C++ compiled to WebAssembly - near-native speed
-import { readBarcodes, type ReaderOptions } from "zxing-wasm/reader";
+import { extraPlanes } from "./livePlanes";
+import readerUrl from "zxing-wasm/reader/zxing_reader.wasm?url";
+import { prepareZXingModule, readBarcodes, type ReaderOptions } from "zxing-wasm/reader";
 import { asWireBoolean, asWireFiniteNumber } from "../parse/wire";
 import type { ScanWorkerRequest, ScanWorkerScanResultMessage } from "./scanWorkerMessages";
+
+prepareZXingModule({ overrides: { locateFile: () => readerUrl } });
 
 // Reader options optimized for QR codes
 const readerOptions: ReaderOptions = {
@@ -111,6 +115,22 @@ self.onmessage = async (e: MessageEvent<ScanWorkerRequest>) => {
           data: qr.text,
           format: qr.format,
         };
+        if (location && binaryData.length >= 10 && binaryData[0] === 0 &&
+            binaryData.length === 10 + (binaryData[4] << 8) + binaryData[5]) {
+          // A failed chroma decode must never discard the luminance packet.
+          try {
+            for (const plane of extraPlanes(imageData, location, Number(qr.version))) {
+              const [layer] = await readBarcodes(plane, { ...readerOptions, tryInvert: false });
+              const bytes = layer?.bytes;
+              if (bytes && bytes.length === binaryData.length &&
+                  binaryData.subarray(0, 6).every((byte, i) => byte === bytes[i])) {
+                (foundResult.extraPackets ??= []).push(bytes);
+              }
+            }
+          } catch {
+            // Keep the already decoded base layer.
+          }
+        }
         if (parsedRequestId !== undefined) {
           foundResult.requestId = parsedRequestId;
         }

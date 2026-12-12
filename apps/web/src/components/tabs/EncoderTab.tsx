@@ -22,6 +22,7 @@ import {
 } from '../../utils/linksite';
 
 const logger = createLogger('ui:encoderTab');
+import LiveQrControl from '../encoder/LiveQrControl';
 import { Button, Icon } from '../ui';
 import { FileDropzone, EncoderSettings, GifPreview, NoteEditor } from '../encoder';
 import {
@@ -939,6 +940,12 @@ const EncoderTab: React.FC<EncoderTabProps> = ({
             <IconQrCode />
             <span>{isEncoding ? t('encoder.encoding') : t('encoder.generate')}</span>
           </Button>
+
+          {encoderMode === 'file' && !selectedFolderName && !isEncoding &&
+            selectedFiles?.length === 1 && selectedFiles[0].size +
+              new TextEncoder().encode(selectedFiles[0].name).length + 5 < 2 ** 24 && (
+              <LiveQrControl file={selectedFiles[0]} config={config} />
+            )}
 
           {/* Error Message */}
           {error && (

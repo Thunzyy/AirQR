@@ -1,0 +1,85 @@
+import { expect, test } from "@playwright/test";
+import { randomBytes, createHash } from "node:crypto";
+import { readFile } from "node:fs/promises";
+
+// Both tabs run the application. Only the optical path is synthetic.
+for (const layers of [1, 2, 3, 4, 0]) {
+  test(layers ? "live transfer with " + (1 << layers) + " colors" : "missing stripe keeps the luminance QR", async ({ context, page, baseURL }) => {
+    await context.route("**/*", route => {
+      const url = new URL(route.request().url());
+      return url.origin === new URL(baseURL!).origin || url.protocol === "blob:"
+        ? route.continue() : route.abort();
+    });
+    const receiver = await context.newPage();
+    await receiver.addInitScript((maskStripe) => {
+      const sensor = document.createElement("canvas");
+      sensor.width = sensor.height = 960;
+      const ctx = sensor.getContext("2d")!;
+      ctx.fillStyle = "white";
+      ctx.fillRect(0, 0, 960, 960);
+      ctx.imageSmoothingEnabled = false;
+      navigator.mediaDevices.getUserMedia = async () => sensor.captureStream(30);
+      Object.defineProperty(navigator.mediaDevices, "enumerateDevices", {
+        value: async () => [{ deviceId: "mock", kind: "videoinput", label: "Camera", groupId: "mock" }],
+      });
+      window.addEventListener("frame", (event) => {
+        const image = new Image();
+        image.onload = () => {
+          ctx.drawImage(image, 60, 55, 820, 820 * image.height / image.width);
+          if (maskStripe) ctx.fillRect(60, 55, 820, Math.ceil(820 * 4 / image.width));
+        };
+        image.src = (event as CustomEvent<string>).detail;
+      });
+    }, layers === 0);
+    const input = randomBytes(16000);
+    await Promise.all([page.goto("/"), receiver.goto("/")]);
+    await receiver.getByText("Scanner", { exact: true }).first().click();
+    await page.locator("input[type=file]").first().setInputFiles({
+      name: "live.bin", mimeType: "application/octet-stream", buffer: input,
+    });
+    await page.getByLabel("QR palette").selectOption(String(layers || 3));
+    await page.getByRole("button", { name: "Start live QR" }).click();
+    const canvas = page.locator("dialog canvas");
+    await expect(canvas).toBeVisible();
+    await page.getByRole("button", { name: "Pause" }).click();
+    const snapshot = () => canvas.evaluate((el: HTMLCanvasElement) => el.toDataURL());
+    const paused = await snapshot();
+    await page.waitForTimeout(200);
+    expect(await snapshot()).toBe(paused);
+    await page.getByRole("button", { name: "Resume" }).click();
+    await expect.poll(snapshot).not.toBe(paused);
+    const download = receiver.getByRole("button", { name: "Download", exact: true });
+    for (let i = 0; i < 50 && !await download.isVisible(); i++) {
+      await receiver.evaluate(detail => window.dispatchEvent(new CustomEvent("frame", { detail })),
+                              await snapshot());
+      await receiver.waitForTimeout(110);
+      if (i === 0) {
+        await expect(receiver.getByText(new RegExp("Progress: .*[(]" + (layers || 1) + "/"))).toBeVisible();
+      }
+    }
+    await expect(download).toBeVisible();
+    const [file] = await Promise.all([receiver.waitForEvent("download"), download.click()]);
+    expect(file.suggestedFilename()).toBe("live.bin");
+    const sha = (bytes: Buffer) => createHash("sha256").update(bytes).digest("hex");
+    expect(sha(await readFile(await file.path()))).toBe(sha(input));
+    await page.getByRole("button", { name: "Stop" }).click();
+    await expect(canvas).toHaveCount(0);
+  });
+}
+
+test("16 MiB keeps the GIF path and smaller files can exit live view", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  const input = page.locator("input[type=file]").first();
+  const live = page.getByRole("button", { name: "Start live QR" });
+  await input.setInputFiles({ name: "large.bin", mimeType: "application/octet-stream", buffer: Buffer.alloc(2 ** 24) });
+  await expect(page.getByText("large.bin", { exact: true })).toBeVisible();
+  await expect(live).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Generate QR GIF" })).toBeEnabled();
+  await input.setInputFiles({ name: "small.bin", mimeType: "application/octet-stream", buffer: randomBytes(64) });
+  await live.click();
+  await expect(page.locator("dialog canvas")).toBeInViewport({ ratio: 0.99 });
+  await page.keyboard.press("Escape");
+  await expect(page.locator("dialog canvas")).toHaveCount(0);
+  await expect(live).toBeEnabled();
+});
