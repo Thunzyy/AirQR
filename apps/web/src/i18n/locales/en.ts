@@ -51,6 +51,16 @@ const en = {
   // Encoder
   encoder: {
     title: 'Encoder',
+    live: 'Start live QR',
+    livePalette: 'QR palette',
+    liveMono: 'Black and white',
+    liveColors: '{{count}} colors',
+    livePreparing: 'Preparing QR…',
+    liveCapacity: 'Reduce the packet size or error correction level.',
+    liveFailed: 'Could not start live playback.',
+    livePause: 'Pause',
+    liveResume: 'Resume',
+    liveStop: 'Stop',
     loadingWasm: 'Loading WASM core...',
     fileMode: 'File',
     noteMode: 'Note',

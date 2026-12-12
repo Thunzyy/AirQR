@@ -4,6 +4,7 @@ import {
   asWireFiniteNumber,
   asWireObject,
   asWireString,
+  isWireArray,
   isWireObject,
   type WireValue,
 } from "../parse/wire";
@@ -47,6 +48,7 @@ export type ScanWorkerScanResultMessage = {
   found: boolean;
   requestId?: number;
   binaryData?: Uint8Array;
+  extraPackets?: Uint8Array[];
   location?: ScanWorkerLocation | null;
   data?: string;
   format?: string;
@@ -134,6 +136,15 @@ export function normalizeScanWorkerMessage(
   }
   if (binaryData) {
     result.binaryData = binaryData;
+    if (isWireArray(message.extraPackets)) {
+      for (const item of message.extraPackets.slice(0, 3)) {
+        const bytes = asUint8Array(item);
+        if (bytes && bytes.length === binaryData.length && bytes.length >= 10 &&
+            binaryData.subarray(0, 6).every((byte, i) => byte === bytes[i])) {
+          (result.extraPackets ??= []).push(bytes);
+        }
+      }
+    }
   }
   const data = asWireString(message.data);
   if (data !== undefined) {

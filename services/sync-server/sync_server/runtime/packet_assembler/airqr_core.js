@@ -1,6 +1,57 @@
 /* @ts-self-types="./airqr_core.d.ts" */
 
 /**
+ * A worker owns one session. Only the next matrix crosses the WASM boundary.
+ */
+export class LiveQr {
+    __destroy_into_raw() {
+        const ptr = this.__wbg_ptr;
+        this.__wbg_ptr = 0;
+        LiveQrFinalization.unregister(this);
+        return ptr;
+    }
+    free() {
+        const ptr = this.__destroy_into_raw();
+        wasm.__wbg_liveqr_free(ptr, 0);
+    }
+    /**
+     * @param {string} name
+     * @param {Uint8Array} data
+     * @param {number} size
+     * @param {string} ecc
+     * @param {boolean} compress
+     */
+    constructor(name, data, size, ecc, compress) {
+        const ptr0 = passStringToWasm0(name, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ptr1 = passArray8ToWasm0(data, wasm.__wbindgen_malloc);
+        const len1 = WASM_VECTOR_LEN;
+        const ptr2 = passStringToWasm0(ecc, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len2 = WASM_VECTOR_LEN;
+        const ret = wasm.liveqr_new(ptr0, len0, ptr1, len1, size, ptr2, len2, compress);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        this.__wbg_ptr = ret[0] >>> 0;
+        LiveQrFinalization.register(this, this.__wbg_ptr, this);
+        return this;
+    }
+    /**
+     * @returns {Uint8Array}
+     */
+    next_matrix() {
+        const ret = wasm.liveqr_next_matrix(this.__wbg_ptr);
+        if (ret[3]) {
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        var v1 = getArrayU8FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
+        return v1;
+    }
+}
+if (Symbol.dispose) LiveQr.prototype[Symbol.dispose] = LiveQr.prototype.free;
+
+/**
  * @param {Uint8Array} data
  * @returns {any}
  */
@@ -308,6 +359,10 @@ function __wbg_get_imports() {
         "./airqr_core_bg.js": import0,
     };
 }
+
+const LiveQrFinalization = (typeof FinalizationRegistry === 'undefined')
+    ? { register: () => {}, unregister: () => {} }
+    : new FinalizationRegistry(ptr => wasm.__wbg_liveqr_free(ptr >>> 0, 1));
 
 function addToExternrefTable0(obj) {
     const idx = wasm.__externref_table_alloc();
