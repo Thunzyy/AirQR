@@ -8,24 +8,23 @@ export type LiveReply = ImageData | "capacity" | "failed";
 function compose(source: LiveQr, layers: number): ImageData {
   const colors = livePalette(layers);
   const count = colors.length;
-  const planes = Array.from({ length: layers }, () => source.next_matrix());
-  const n = planes[0][0];
+  const labels = source.next_layers(layers);
+  const n = labels[0];
   const width = n + 8;
   const stripe = layers > 1 ? 4 : 0;
   const image = new ImageData(width, width + stripe);
   image.data.fill(255);
-  function paint(x: number, y: number, color: number) {
-    image.data.set(colors[color], (y * width + x) * 4);
-  }
+  const pixels = new Uint32Array(image.data.buffer);
+  const packed = new Uint32Array(count);
+  const rgba = new Uint8Array(packed.buffer);
+  colors.forEach((rgb, i) => rgba.set([...rgb, 255], i * 4));
   for (let y = 0; y < stripe; y++) {
-    for (let x = 0; x < width; x++) paint(x, y, Math.floor(x * count / width));
+    for (let x = 0; x < width; x++) pixels[y * width + x] = packed[Math.floor(x * count / width)];
   }
-  for (let i = 0; i < n * n; i++) {
-    let label = 0;
-    for (let bit = 0; bit < layers; bit++) {
-      if (planes[bit][i + 1]) label |= 1 << bit;
-    }
-    paint(i % n + 4, Math.floor(i / n) + 4 + stripe, label);
+  let index = 1;
+  for (let y = 0; y < n; y++) {
+    const row = (y + 4 + stripe) * width + 4;
+    for (let x = 0; x < n; x++) pixels[row + x] = packed[labels[index++]];
   }
   return image;
 }

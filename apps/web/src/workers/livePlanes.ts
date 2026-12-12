@@ -25,7 +25,7 @@ function distance(data: Uint8ClampedArray, index: number, rgb: number[]) {
   return (data[index]-rgb[0])**2 + (data[index+1]-rgb[1])**2 + (data[index+2]-rgb[2])**2;
 }
 
-export function* extraPlanes(image: ImageData, location: ScanWorkerLocation, version: number) {
+export function* colorPlanes(image: ImageData, location: ScanWorkerLocation, version: number, includeBase: boolean) {
   if (!Number.isInteger(version) || version < 1 || version > 40) return;
   const n = version * 4 + 17;
   const sample = sampler(image, location, n);
@@ -47,9 +47,19 @@ export function* extraPlanes(image: ImageData, location: ScanWorkerLocation, ver
     return Array.from(image.data.slice(index, index + 3));
   });
   const labels = new Uint8Array(n*n);
+  // Cache exact RGB matches only, scoped to this frame's calibration.
+  const cache = new Uint32Array(4096);
+  const rgba = image.data;
   for (let i = 0; i < labels.length; i++) {
     const index = sample(i % n + 0.5, Math.floor(i / n) + 0.5);
     if (index < 0) return;
+    const rgb = (rgba[index] << 16) | (rgba[index + 1] << 8) | rgba[index + 2];
+    const slot = ((rgb >>> 12) ^ rgb) & 4095;
+    const entry = cache[slot];
+    if (entry !== 0 && (entry >>> 8) === rgb) {
+      labels[i] = (entry & 255) - 1;
+      continue;
+    }
     let best = Infinity;
     for (let k = 0; k < count; k++) {
       const cost = distance(image.data, index, references[k]);
@@ -58,17 +68,19 @@ export function* extraPlanes(image: ImageData, location: ScanWorkerLocation, ver
         labels[i] = k;
       }
     }
+    cache[slot] = (rgb << 8) | (labels[i] + 1);
   }
-  for (let bit = 1; bit < layers; bit++) {
-    const width = (n + 8) * 3;
-    const plane = new ImageData(width, width);
-    const pixels = new Uint32Array(plane.data.buffer);
-    pixels.fill(0xffffffff);
-    for (let i = 0; i < labels.length; i++) {
-      if (labels[i] & (1 << bit)) continue;
-      const start = ((Math.floor(i/n) + 4) * width + i % n + 4) * 3;
-      for (let j = start; j <= start + 2 * width; j += width) {
-        pixels.fill(0xff000000, j, j + 3);
+  // These grids have already been rectified and classified. Pass one
+  // binary pixel per module to ZXing in pure mode, with a quiet margin.
+  const width = n + 8;
+  const plane = new ImageData(width, width);
+  const pixels = new Uint32Array(plane.data.buffer);
+  pixels.fill(0xffffffff);
+  for (let bit = includeBase ? 0 : 1; bit < layers; bit++) {
+    for (let y = 0; y < n; y++) {
+      const row = (y + 4) * width + 4;
+      for (let x = 0; x < n; x++) {
+        pixels[row + x] = labels[y * n + x] & (1 << bit) ? 0xffffffff : 0xff000000;
       }
     }
     yield plane;

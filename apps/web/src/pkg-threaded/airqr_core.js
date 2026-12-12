@@ -38,10 +38,11 @@ export class LiveQr {
         return this;
     }
     /**
+     * @param {number} depth
      * @returns {Uint8Array}
      */
-    next_matrix() {
-        const ret = wasm.liveqr_next_matrix(this.__wbg_ptr);
+    next_layers(depth) {
+        const ret = wasm.liveqr_next_layers(this.__wbg_ptr, depth);
         if (ret[3]) {
             throw takeFromExternrefTable0(ret[2]);
         }

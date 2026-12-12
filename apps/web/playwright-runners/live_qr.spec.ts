@@ -22,12 +22,17 @@ for (const layers of [1, 2, 3, 4, 0]) {
       Object.defineProperty(navigator.mediaDevices, "enumerateDevices", {
         value: async () => [{ deviceId: "mock", kind: "videoinput", label: "Camera", groupId: "mock" }],
       });
+      let index = 0;
       window.addEventListener("frame", (event) => {
         const image = new Image();
         image.onload = () => {
-          ctx.drawImage(image, 60, 55, 820, 820 * image.height / image.width);
-          if (maskStripe) ctx.fillRect(60, 55, 820, Math.ceil(820 * 4 / image.width));
+          // Force a mid-transfer reacquisition after the first stable frames.
+          const left = index++ >= 2 ? 99 : 60;
+          ctx.fillRect(0, 0, 960, 960);
+          ctx.drawImage(image, left, 55, 820, 820 * image.height / image.width);
+          if (maskStripe) ctx.fillRect(left, 55, 820, Math.ceil(820 * 4 / image.width));
         };
+        // SAFETY: this test dispatches frame only with the canvas data URL as detail.
         image.src = (event as CustomEvent<string>).detail;
       });
     }, layers === 0);
@@ -37,7 +42,13 @@ for (const layers of [1, 2, 3, 4, 0]) {
     await page.locator("input[type=file]").first().setInputFiles({
       name: "live.bin", mimeType: "application/octet-stream", buffer: input,
     });
-    await page.getByLabel("QR palette").selectOption(String(layers || 3));
+    await page.getByText("Advanced Settings", { exact: true }).click();
+    const color = page.getByRole("switch", { name: "Live QR color" });
+    await expect(color).not.toBeChecked();
+    if (layers !== 1) {
+      await color.click();
+      await page.getByLabel("QR palette").selectOption(String(layers || 3));
+    }
     await page.getByRole("button", { name: "Start live QR" }).click();
     const canvas = page.locator("dialog canvas");
     await expect(canvas).toBeVisible();
@@ -82,4 +93,32 @@ test("16 MiB keeps the GIF path and smaller files can exit live view", async ({ 
   await page.keyboard.press("Escape");
   await expect(page.locator("dialog canvas")).toHaveCount(0);
   await expect(live).toBeEnabled();
+});
+
+test("Advanced remembers the palette independently of the color switch", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const selectFile = async () => {
+    await page.goto("/");
+    await page.locator("input[type=file]").first().setInputFiles({
+      name: "palette.bin", mimeType: "application/octet-stream", buffer: randomBytes(256),
+    });
+    await page.getByText("Advanced Settings", { exact: true }).click();
+  };
+  await selectFile();
+  const color = page.getByRole("switch", { name: "Live QR color" });
+  const palette = page.getByLabel("QR palette");
+  await expect(color).not.toBeChecked();
+  await color.click();
+  await expect(palette).toHaveValue("3");
+  await palette.selectOption("4");
+  await selectFile();
+  await expect(color).toBeChecked();
+  await expect(palette).toHaveValue("4");
+  await color.click();
+  await selectFile();
+  await expect(palette).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Start live QR.*Black and white/ })).toBeVisible();
+  await color.click();
+  await expect(palette).toHaveValue("4");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });

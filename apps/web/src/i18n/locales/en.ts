@@ -52,6 +52,7 @@ const en = {
   encoder: {
     title: 'Encoder',
     live: 'Start live QR',
+    liveColor: 'Live QR color',
     livePalette: 'QR palette',
     liveMono: 'Black and white',
     liveColors: '{{count}} colors',

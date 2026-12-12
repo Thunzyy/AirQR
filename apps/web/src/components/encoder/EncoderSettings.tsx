@@ -27,6 +27,7 @@ const getRangeProgressStyle = (
 };
 
 interface EncoderSettingsProps {
+  showLiveSettings?: boolean;
   config: EncoderConfig;
   forceChunkMode: boolean;
   onConfigChange: (updates: Partial<EncoderConfig>) => void;
@@ -35,6 +36,7 @@ interface EncoderSettingsProps {
 
 const EncoderSettings: React.FC<EncoderSettingsProps> = ({
   config,
+  showLiveSettings = false,
   forceChunkMode,
   onConfigChange,
   onForceChunkModeChange,
@@ -81,6 +83,35 @@ const EncoderSettings: React.FC<EncoderSettingsProps> = ({
             <div className="overflow-hidden">
             <div className="mt-2 flex flex-col gap-4 border-t border-[var(--airqr-divider)] p-4 pt-0">
               <div className="flex flex-col gap-4 pt-2">
+                {showLiveSettings && (
+                  <div className="flex flex-col gap-3">
+                    <Toggle
+                      label={t('encoder.liveColor')}
+                      checked={config.liveColor === true}
+                      onChange={(liveColor) => onConfigChange({ liveColor })}
+                    />
+                    {config.liveColor === true && (
+                      <label className="flex items-center justify-between gap-3 text-sm font-medium text-[var(--airqr-text-primary)]">
+                        {t('encoder.livePalette')}
+                        <select
+                          aria-label={t('encoder.livePalette')}
+                          value={config.liveLayers ?? 3}
+                          onChange={({ target }) => onConfigChange({
+                            liveLayers: target.value === '2' ? 2 : target.value === '4' ? 4 : 3,
+                          })}
+                          className="airqr-input cursor-pointer px-3 py-2 text-sm font-semibold"
+                        >
+                          {[2, 3, 4].map(bits => (
+                            <option key={bits} value={bits}>
+                              {t('encoder.liveColors', { count: 1 << bits })}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    )}
+                  </div>
+                )}
+
                 {/* FPS */}
                 <div className="flex flex-col gap-2">
                   <div className="flex justify-between items-center">
