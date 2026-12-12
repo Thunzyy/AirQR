@@ -93,18 +93,15 @@ function LiveView({ file, config, layers, close }: Props & { layers: number; clo
 
 export default function LiveQrControl({ file, config }: Props) {
   const { t } = useTranslation();
-  const [layers, setLayers] = useState(1);
+  const depth = config.liveLayers === 2 || config.liveLayers === 4 ? config.liveLayers : 3;
+  const layers = config.liveColor === true ? depth : 1;
   const [open, setOpen] = useState(false);
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <select aria-label={t("encoder.livePalette")} value={layers}
-        onChange={event => setLayers(Number(event.target.value))}
-        className="airqr-action-button grow rounded-xl px-3 py-3 text-sm font-semibold text-[var(--airqr-text-primary)]">
-        {[1, 2, 3, 4].map(n => <option key={n} value={n}>
-          {n === 1 ? t("encoder.liveMono") : t("encoder.liveColors", { count: 1 << n })}
-        </option>)}
-      </select>
-      <Button variant="secondary" className="grow" onClick={() => setOpen(true)}>{t("encoder.live")}</Button>
+      <Button variant="secondary" fullWidth onClick={() => setOpen(true)}>
+        {t("encoder.live")} · {layers === 1 ? t("encoder.liveMono") :
+          t("encoder.liveColors", { count: 1 << layers })}
+      </Button>
       {open && <LiveView file={file} config={config} layers={layers} close={() => setOpen(false)} />}
     </div>
   );

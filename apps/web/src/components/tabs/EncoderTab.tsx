@@ -735,6 +735,12 @@ const EncoderTab: React.FC<EncoderTabProps> = ({
     setShowEncoderLinksiteNotice(false);
   }, [setShowEncoderLinksiteNotice]);
 
+  // Reserve the first byte of the wire length for the normal transfer mode.
+  const singleFile = encoderMode === 'file' && !selectedFolderName &&
+    selectedFiles?.length === 1 ? selectedFiles[0] : null;
+  const liveFile = singleFile && singleFile.size +
+    new TextEncoder().encode(singleFile.name).length + 5 < 2 ** 24 ? singleFile : null;
+
   const encoderModeTabs = [
     ['file', t('encoder.fileMode')],
     ['note', t('encoder.noteMode')],
@@ -912,6 +918,7 @@ const EncoderTab: React.FC<EncoderTabProps> = ({
           {/* Configuration */}
           {(encoderMode === 'note' ? noteText.trim().length > 0 : Boolean(selectedFiles)) && (
             <EncoderSettings
+              showLiveSettings={Boolean(liveFile)}
               config={config}
               forceChunkMode={config.forceChunkMode}
               onConfigChange={(updates) => {
@@ -941,11 +948,7 @@ const EncoderTab: React.FC<EncoderTabProps> = ({
             <span>{isEncoding ? t('encoder.encoding') : t('encoder.generate')}</span>
           </Button>
 
-          {encoderMode === 'file' && !selectedFolderName && !isEncoding &&
-            selectedFiles?.length === 1 && selectedFiles[0].size +
-              new TextEncoder().encode(selectedFiles[0].name).length + 5 < 2 ** 24 && (
-              <LiveQrControl file={selectedFiles[0]} config={config} />
-            )}
+          {liveFile && !isEncoding && <LiveQrControl file={liveFile} config={config} />}
 
           {/* Error Message */}
           {error && (

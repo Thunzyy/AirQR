@@ -8,7 +8,7 @@ export class LiveQr {
     free(): void;
     [Symbol.dispose](): void;
     constructor(name: string, data: Uint8Array, size: number, ecc: string, compress: boolean);
-    next_matrix(): Uint8Array;
+    next_layers(depth: number): Uint8Array;
 }
 
 export function decode_normal_packet(data: Uint8Array): any;
@@ -68,7 +68,7 @@ export interface InitOutput {
     readonly init_normal_decoder: () => void;
     readonly init_streaming_decoder: () => void;
     readonly liveqr_new: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => [number, number, number];
-    readonly liveqr_next_matrix: (a: number) => [number, number, number, number];
+    readonly liveqr_next_layers: (a: number, b: number) => [number, number, number, number];
     readonly measure_qr_packet_frame_size: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number) => [number, number, number];
     readonly measure_streaming_qr_packet_frame_size: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number, m: number, n: number, o: number) => [number, number, number];
     readonly reset_normal_decoder: () => void;

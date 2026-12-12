@@ -52,6 +52,7 @@ const fr = {
   encoder: {
     title: 'Encodeur',
     live: 'Diffuser en direct',
+    liveColor: 'Couleur du QR en direct',
     livePalette: 'Palette du QR',
     liveMono: 'Noir et blanc',
     liveColors: '{{count}} couleurs',
@@ -88,8 +89,8 @@ const fr = {
     },
     filesSelected: '{{count}} fichiers selectionnes',
     itemsCount: '{{count}} elements',
-    advancedSettings: 'Parametres avances',
-    frameRate: 'Frequence d\'images (FPS)',
+    advancedSettings: 'Paramètres avancés',
+    frameRate: 'Fréquence d\'images (FPS)',
     slowFps: 'Lent (1)',
     fastFps: 'Rapide (60)',
     packetSize: 'Taille du paquet',

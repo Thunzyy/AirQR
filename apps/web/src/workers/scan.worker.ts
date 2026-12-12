@@ -1,10 +1,10 @@
 // High-performance QR Scanner Worker using zxing-wasm
 // zxing-wasm is ZXing C++ compiled to WebAssembly - near-native speed
-import { extraPlanes } from "./livePlanes";
+import { qrPlanes } from "./livePlanes";
 import readerUrl from "zxing-wasm/reader/zxing_reader.wasm?url";
 import { prepareZXingModule, readBarcodes, type ReaderOptions } from "zxing-wasm/reader";
 import { asWireBoolean, asWireFiniteNumber } from "../parse/wire";
-import type { ScanWorkerRequest, ScanWorkerScanResultMessage } from "./scanWorkerMessages";
+import type { ScanWorkerLocation, ScanWorkerRequest, ScanWorkerScanResultMessage } from "./scanWorkerMessages";
 
 prepareZXingModule({ overrides: { locateFile: () => readerUrl } });
 
@@ -16,6 +16,42 @@ const readerOptions: ReaderOptions = {
   tryDownscale: true,
   maxNumberOfSymbols: 1,
 };
+
+const gridOptions: ReaderOptions = {
+  formats: ["QRCode"], maxNumberOfSymbols: 1, isPure: true,
+  binarizer: "FixedThreshold", tryInvert: false, tryRotate: false,
+  tryDownscale: false, tryHarder: false,
+};
+
+type Geometry = { location: ScanWorkerLocation; version: number; remaining: number; color: boolean };
+let tracked: Geometry | undefined;
+
+function normalPacket(bytes: Uint8Array) {
+  return bytes.length >= 10 && bytes[0] === 0 &&
+    bytes.length === 10 + (bytes[4] << 8) + bytes[5];
+}
+
+async function readLayers(image: ImageData, geometry: Geometry, base?: ScanWorkerScanResultMessage) {
+  let result = base;
+  for (const plane of qrPlanes(image, geometry.location, geometry.version, !base)) {
+    const [layer] = await readBarcodes(plane, gridOptions);
+    const bytes = layer?.bytes;
+    if (!result) {
+      if (!bytes || !normalPacket(bytes)) return;
+      result = {
+        type: "SCAN_RESULT", found: true, location: geometry.location,
+        binaryData: bytes, data: layer.text, format: layer.format,
+      };
+    } else {
+      const first = result.binaryData!;
+      if (bytes && bytes.length === first.length &&
+          first.subarray(0, 6).every((byte, i) => byte === bytes[i])) {
+        (result.extraPackets ??= []).push(bytes);
+      }
+    }
+  }
+  return result;
+}
 
 let wasmLoaded = false;
 
@@ -82,6 +118,20 @@ self.onmessage = async (e: MessageEvent<ScanWorkerRequest>) => {
         return;
       }
 
+      // Re-sample the previous quad only after a verified AirQR frame.
+      // Reacquire on the same image if the strip or the first plane is lost.
+      if (tracked && tracked.remaining > 0) {
+        const geometry = tracked;
+        tracked = undefined;
+        const result = await readLayers(imageData, geometry).catch(() => undefined);
+        if (result && (!geometry.color || result.extraPackets?.length)) {
+          tracked = { ...geometry, remaining: geometry.remaining - 1 };
+          if (parsedRequestId !== undefined) result.requestId = parsedRequestId;
+          self.postMessage(result);
+          return;
+        }
+      }
+      tracked = undefined;
       // Read barcodes using zxing-wasm
       const results = await readBarcodes(imageData, readerOptions);
 
@@ -115,21 +165,11 @@ self.onmessage = async (e: MessageEvent<ScanWorkerRequest>) => {
           data: qr.text,
           format: qr.format,
         };
-        if (location && binaryData.length >= 10 && binaryData[0] === 0 &&
-            binaryData.length === 10 + (binaryData[4] << 8) + binaryData[5]) {
-          // A failed chroma decode must never discard the luminance packet.
-          try {
-            for (const plane of extraPlanes(imageData, location, Number(qr.version))) {
-              const [layer] = await readBarcodes(plane, { ...readerOptions, tryInvert: false });
-              const bytes = layer?.bytes;
-              if (bytes && bytes.length === binaryData.length &&
-                  binaryData.subarray(0, 6).every((byte, i) => byte === bytes[i])) {
-                (foundResult.extraPackets ??= []).push(bytes);
-              }
-            }
-          } catch {
-            // Keep the already decoded base layer.
-          }
+        if (location && normalPacket(binaryData)) {
+          const geometry = { location, version: Number(qr.version), remaining: 12, color: false };
+          // Chroma failure leaves the normally decoded packet intact.
+          await readLayers(imageData, geometry, foundResult).catch(() => undefined);
+          tracked = { ...geometry, color: Boolean(foundResult.extraPackets?.length) };
         }
         if (parsedRequestId !== undefined) {
           foundResult.requestId = parsedRequestId;

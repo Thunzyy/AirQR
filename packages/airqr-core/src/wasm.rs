@@ -1301,7 +1301,7 @@ impl LiveQr {
             .map_err(|error| JsValue::from_str(&error.to_string()))
     }
 
-    pub fn next_matrix(&mut self) -> Result<Vec<u8>, JsValue> {
-        self.0.next_matrix().map_err(|error| JsValue::from_str(&error.to_string()))
+    pub fn next_layers(&mut self, depth: u8) -> Result<Vec<u8>, JsValue> {
+        self.0.next_layers(depth).map_err(|error| JsValue::from_str(&error.to_string()))
     }
 }
