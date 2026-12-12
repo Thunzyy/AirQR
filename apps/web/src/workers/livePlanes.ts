@@ -25,7 +25,36 @@ function distance(data: Uint8ClampedArray, index: number, rgb: number[]) {
   return (data[index]-rgb[0])**2 + (data[index+1]-rgb[1])**2 + (data[index+2]-rgb[2])**2;
 }
 
-export function* colorPlanes(image: ImageData, location: ScanWorkerLocation, version: number, includeBase: boolean) {
+function monochrome(image: ImageData, sample: (x: number, y: number) => number, n: number) {
+  // The three finder patterns have a dark center and a light inner ring.
+  // Require agreement across the image before using a global threshold.
+  const luma = (index: number) => (image.data[index] * 77 +
+    image.data[index + 1] * 150 + image.data[index + 2] * 29) / 256;
+  let dark = 0, light = 255;
+  for (const [x, y] of [[3.5, 3.5], [n - 3.5, 3.5], [3.5, n - 3.5]]) {
+    const center = sample(x, y), ring = sample(x - 2, y);
+    if (center < 0 || ring < 0) return;
+    dark = Math.max(dark, luma(center));
+    light = Math.min(light, luma(ring));
+  }
+  if (light - dark < 64) return;
+  const threshold = (light + dark) / 2;
+  const width = n + 8;
+  const plane = new ImageData(width, width);
+  const pixels = new Uint32Array(plane.data.buffer);
+  pixels.fill(0xffffffff);
+  for (let y = 0; y < n; y++) {
+    const row = (y + 4) * width + 4;
+    for (let x = 0; x < n; x++) {
+      const index = sample(x + 0.5, y + 0.5);
+      if (index < 0) return;
+      if (luma(index) < threshold) pixels[row + x] = 0xff000000;
+    }
+  }
+  return plane;
+}
+
+export function* qrPlanes(image: ImageData, location: ScanWorkerLocation, version: number, includeBase: boolean) {
   if (!Number.isInteger(version) || version < 1 || version > 40) return;
   const n = version * 4 + 17;
   const sample = sampler(image, location, n);
@@ -34,13 +63,18 @@ export function* colorPlanes(image: ImageData, location: ScanWorkerLocation, ver
   // Match all 16 strip positions before doing any full-matrix work. A white
   // margin, a grayscale frame or a missing strip leaves normal decoding intact.
   const strip = Array.from({ length: 16 }, (_, i) => sample((i + 0.5) * (n + 8) / 16 - 4, -6));
-  if (strip.includes(-1)) return;
-  const layers = [2, 3, 4].find(bits => {
+  const layers = strip.includes(-1) ? undefined : [2, 3, 4].find(bits => {
     const expected = livePalette(bits);
     return strip.every((offset, i) =>
       distance(image.data, offset, expected[Math.floor(i * expected.length / 16)]) < 95 ** 2);
   });
-  if (!layers) return;
+  if (!layers) {
+    if (includeBase) {
+      const plane = monochrome(image, sample, n);
+      if (plane) yield plane;
+    }
+    return;
+  }
   const count = 1 << layers;
   const references = Array.from({ length: count }, (_, i) => {
     const index = sample((i + 0.5) * (n + 8) / count - 4, -6);

@@ -1,6 +1,6 @@
 // High-performance QR Scanner Worker using zxing-wasm
 // zxing-wasm is ZXing C++ compiled to WebAssembly - near-native speed
-import { colorPlanes } from "./livePlanes";
+import { qrPlanes } from "./livePlanes";
 import readerUrl from "zxing-wasm/reader/zxing_reader.wasm?url";
 import { prepareZXingModule, readBarcodes, type ReaderOptions } from "zxing-wasm/reader";
 import { asWireBoolean, asWireFiniteNumber } from "../parse/wire";
@@ -23,7 +23,7 @@ const gridOptions: ReaderOptions = {
   tryDownscale: false, tryHarder: false,
 };
 
-type Geometry = { location: ScanWorkerLocation; version: number; remaining: number };
+type Geometry = { location: ScanWorkerLocation; version: number; remaining: number; color: boolean };
 let tracked: Geometry | undefined;
 
 function normalPacket(bytes: Uint8Array) {
@@ -33,7 +33,7 @@ function normalPacket(bytes: Uint8Array) {
 
 async function readLayers(image: ImageData, geometry: Geometry, base?: ScanWorkerScanResultMessage) {
   let result = base;
-  for (const plane of colorPlanes(image, geometry.location, geometry.version, !base)) {
+  for (const plane of qrPlanes(image, geometry.location, geometry.version, !base)) {
     const [layer] = await readBarcodes(plane, gridOptions);
     const bytes = layer?.bytes;
     if (!result) {
@@ -118,13 +118,13 @@ self.onmessage = async (e: MessageEvent<ScanWorkerRequest>) => {
         return;
       }
 
-      // Re-sample the previous quad only after a verified color frame.
+      // Re-sample the previous quad only after a verified AirQR frame.
       // Reacquire on the same image if the strip or the first plane is lost.
       if (tracked && tracked.remaining > 0) {
         const geometry = tracked;
         tracked = undefined;
         const result = await readLayers(imageData, geometry).catch(() => undefined);
-        if (result?.extraPackets?.length) {
+        if (result && (!geometry.color || result.extraPackets?.length)) {
           tracked = { ...geometry, remaining: geometry.remaining - 1 };
           if (parsedRequestId !== undefined) result.requestId = parsedRequestId;
           self.postMessage(result);
@@ -166,10 +166,10 @@ self.onmessage = async (e: MessageEvent<ScanWorkerRequest>) => {
           format: qr.format,
         };
         if (location && normalPacket(binaryData)) {
-          const geometry = { location, version: Number(qr.version), remaining: 12 };
+          const geometry = { location, version: Number(qr.version), remaining: 12, color: false };
           // Chroma failure leaves the normally decoded packet intact.
           await readLayers(imageData, geometry, foundResult).catch(() => undefined);
-          if (foundResult.extraPackets?.length) tracked = geometry;
+          tracked = { ...geometry, color: Boolean(foundResult.extraPackets?.length) };
         }
         if (parsedRequestId !== undefined) {
           foundResult.requestId = parsedRequestId;
