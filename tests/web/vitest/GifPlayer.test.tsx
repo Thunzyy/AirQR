@@ -177,6 +177,31 @@ describe("GifPlayer Component", () => {
     });
   });
 
+  it("paces 22 FPS on 60 Hz and resumes in order after a stall", async () => {
+    vi.spyOn(performance, "now").mockReturnValue(0);
+    const onFrameChange = vi.fn();
+    let tick: FrameRequestCallback | undefined;
+    requestAnimationFrameMock.mockImplementation((callback: FrameRequestCallback) => {
+      tick = callback;
+      return 1;
+    });
+    await renderGifPlayer({ gifUrl: mockGifUrl, playbackFps: 22, onFrameChange });
+    await waitFor(() => expect(tick).toBeDefined());
+    onFrameChange.mockClear();
+    act(() => {
+      for (let i = 1; i <= 600; i++) tick?.((i * 1000) / 60);
+    });
+    expect(onFrameChange).toHaveBeenCalledTimes(220);
+    act(() => {
+      tick?.(20000);
+      tick?.(20017);
+      tick?.(20034);
+    });
+    expect(onFrameChange).toHaveBeenCalledTimes(221);
+    act(() => tick?.(20050));
+    expect(onFrameChange).toHaveBeenCalledTimes(222);
+  });
+
   it("uses playbackFps instead of embedded gif delay when provided", async () => {
     vi.spyOn(performance, "now").mockReturnValue(0);
     const onFrameChange = vi.fn();
