@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'live_qr_view.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -246,6 +247,7 @@ class _EncoderPageState extends State<EncoderPage> {
 
   bool _isEncoding = false;
   bool _showSettings = false;
+  int _liveLayers = 1;
   bool _isNetworkAccessNoticeHidden = false;
 
   Uint8List? _gifData;
@@ -330,6 +332,7 @@ class _EncoderPageState extends State<EncoderPage> {
         return;
       }
       setState(() {
+        _liveLayers = (prefs.getInt('live_layers') ?? 1).clamp(1, 4);
         _isNetworkAccessNoticeHidden =
             prefs.getBool(_networkAccessNoticeHiddenKey) ?? false;
       });
@@ -962,6 +965,14 @@ class _EncoderPageState extends State<EncoderPage> {
               // Settings Toggle
               if (hasEncoderInput) ...[
                 EncoderSettingsPanel(
+                  liveLayers: _liveLayers,
+                  onLiveLayersChanged: (layers) async {
+                    setState(() => _liveLayers = layers);
+                    await (await SharedPreferences.getInstance()).setInt(
+                      'live_layers',
+                      layers,
+                    );
+                  },
                   expanded: _showSettings,
                   onToggleExpanded: () =>
                       setState(() => _showSettings = !_showSettings),
@@ -1001,6 +1012,43 @@ class _EncoderPageState extends State<EncoderPage> {
               ],
               const SizedBox(height: 24),
 
+              if (hasEncoderInput) ...[
+                OutlinedButton(
+                  onPressed: _isEncoding
+                      ? null
+                      : () {
+                          final name = _isNoteMode
+                              ? buildNoteFilename(_noteFormat)
+                              : _fileName!;
+                          final data = _isNoteMode
+                              ? Uint8List.fromList(utf8.encode(_noteText))
+                              : _fileData!;
+                          final l10n = AppLocalizations.of(context)!;
+                          if (data.length + utf8.encode(name).length + 5 >=
+                              1 << 24) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text(l10n.live_limit)),
+                            );
+                            return;
+                          }
+                          Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => LiveQrView(
+                                name: name,
+                                data: data,
+                                layers: _liveLayers,
+                                fps: _fps,
+                                size: _packetSize,
+                                ecc: _eccLevel,
+                                compress: _compressionEnabled,
+                              ),
+                            ),
+                          );
+                        },
+                  child: Text(AppLocalizations.of(context)!.live_start),
+                ),
+                const SizedBox(height: 8),
+              ],
               // Encode Button
               ElevatedButton(
                 onPressed: (hasEncoderInput && !_isEncoding) ? _encode : null,

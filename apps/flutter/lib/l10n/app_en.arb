@@ -1,6 +1,16 @@
 {
   "@@locale": "en",
 
+  "live_title": "Live QR",
+  "live_mono": "Black and white",
+  "live_colors": "colors",
+  "live_start": "Start live QR",
+  "live_scan": "Read color QR codes",
+  "live_pause": "Pause",
+  "live_resume": "Resume",
+  "live_size": "Reduce packet size or error correction.",
+  "live_limit": "Live QR supports files under 16 MiB including the filename.",
+
   "nav_encoder": "Encoder",
   "nav_decoder": "Decoder",
   "nav_scanner": "Scanner",
