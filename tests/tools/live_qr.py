@@ -10,6 +10,7 @@ import time
 
 import cv2
 import numpy as np
+from qr_track import Tracker, camera_view
 from qr_color import compose, distort, read_layer, unpack
 
 BIN = Path("target/release/examples/live_qr" + (".exe" if os.name == "nt" else ""))
@@ -32,8 +33,6 @@ def render(pipe, args):
 
 
 def scan(frame, args):
-    if args.distort:
-        frame = distort(frame)
     if args.layers == 1 or args.luma:
         planes = [frame if args.layers == 1 else cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)]
     else:
@@ -48,17 +47,27 @@ def scan(frame, args):
 def run(args):
     with args.file.open("rb") as file:
         expected = hashlib.file_digest(file, "sha256").digest()
+    tracker = Tracker()
     start = time.perf_counter()
-    sender = subprocess.Popen([BIN, "send", args.file, str(args.size), args.ecc],
-                              stdout=subprocess.PIPE)
+    video = cv2.VideoCapture(str(args.video)) if args.video else None
+    sender = None if video else subprocess.Popen(
+        [BIN, "send", args.file, str(args.size), args.ecc], stdout=subprocess.PIPE)
     receiver = None
+    previous = None
     seen = set()
     decoded = 0
     try:
         if not args.show:
             receiver = subprocess.Popen([BIN, "receive"], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
         for i in range(args.frames):
-            image = render(sender.stdout, args)
+            if video:
+                ok, image = video.read()
+                if not ok:
+                    raise RuntimeError("recording ended before recovery")
+                if args.layers == 1:
+                    image = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
+            else:
+                image = render(sender.stdout, args)
             if i == 0:
                 first = deadline = time.perf_counter()
             if args.show:
@@ -69,9 +78,26 @@ def run(args):
                 if cv2.getWindowProperty("AirQR", cv2.WND_PROP_VISIBLE) < 1:
                     break
                 continue
+            if args.mix:
+                original = image
+                if previous is not None and i % args.mix == 0:
+                    row = image.shape[0] // 2
+                    image = np.concatenate((previous[:row], image[row:]))
+                previous = original
             if args.drop and i % args.drop == 0:
                 continue
-            for packet in scan(image, args):
+            if args.motion:
+                image = camera_view(image, i)
+            if args.distort:
+                image = distort(image)
+            if args.motion or video:
+                image = tracker.rectify(image, args.scale, args.layers > 1)
+                if image is None:
+                    continue
+            packets = list(scan(image, args))
+            if not packets:
+                tracker.previous = None
+            for packet in packets:
                 decoded += 1
                 seen.add(packet[6:10])
                 receiver.stdin.write(len(packet).to_bytes(2, "big") + packet)
@@ -85,13 +111,19 @@ def run(args):
                 elapsed = time.perf_counter() - start
                 if hashlib.sha256(data).digest() != expected:
                     raise RuntimeError("SHA-256 mismatch")
-                print(f"synthetic SHA-256 OK bytes={len(data)} frames={i+1} "
+                if args.motion or video:
+                    print(f"acquired={tracker.acquired} tracked={tracker.tracked} missed={tracker.missed}")
+                mode = "recording" if video else "synthetic"
+                fps = video.get(cv2.CAP_PROP_FPS) if video else args.fps
+                print(f"{mode} SHA-256 OK bytes={len(data)} frames={i+1} "
                       f"decoded={decoded} unique={len(seen)} first_ms={(first-start)*1000:.1f} "
-                      f"elapsed_s={elapsed:.3f} simulated_kB_s={len(data)*args.fps/(i+1)/1000:.2f}")
+                      f"elapsed_s={elapsed:.3f} nominal_kB_s={len(data)*fps/(i+1)/1000:.2f}")
                 return
         if not args.show:
             raise RuntimeError("frame budget exhausted")
     finally:
+        if video:
+            video.release()
         for proc in (sender, receiver):
             if proc:
                 if proc.poll() is None:
@@ -114,8 +146,14 @@ if __name__ == "__main__":
     parser.add_argument("--frames", type=int, default=1000)
     parser.add_argument("--drop", type=int, default=0, help="skip every Nth image starting with the first")
     parser.add_argument("--layers", type=int, choices=range(1, 5), default=1)
+    parser.add_argument("--mix", type=int, default=0, help="mix adjacent frames every N images")
+    parser.add_argument("--motion", action="store_true", help="perspective, movement and occlusions")
     parser.add_argument("--distort", action="store_true", help="simulate blur and color shift")
     parser.add_argument("--luma", action="store_true", help="read the composite in grayscale only")
     parser.add_argument("--omit", type=int, choices=range(4), help="erase one layer during decoding")
     parser.add_argument("--show", action="store_true", help="display instead of synthetic decoding")
-    run(parser.parse_args())
+    parser.add_argument("--video", type=Path, help="replay a trusted recording against the expected file")
+    options = parser.parse_args()
+    if options.video and (options.show or options.motion):
+        parser.error("--video is incompatible with --show and --motion")
+    run(options)

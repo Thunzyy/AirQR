@@ -13,7 +13,7 @@ class ColorTransfer(unittest.TestCase):
             source = Path(tmp, "input.bin")
             source.write_bytes(random.Random(44).randbytes(16384))
             for layers in (1, 2, 3, 4):
-                variants = [["--drop", "5"]]
+                variants = [["--drop", "5"], ["--motion"]]
                 if layers > 1:
                     variants.extend([["--luma"], ["--omit", "0"]])
                 for options in variants:
