@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:io';
 import 'dart:math' as math;
 
@@ -137,6 +138,7 @@ class _SettingsPageState extends State<SettingsPage> {
 
   List<String> _desktopCameraDevices = const [];
   String? _selectedDesktopCameraName;
+  bool _readColor = false;
   MobileCameraFacingPreference _mobileCameraFacing =
       MobileCameraFacingPreference.back;
 
@@ -248,6 +250,9 @@ class _SettingsPageState extends State<SettingsPage> {
   Future<void> _loadSettings() async {
     final snapshot = await _pageController.load();
 
+    _readColor =
+        (await SharedPreferences.getInstance()).getBool('scanner_color') ??
+        false;
     _selectedPreset = snapshot.selectedPreset;
     _settings = snapshot.scannerSettings;
     _fps = snapshot.encoderSettings.fps;
@@ -906,6 +911,19 @@ class _SettingsPageState extends State<SettingsPage> {
         return [
           _buildScannerPresetSection(),
           const SizedBox(height: 16),
+          if (Platform.isAndroid || Platform.isIOS)
+            SwitchListTile.adaptive(
+              title: Text(AppLocalizations.of(context)!.live_scan),
+              value: _readColor,
+              onChanged: (value) async {
+                setState(() => _readColor = value);
+                await (await SharedPreferences.getInstance()).setBool(
+                  'scanner_color',
+                  value,
+                );
+                if (mounted) widget.settingsChangedNotifier.value++;
+              },
+            ),
           _buildScannerAdvancedSection(context),
         ];
       case _SettingsSection.sync:

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'src/rust/api/live.dart';
 import 'dart:io';
 import 'dart:math';
 import 'package:flutter/services.dart';
@@ -248,6 +249,7 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
   Uint8List? _lastProcessedBytes;
 
   late ScannerSettings _currentSettings;
+  bool _readColor = false;
   String? _lastScannerSettingsSignature;
   bool _reloadControllerWhenActive = false;
   String? _preferredDesktopCameraName;
@@ -1127,6 +1129,7 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
         hasController: controller != null,
       ),
     );
+    _readColor = settingsResult.readColor;
     _currentSettings = settingsResult.currentSettings;
     _preferredDesktopCameraName = settingsResult.preferredDesktopCameraName;
     _preferredMobileCameraFacing = settingsResult.preferredMobileCameraFacing;
@@ -1182,6 +1185,7 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
           disposeController: (existingController) =>
               existingController.dispose(),
           createController: () => _currentSettings.createController(
+            returnImage: _readColor,
             iosLens: _iosLens,
             facing:
                 _preferredMobileCameraFacing ==
@@ -1283,6 +1287,9 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
       _scannerOperations.process((generation) async {
         try {
           await _processBarcode(capture, generation);
+          if (_readColor && capture.image != null) {
+            await _processColor(capture, generation);
+          }
         } catch (error, stack) {
           debugPrint('Scanner packet failed: $error\n$stack');
           if (mounted &&
@@ -1293,6 +1300,49 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
         }
       }),
     );
+  }
+
+  Future<void> _processColor(BarcodeCapture capture, int generation) async {
+    bool active() =>
+        mounted &&
+        !_isDisposed &&
+        widget.isActive &&
+        _appIsActive &&
+        _isScanning &&
+        _isCaptureActive &&
+        !_completionHandled &&
+        _scannerOperations.isCurrent(generation);
+    if (!active()) return;
+    final barcode = capture.barcodes
+        .where((b) => b.rawBytes != null)
+        .firstOrNull;
+    if (barcode == null) return;
+    final base = barcode.rawBytes!;
+    if (base.length < 74 || base.first != 0) return;
+    // Keep the accepted luminance packet even if calibration or JPEG decoding fails.
+    final List<Uint8List> extras;
+    try {
+      extras = await decodeLiveColor(jpeg: capture.image!, base: base);
+    } catch (error) {
+      debugPrint('Color decode skipped: $error');
+      return;
+    }
+    for (final packet in extras) {
+      if (!active()) break;
+      await _processBarcode(
+        BarcodeCapture(
+          size: capture.size,
+          barcodes: [
+            Barcode(
+              rawBytes: packet,
+              corners: barcode.corners,
+              format: BarcodeFormat.qrCode,
+            ),
+          ],
+        ),
+        generation,
+      );
+    }
   }
 
   Future<void> _processBarcode(BarcodeCapture capture, int generation) async {

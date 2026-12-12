@@ -1,6 +1,16 @@
 {
   "@@locale": "fr",
 
+  "live_title": "QR en direct",
+  "live_mono": "Noir et blanc",
+  "live_colors": "couleurs",
+  "live_start": "Afficher le QR en direct",
+  "live_scan": "Lire les QR en couleur",
+  "live_pause": "Pause",
+  "live_resume": "Reprendre",
+  "live_size": "Réduisez la taille des paquets ou la correction d’erreurs.",
+  "live_limit": "Le QR en direct accepte moins de 16 Mio, nom du fichier compris.",
+
   "nav_encoder": "Encodeur",
   "nav_decoder": "Décodeur",
   "nav_scanner": "Scanner",
