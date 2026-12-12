@@ -51,11 +51,15 @@ def run(args):
     start = time.perf_counter()
     video = cv2.VideoCapture(str(args.video)) if args.video else None
     sender = None if video else subprocess.Popen(
-        [BIN, "send", args.file, str(args.size), args.ecc], stdout=subprocess.PIPE)
+        [BIN, "auto" if args.compress else "send", args.file, str(args.size), args.ecc], stdout=subprocess.PIPE)
     receiver = None
     previous = None
     seen = set()
-    decoded = 0
+    decoded = analyzed = empty = 0
+    peak = 0
+    if args.rss:
+        import psutil
+        process = psutil.Process()
     try:
         if not args.show:
             receiver = subprocess.Popen([BIN, "receive"], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
@@ -86,6 +90,9 @@ def run(args):
                 previous = original
             if args.drop and i % args.drop == 0:
                 continue
+            analyzed += 1
+            if args.rss and analyzed % 10 == 1:
+                peak = max(peak, sum(p.memory_info().rss for p in [process, *process.children()]))
             if args.motion:
                 image = camera_view(image, i)
             if args.distort:
@@ -93,9 +100,11 @@ def run(args):
             if args.motion or video:
                 image = tracker.rectify(image, args.scale, args.layers > 1)
                 if image is None:
+                    empty += 1
                     continue
             packets = list(scan(image, args))
             if not packets:
+                empty += 1
                 tracker.previous = None
             for packet in packets:
                 decoded += 1
@@ -118,7 +127,12 @@ def run(args):
                 print(f"{mode} SHA-256 OK bytes={len(data)} frames={i+1} "
                       f"decoded={decoded} unique={len(seen)} first_ms={(first-start)*1000:.1f} "
                       f"elapsed_s={elapsed:.3f} nominal_kB_s={len(data)*fps/(i+1)/1000:.2f}")
-                return
+                return dict(frames=i+1, decoded=decoded, unique=len(seen), duplicates=decoded-len(seen),
+                            analyzed=analyzed, empty=empty, first_ms=(first-start)*1000,
+                            elapsed_s=elapsed, bytes=len(data), sampled_rss=peak,
+                            wire_bytes=int.from_bytes(packet[:4], "big"),
+                            nominal_kB_s=len(data)*fps/(i+1)/1000,
+                            processing_kB_s=len(data)/elapsed/1000)
         if not args.show:
             raise RuntimeError("frame budget exhausted")
     finally:
@@ -136,7 +150,7 @@ def run(args):
             cv2.destroyAllWindows()
 
 
-if __name__ == "__main__":
+def arguments():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("file", type=Path)
     parser.add_argument("--size", type=int, default=800)
@@ -153,6 +167,13 @@ if __name__ == "__main__":
     parser.add_argument("--omit", type=int, choices=range(4), help="erase one layer during decoding")
     parser.add_argument("--show", action="store_true", help="display instead of synthetic decoding")
     parser.add_argument("--video", type=Path, help="replay a trusted recording against the expected file")
+    parser.add_argument("--compress", action="store_true", help="use deflate when smaller")
+    parser.add_argument("--rss", action="store_true", help="sample process tree memory with psutil")
+    return parser
+
+
+if __name__ == "__main__":
+    parser = arguments()
     options = parser.parse_args()
     if options.video and (options.show or options.motion):
         parser.error("--video is incompatible with --show and --motion")
