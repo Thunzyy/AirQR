@@ -10,7 +10,7 @@ import time
 
 import cv2
 import numpy as np
-import zxingcpp
+from qr_color import compose, distort, read_layer, unpack
 
 BIN = Path("target/release/examples/live_qr" + (".exe" if os.name == "nt" else ""))
 
@@ -24,15 +24,25 @@ def next_matrix(pipe):
 
 
 def render(pipe, args):
+    if args.layers > 1:
+        return compose([next_matrix(pipe) for _ in range(args.layers)], args.scale)
     matrix = next_matrix(pipe)
     square = np.pad(matrix, 4, constant_values=255)
     return cv2.resize(square, None, fx=args.scale, fy=args.scale, interpolation=cv2.INTER_NEAREST)
 
 
 def scan(frame, args):
-    result = zxingcpp.read_barcode(frame, formats=zxingcpp.BarcodeFormat.QRCode)
-    if result and result.valid:
-        yield result.bytes
+    if args.distort:
+        frame = distort(frame)
+    if args.layers == 1 or args.luma:
+        planes = [frame if args.layers == 1 else cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)]
+    else:
+        planes = unpack(frame, args.layers, args.scale)
+    for index, plane in enumerate(planes):
+        if index != args.omit:
+            packet = read_layer(plane)
+            if packet:
+                yield packet
 
 
 def run(args):
@@ -103,5 +113,9 @@ if __name__ == "__main__":
     parser.add_argument("--scale", type=int, choices=range(2, 13), default=5)
     parser.add_argument("--frames", type=int, default=1000)
     parser.add_argument("--drop", type=int, default=0, help="skip every Nth image starting with the first")
+    parser.add_argument("--layers", type=int, choices=range(1, 5), default=1)
+    parser.add_argument("--distort", action="store_true", help="simulate blur and color shift")
+    parser.add_argument("--luma", action="store_true", help="read the composite in grayscale only")
+    parser.add_argument("--omit", type=int, choices=range(4), help="erase one layer during decoding")
     parser.add_argument("--show", action="store_true", help="display instead of synthetic decoding")
     run(parser.parse_args())
