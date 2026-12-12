@@ -6,7 +6,13 @@ use raptorq::Encoder;
 use std::io::{self, Read, Write};
 use std::path::Path;
 
-fn send(path: &Path, size: u16, ecc: QrCodeEcc, mut out: impl Write) -> anyhow::Result<()> {
+fn send(
+    path: &Path,
+    size: u16,
+    ecc: QrCodeEcc,
+    compress: bool,
+    mut out: impl Write,
+) -> anyhow::Result<()> {
     anyhow::ensure!((64..=2943).contains(&size), "invalid symbol size");
     let name = path
         .file_name()
@@ -23,6 +29,14 @@ fn send(path: &Path, size: u16, ecc: QrCodeEcc, mut out: impl Write) -> anyhow::
         payload.len() <= LIMIT as usize,
         "live prototype limit is 32 MiB"
     );
+    if compress {
+        let mut deflater = flate2::write::DeflateEncoder::new(vec![2], flate2::Compression::fast());
+        deflater.write_all(&payload[1..])?;
+        let candidate = deflater.finish()?;
+        if candidate.len() < payload.len() {
+            payload = candidate;
+        }
+    }
     let total = payload.len() as u32;
     let encoder = Encoder::with_defaults(&payload, size);
     drop(payload);
@@ -100,7 +114,7 @@ fn main() -> anyhow::Result<()> {
     let args: Vec<_> = std::env::args().skip(1).collect();
     match args.as_slice() {
         [cmd] if cmd == "receive" => receive(),
-        [cmd, path, size, level] if cmd == "send" => {
+        [cmd, path, size, level] if cmd == "send" || cmd == "auto" => {
             let ecc = match level.as_str() {
                 "L" => QrCodeEcc::Low,
                 "M" => QrCodeEcc::Medium,
@@ -108,8 +122,14 @@ fn main() -> anyhow::Result<()> {
                 "H" => QrCodeEcc::High,
                 _ => anyhow::bail!("expected L/M/Q/H"),
             };
-            send(Path::new(path), size.parse()?, ecc, io::stdout().lock())
+            send(
+                Path::new(path),
+                size.parse()?,
+                ecc,
+                cmd == "auto",
+                io::stdout().lock(),
+            )
         }
-        _ => anyhow::bail!("live_qr send FILE SIZE ECC | live_qr receive"),
+        _ => anyhow::bail!("live_qr (send|auto) FILE SIZE ECC | live_qr receive"),
     }
 }
