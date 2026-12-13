@@ -1,6 +1,6 @@
 // High-performance QR Scanner Worker using zxing-wasm
 // zxing-wasm is ZXing C++ compiled to WebAssembly - near-native speed
-import { qrPlanes } from "./livePlanes";
+import { lumaPlane, qrPlanes } from "./livePlanes";
 import readerUrl from "zxing-wasm/reader/zxing_reader.wasm?url";
 import { prepareZXingModule, readBarcodes, type ReaderOptions } from "zxing-wasm/reader";
 import { asWireBoolean, asWireFiniteNumber } from "../parse/wire";
@@ -95,19 +95,30 @@ self.onmessage = async (e: MessageEvent<ScanWorkerRequest>) => {
       }
       let imageData: ImageData;
 
-      // Handle grayscale input (from Scanner.tsx optimization)
+      if (grayscale && tracked && tracked.remaining > 0) {
+        const geometry = tracked;
+        const plane = lumaPlane(grayscale, width, height, geometry.location, geometry.version);
+        if (plane) {
+          const [qr] = await readBarcodes(plane, gridOptions).catch(() => []);
+          if (qr?.bytes && normalPacket(qr.bytes)) {
+            tracked = { ...geometry, remaining: geometry.remaining - 1 };
+            self.postMessage({
+              type: "SCAN_RESULT", found: true, requestId: parsedRequestId,
+              binaryData: qr.bytes, location: geometry.location, format: qr.format,
+            });
+            return;
+          }
+        }
+      }
+
+      // Reacquire from the same frame when direct sampling fails.
       if (grayscale) {
         // Convert grayscale to RGBA for zxing-wasm
-        const rgba = new Uint8ClampedArray(width * height * 4);
+        imageData = new ImageData(width, height);
+        const pixels = new Uint32Array(imageData.data.buffer);
         for (let i = 0; i < grayscale.length; i++) {
-          const idx = i * 4;
-          const v = grayscale[i];
-          rgba[idx] = v; // R
-          rgba[idx + 1] = v; // G
-          rgba[idx + 2] = v; // B
-          rgba[idx + 3] = 255; // A
+          pixels[i] = 0xff000000 | grayscale[i] * 0x010101;
         }
-        imageData = new ImageData(rgba, width, height);
       } else if (data) {
         // Direct RGBA data
         imageData = new ImageData(new Uint8ClampedArray(data), width, height);
@@ -126,7 +137,7 @@ self.onmessage = async (e: MessageEvent<ScanWorkerRequest>) => {
 
       // Re-sample the previous quad only after a verified AirQR frame.
       // Reacquire on the same image if the strip or the first plane is lost.
-      if (tracked && tracked.remaining > 0) {
+      if (!grayscale && tracked && tracked.remaining > 0) {
         const geometry = tracked;
         tracked = undefined;
         const result = await readLayers(imageData, geometry).catch(() => undefined);

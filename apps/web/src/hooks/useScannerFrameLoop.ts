@@ -1,5 +1,6 @@
 import type { ScanRegion } from "../features/scanner/scanRegion";
-import { useCallback, useEffect, type MutableRefObject, type RefObject } from "react";
+import { copyLuma, ExtraFrameDecoder } from "../features/scanner/lumaCapture";
+import { useCallback, useEffect, useRef, useState, type MutableRefObject, type RefObject } from "react";
 
 import { createLogger } from "../utils/logger";
 import type { ScanWorkerRequest } from "../workers/scanWorkerMessages";
@@ -55,14 +56,20 @@ export function useScannerFrameLoop({
   useNativeDetector,
   videoRef,
 }: UseScannerFrameLoopArgs) {
+  const [extra] = useState(() => new ExtraFrameDecoder());
+  const lumaEnabled = useRef(true);
+  const lumaCount = useRef(0);
+  useEffect(() => () => extra.stop(), [extra, hasCamera, isScanning]);
+
   const tick = useCallback(async () => {
     if (!isScanning || !videoRef.current || !canvasRef.current) {
       return;
     }
 
-    if (isProcessingFrameRef.current) {
-      return;
-    }
+    const turbo = !useNativeDetector && scannerConfig.scanInterval === 0 &&
+      !scannerConfig.tryHarder && lumaEnabled.current && "VideoFrame" in globalThis;
+    const overflow = isProcessingFrameRef.current;
+    if (overflow && (!turbo || !scanRegion?.monoHeader || !extra.available)) return;
 
     const now = performance.now();
     if (
@@ -83,6 +90,13 @@ export function useScannerFrameLoop({
     }
     if (!useNativeDetector && !scanWorkerRef.current) return;
 
+    const frameGeneration = resetGenerationRef?.current ?? 0;
+    const region = !useNativeDetector
+      ? scanRegion?.begin(video.videoWidth, video.videoHeight, frameGeneration)
+      : undefined;
+    const header = turbo && region ? scanRegion?.monoHeader : undefined;
+    if (overflow && !header) return;
+
     // Count actual analysis submissions, just like the native iOS pipeline.
     fpsFrameCountRef.current += 1;
     const fpsDelta = now - fpsLastTimeRef.current;
@@ -92,10 +106,13 @@ export function useScannerFrameLoop({
       fpsLastTimeRef.current = now;
     }
 
-    const frameGeneration = resetGenerationRef?.current ?? 0;
-    const region = !useNativeDetector
-      ? scanRegion?.begin(video.videoWidth, video.videoHeight, frameGeneration)
-      : undefined;
+    if (overflow && region && header) {
+      await extra.submit(video, region, header, bytes => {
+        if ((resetGenerationRef?.current ?? 0) === frameGeneration &&
+            scanRegion?.monoHeader === header) handleDecodedData(bytes);
+      });
+      return;
+    }
     const width = region?.w ?? video.videoWidth;
     const height = region?.h ?? video.videoHeight;
     if (canvas.width !== width || canvas.height !== height) {
@@ -160,29 +177,43 @@ export function useScannerFrameLoop({
     }
 
     try {
-      if (region) {
-        ctx.drawImage(video, region.x, region.y, width, height, 0, 0, width, height);
-      } else {
-        ctx.drawImage(video, 0, 0, width, height);
-      }
-      const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
       const worker = scanWorkerRef.current;
       if (!worker) throw new Error("Scan worker unavailable");
-      const requestId = scanRequestIdRef ? ++scanRequestIdRef.current : undefined;
-      const data = imageData.data.buffer;
-      if (!(data instanceof ArrayBuffer)) throw new Error('Camera buffer is not transferable');
+      let grayscale: Uint8Array<ArrayBuffer> | undefined;
+      // Periodically check the color strip again in case the first view was clipped.
+      if (region && header && ++lumaCount.current % 48 !== 0) {
+        grayscale = await copyLuma(video, region).catch(() => undefined);
+        if ((resetGenerationRef?.current ?? 0) !== frameGeneration) return;
+        if (worker !== scanWorkerRef.current || video !== videoRef.current) {
+          isProcessingFrameRef.current = false;
+          return;
+        }
+        if (!grayscale) lumaEnabled.current = false;
+      }
       const request: ScanWorkerRequest = {
-        type: "SCAN", data,
-        width: canvas.width, height: canvas.height,
-        tryHarder: scannerConfig.tryHarder,
+        type: "SCAN", width, height, tryHarder: scannerConfig.tryHarder,
       };
+      let data: ArrayBuffer;
+      if (grayscale) {
+        request.grayscale = grayscale;
+        data = grayscale.buffer;
+      } else {
+        if (region) {
+          ctx.drawImage(video, region.x, region.y, width, height, 0, 0, width, height);
+        } else {
+          ctx.drawImage(video, 0, 0, width, height);
+        }
+        const buffer = ctx.getImageData(0, 0, width, height).data.buffer;
+        if (!(buffer instanceof ArrayBuffer)) throw new Error('Camera buffer is not transferable');
+        data = buffer;
+        request.data = data;
+      }
+      const requestId = scanRequestIdRef ? ++scanRequestIdRef.current : undefined;
       if (region) {
         request.regionX = region.x;
         request.regionY = region.y;
       }
       if (requestId !== undefined) request.requestId = requestId;
-      // ImageData already owns RGBA bytes. Transfer them; ZXing handles luminance
-      // in the worker, avoiding RGBA -> gray -> RGBA copies on every frame.
       worker.postMessage(request, [data]);
     } catch (error) {
       if ((resetGenerationRef?.current ?? frameGeneration) === frameGeneration) {
@@ -196,6 +227,7 @@ export function useScannerFrameLoop({
   }, [
     barcodeDetectorRef,
     canvasRef,
+    extra,
     fpsFrameCountRef,
     fpsLastTimeRef,
     handleDecodedData,

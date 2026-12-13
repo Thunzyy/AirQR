@@ -112,11 +112,12 @@ describe("useScannerFrameLoop", () => {
   });
 
   afterEach(() => {
+    vi.unstubAllGlobals();
     globalThis.requestAnimationFrame = originalRequestAnimationFrame;
     globalThis.cancelAnimationFrame = originalCancelAnimationFrame;
   });
 
-  it("submits only the learned region while keeping the overlay at video size", async () => {
+  function trackedFrame() {
     const scanRegion = new ScanRegion();
     const { args, canvasContext, scanWorker } = createArgs({ scanRegion });
     const video = args.videoRef.current!;
@@ -131,6 +132,36 @@ describe("useScannerFrameLoop", () => {
         bottomLeftCorner: { x: 100, y: 300 }, bottomRightCorner: { x: 200, y: 300 },
       },
     });
+    args.scannerConfig.tryHarder = false;
+    return { args, video, canvasContext, scanWorker };
+  }
+
+  it("uses the Y plane in Turbo and falls back on the same frame after a copy error", async () => {
+    const { args, canvasContext, scanWorker } = trackedFrame();
+    const copyTo = vi.fn().mockResolvedValueOnce([{ offset: 0, stride: 132 }])
+      .mockRejectedValueOnce(new Error("unsupported copy"));
+    vi.stubGlobal("VideoFrame", class {
+      format = "I420";
+      codedWidth = 1280;
+      codedHeight = 720;
+      allocationSize = () => 132 * 132 * 1.5;
+      copyTo = copyTo;
+      close = vi.fn();
+    });
+    const { result } = renderHook(() => useScannerFrameLoop(args));
+    await act(async () => { await result.current.tick(); });
+    expect(canvasContext.drawImage).not.toHaveBeenCalled();
+    expect(scanWorker.postMessage.mock.calls[0][0].grayscale).toHaveLength(132 * 132);
+    for (let i = 0; i < 2; i++) {
+      args.isProcessingFrameRef.current = false;
+      await act(async () => { await result.current.tick(); });
+    }
+    expect(copyTo).toHaveBeenCalledTimes(2);
+    expect(canvasContext.drawImage).toHaveBeenCalledTimes(2);
+  });
+
+  it("submits only the learned region while keeping the overlay at video size", async () => {
+    const { args, video, canvasContext, scanWorker } = trackedFrame();
     const { result } = renderHook(() => useScannerFrameLoop(args));
     await act(async () => { await result.current.tick(); });
     expect(canvasContext.drawImage).toHaveBeenCalledWith(video, 84, 184, 132, 132, 0, 0, 132, 132);

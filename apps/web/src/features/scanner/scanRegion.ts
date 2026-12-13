@@ -1,6 +1,6 @@
 import type { ScanWorkerCornerPoint, ScanWorkerScanResultMessage } from "../../workers/scanWorkerMessages";
 
-type Region = { x: number; y: number; w: number; h: number };
+export type Region = { x: number; y: number; w: number; h: number };
 
 // One outstanding request per scanner. Only feed back its matching result.
 export class ScanRegion {
@@ -9,19 +9,27 @@ export class ScanRegion {
   private generation = 0;
   private misses = 0;
   private region?: Region;
+  private header?: Uint8Array;
+  private color = false;
+
+  get monoHeader() {
+    return this.region && !this.color ? this.header : undefined;
+  }
 
   begin(width: number, height: number, generation: number) {
     if (width !== this.width || height !== this.height || generation !== this.generation) {
       this.width = width;
       this.height = height;
       this.generation = generation;
+      this.header = undefined;
+      this.color = false;
       this.region = undefined;
       this.misses = 0;
     }
     return this.region;
   }
 
-  accept({ found, location, binaryData }: ScanWorkerScanResultMessage) {
+  accept({ found, location, binaryData, calibration, extraPackets }: ScanWorkerScanResultMessage) {
     const rect = this.region;
     if (!found || !location) {
       if (++this.misses >= 3) this.region = undefined;
@@ -44,6 +52,12 @@ export class ScanRegion {
       return full;
     }
 
+    if (!this.header?.every((value, i) => value === binaryData[i])) {
+      this.header = binaryData.slice(0, 6);
+      this.color = false;
+    }
+    if (calibration?.status === "matched" || extraPackets?.length) this.color = true;
+
     const points = Object.values(full);
     const xs = points.map(p => p.x);
     const ys = points.map(p => p.y);
@@ -64,8 +78,9 @@ export class ScanRegion {
         side >= Math.max(rect.w, rect.h) / 2) return full;
 
     const pad = Math.ceil(side * 0.16);
-    const x = Math.max(0, Math.floor(left) - pad);
-    const y = Math.max(0, Math.floor(top) - pad);
+    // Subsampled camera formats need even crop origins.
+    const x = Math.max(0, Math.floor(left) - pad) & ~1;
+    const y = Math.max(0, Math.floor(top) - pad) & ~1;
     const w = Math.min(this.width, Math.ceil(right) + pad) - x;
     const h = Math.min(this.height, Math.ceil(bottom) + pad) - y;
     this.region = w * h < this.width * this.height * 0.85 ? { x, y, w, h } : undefined;

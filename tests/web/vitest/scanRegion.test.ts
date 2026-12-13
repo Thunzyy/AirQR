@@ -16,6 +16,23 @@ function packet(x: number, y: number) {
 }
 
 describe("ScanRegion", () => {
+  it("keeps a detected color transfer in RGBA until reset, even after a missed strip", () => {
+    const tracker = new ScanRegion();
+    tracker.begin(1280, 720, 1);
+    tracker.accept(packet(400, 200));
+    const header = tracker.monoHeader;
+    expect(header).toEqual(packet(400, 200).binaryData.slice(0, 6));
+    tracker.accept(packet(32, 32));
+    expect(tracker.monoHeader).toBe(header);
+    tracker.accept({ ...packet(32, 32), calibration: { status: "matched", layers: 2 } });
+    tracker.accept(packet(32, 32));
+    expect(tracker.monoHeader).toBeUndefined();
+    tracker.begin(1280, 720, 2);
+    tracker.accept(packet(400, 200));
+    expect(tracker.monoHeader).toBeDefined();
+    expect(tracker.monoHeader).not.toBe(header);
+  });
+
   it("preserves strips, reuses the crop for jitter and restores overlay coordinates", () => {
     const tracker = new ScanRegion();
     expect(tracker.begin(1280, 720, 1)).toBeUndefined();
@@ -25,7 +42,7 @@ describe("ScanRegion", () => {
     expect(tracker.accept(packet(33, 31))).toEqual(packet(401, 199).location);
     expect(tracker.begin(1280, 720, 1)).toBe(first);
     tracker.accept(packet(55, 32));
-    expect(tracker.begin(1280, 720, 1)?.x).toBe(391);
+    expect(tracker.begin(1280, 720, 1)?.x).toBe(390);
   });
 
   it("recovers after three misses and forgets the crop on reset or rotation", () => {

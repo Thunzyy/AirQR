@@ -3,7 +3,7 @@ import type { Calibration, ScanWorkerLocation } from "./scanWorkerMessages";
 
 // Map unit-square QR coordinates into camera pixels, extending above the
 // quiet zone to sample the reference strip. Reject clipped or degenerate views.
-function sampler(image: ImageData, location: ScanWorkerLocation, n: number) {
+function sampler(image: Pick<ImageData, "width" | "height">, location: ScanWorkerLocation, n: number, stride = 4) {
   const { topLeftCorner: a, topRightCorner: b, bottomRightCorner: c, bottomLeftCorner: d } = location;
   const dx = a.x - b.x + c.x - d.x;
   const dy = a.y - b.y + c.y - d.y;
@@ -17,7 +17,7 @@ function sampler(image: ImageData, location: ScanWorkerLocation, n: number) {
     const px = Math.floor((a.x + (b.x*(1+g)-a.x)*u + (d.x*(1+h)-a.x)*v) / w);
     const py = Math.floor((a.y + (b.y*(1+g)-a.y)*u + (d.y*(1+h)-a.y)*v) / w);
     return px >= 0 && py >= 0 && px < image.width && py < image.height
-      ? 4 * (py * image.width + px) : -1;
+      ? stride * (py * image.width + px) : -1;
   };
 }
 
@@ -25,11 +25,19 @@ function distance(data: Uint8ClampedArray, index: number, rgb: number[]) {
   return (data[index]-rgb[0])**2 + (data[index+1]-rgb[1])**2 + (data[index+2]-rgb[2])**2;
 }
 
-function monochrome(image: ImageData, sample: (x: number, y: number) => number, n: number) {
+// A planar camera frame already contains the brightness of each pixel.
+// Sample the module centers before allocating any full-resolution RGBA image.
+export function lumaPlane(data: Uint8Array, width: number, height: number,
+                          location: ScanWorkerLocation, version: number) {
+  if (!Number.isInteger(version) || version < 1 || version > 40 || data.length !== width * height) return;
+  const n = version * 4 + 17;
+  const sample = sampler({ width, height }, location, n, 1);
+  if (sample) return monochrome(index => data[index], sample, n);
+}
+
+function monochrome(luma: (index: number) => number, sample: (x: number, y: number) => number, n: number) {
   // The three finder patterns have a dark center and a light inner ring.
   // Require agreement across the image before using a global threshold.
-  const luma = (index: number) => (image.data[index] * 77 +
-    image.data[index + 1] * 150 + image.data[index + 2] * 29) / 256;
   let dark = 0, light = 255;
   for (const [x, y] of [[3.5, 3.5], [n - 3.5, 3.5], [3.5, n - 3.5]]) {
     const center = sample(x, y), ring = sample(x - 2, y);
@@ -114,7 +122,8 @@ export function* qrPlanes(image: ImageData, location: ScanWorkerLocation, versio
   const references = calibrate(image, sample, n, diagnostic);
   if (!references) {
     if (includeBase) {
-      const plane = monochrome(image, sample, n);
+      const plane = monochrome(index => (image.data[index] * 77 +
+        image.data[index + 1] * 150 + image.data[index + 2] * 29) / 256, sample, n);
       if (plane) yield plane;
     }
     return;
