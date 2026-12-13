@@ -4,7 +4,7 @@ import { qrPlanes } from "./livePlanes";
 import readerUrl from "zxing-wasm/reader/zxing_reader.wasm?url";
 import { prepareZXingModule, readBarcodes, type ReaderOptions } from "zxing-wasm/reader";
 import { asWireBoolean, asWireFiniteNumber } from "../parse/wire";
-import type { ScanWorkerLocation, ScanWorkerRequest, ScanWorkerScanResultMessage } from "./scanWorkerMessages";
+import type { Calibration, ScanWorkerLocation, ScanWorkerRequest, ScanWorkerScanResultMessage } from "./scanWorkerMessages";
 
 prepareZXingModule({ overrides: { locateFile: () => readerUrl } });
 
@@ -32,15 +32,17 @@ function normalPacket(bytes: Uint8Array) {
 }
 
 async function readLayers(image: ImageData, geometry: Geometry, base?: ScanWorkerScanResultMessage) {
+  const calibration: Calibration = {status:"geometry"};
+  if (base) base.calibration = calibration;
   let result = base;
-  for (const plane of qrPlanes(image, geometry.location, geometry.version, !base)) {
+  for (const plane of qrPlanes(image, geometry.location, geometry.version, !base, calibration)) {
     const [layer] = await readBarcodes(plane, gridOptions);
     const bytes = layer?.bytes;
     if (!result) {
       if (!bytes || !normalPacket(bytes)) return;
       result = {
         type: "SCAN_RESULT", found: true, location: geometry.location,
-        binaryData: bytes, data: layer.text, format: layer.format,
+        calibration, binaryData: bytes, data: layer.text, format: layer.format,
       };
     } else {
       const first = result.binaryData!;
