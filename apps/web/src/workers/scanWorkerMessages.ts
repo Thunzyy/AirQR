@@ -43,12 +43,18 @@ export type ScanWorkerWarmupErrorResponse = {
   type: "WARMUP_ERROR";
   error: string;
 };
+export type Calibration = {
+  status: "geometry" | "clipped" | "unmatched" | "matched";
+  layers?: number;
+};
+
 export type ScanWorkerScanResultMessage = {
   type: "SCAN_RESULT";
   found: boolean;
   requestId?: number;
   binaryData?: Uint8Array;
   extraPackets?: Uint8Array[];
+  calibration?: Calibration;
   location?: ScanWorkerLocation | null;
   data?: string;
   format?: string;
@@ -136,6 +142,16 @@ export function normalizeScanWorkerMessage(
   }
   if (binaryData) {
     result.binaryData = binaryData;
+    const diagnostic = message.calibration;
+    if (isWireObject(diagnostic)) {
+      const status = diagnostic.status;
+      const layers = diagnostic.layers;
+      if (status === "clipped" || status === "geometry" || status === "unmatched") {
+        result.calibration = { status };
+      } else if (status === "matched" && (layers === 2 || layers === 3 || layers === 4)) {
+        result.calibration = { status, layers };
+      }
+    }
     if (isWireArray(message.extraPackets)) {
       for (const item of message.extraPackets.slice(0, 3)) {
         const bytes = asUint8Array(item);

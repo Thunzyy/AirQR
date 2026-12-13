@@ -1,5 +1,5 @@
 import { livePalette } from "./livePalette";
-import type { ScanWorkerLocation } from "./scanWorkerMessages";
+import type { Calibration, ScanWorkerLocation } from "./scanWorkerMessages";
 
 // Map unit-square QR coordinates into camera pixels, extending above the
 // quiet zone to sample the reference strip. Reject clipped or degenerate views.
@@ -54,32 +54,60 @@ function monochrome(image: ImageData, sample: (x: number, y: number) => number, 
   return plane;
 }
 
-export function* qrPlanes(image: ImageData, location: ScanWorkerLocation, version: number, includeBase: boolean) {
+// Sample each swatch at three heights so a reflection or a displaced
+// edge does not invalidate the entire strip. Fit the camera's black level
+// and per-channel gain before comparing against the transmitted palette.
+function calibrate(image: ImageData, sample: (x: number, y: number) => number,
+                   n: number, diagnostic: Calibration) {
+  diagnostic.status = "clipped";
+  const median = (a: number, b: number, c: number) =>
+    Math.max(Math.min(a,b), Math.min(Math.max(a,b),c));
+  for (const layers of [2,3,4]) {
+    const count = 1 << layers;
+    const refs: number[][] = [];
+    for (let i = 0; i < count; i++) {
+      const x = (i + 0.5) * (n + 8) / count - 4;
+      const a = sample(x,-7), b = sample(x,-6), c = sample(x,-5);
+      if (b < 0) break;
+      refs.push([0,1,2].map(k => median(image.data[(a < 0 ? b : a)+k],
+        image.data[b+k], image.data[(c < 0 ? b : c)+k])));
+    }
+    if (refs.length !== count) continue;
+    diagnostic.status = "unmatched";
+    const black = refs[0];
+    const range = refs[count-1].map((v,k) => v - black[k]);
+    if (range.some(v => v < 60)) continue;
+    const expected = livePalette(layers);
+    let error = 0;
+    let chroma = 0;
+    for (let i = 0; i < count; i++) {
+      const normalized = refs[i].map((v,k) => (v-black[k])*255/range[k]);
+      chroma = Math.max(chroma, Math.max(...normalized)-Math.min(...normalized));
+      for (let k = 0; k < 3; k++) error += (normalized[k] - expected[i][k]) ** 2;
+    }
+    if (chroma < 45 || error > count * 90 ** 2) continue;
+    diagnostic.status = "matched";
+    diagnostic.layers = layers;
+    return refs;
+  }
+}
+
+export function* qrPlanes(image: ImageData, location: ScanWorkerLocation, version: number,
+                          includeBase: boolean, diagnostic: Calibration = {status:"geometry"}) {
   if (!Number.isInteger(version) || version < 1 || version > 40) return;
   const n = version * 4 + 17;
   const sample = sampler(image, location, n);
   if (!sample) return;
-
-  // Match all 16 strip positions before doing any full-matrix work. A white
-  // margin, a grayscale frame or a missing strip leaves normal decoding intact.
-  const strip = Array.from({ length: 16 }, (_, i) => sample((i + 0.5) * (n + 8) / 16 - 4, -6));
-  const layers = strip.includes(-1) ? undefined : [2, 3, 4].find(bits => {
-    const expected = livePalette(bits);
-    return strip.every((offset, i) =>
-      distance(image.data, offset, expected[Math.floor(i * expected.length / 16)]) < 95 ** 2);
-  });
-  if (!layers) {
+  const references = calibrate(image, sample, n, diagnostic);
+  if (!references) {
     if (includeBase) {
       const plane = monochrome(image, sample, n);
       if (plane) yield plane;
     }
     return;
   }
-  const count = 1 << layers;
-  const references = Array.from({ length: count }, (_, i) => {
-    const index = sample((i + 0.5) * (n + 8) / count - 4, -6);
-    return Array.from(image.data.slice(index, index + 3));
-  });
+  const count = references.length;
+  const layers = Math.log2(count);
   const labels = new Uint8Array(n*n);
   // Cache exact RGB matches only, scoped to this frame's calibration.
   const cache = new Uint32Array(4096);
