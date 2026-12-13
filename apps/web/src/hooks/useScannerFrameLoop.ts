@@ -61,6 +61,8 @@ export function useScannerFrameLoop({
   const lumaCount = useRef(0);
   useEffect(() => () => extra.stop(), [extra, hasCamera, isScanning]);
 
+  useEffect(() => () => scanRegion?.exposure.stop(), [hasCamera, isScanning, scanRegion]);
+
   const tick = useCallback(async () => {
     if (!isScanning || !videoRef.current || !canvasRef.current) {
       return;
@@ -96,6 +98,11 @@ export function useScannerFrameLoop({
       : undefined;
     const header = turbo && region ? scanRegion?.monoHeader : undefined;
     if (overflow && !header) return;
+    const stream = video.srcObject;
+    if (!overflow) {
+      const track = turbo && stream && "getVideoTracks" in stream ? stream.getVideoTracks()[0] : undefined;
+      scanRegion?.exposure.update(track, header, now);
+    }
 
     // Count actual analysis submissions, just like the native iOS pipeline.
     fpsFrameCountRef.current += 1;
@@ -109,7 +116,10 @@ export function useScannerFrameLoop({
     if (overflow && region && header) {
       await extra.submit(video, region, header, bytes => {
         if ((resetGenerationRef?.current ?? 0) === frameGeneration &&
-            scanRegion?.monoHeader === header) handleDecodedData(bytes);
+            scanRegion?.monoHeader === header) {
+          scanRegion.exposure.record(bytes);
+          handleDecodedData(bytes);
+        }
       });
       return;
     }

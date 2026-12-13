@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useScreenWakeLock } from "../../hooks/useScreenWakeLock";
 import type { EncoderConfig } from "../../types";
 import type { LiveReply } from "../../workers/liveQr.worker";
+import { LiveQrClock } from "../../features/liveQrClock";
 import { Button } from "../ui";
 
 type Props = { file: File; config: EncoderConfig };
@@ -25,17 +26,14 @@ function LiveView({ file, config, layers, close }: Props & { layers: number; clo
     const worker = new Worker(new URL("../../workers/liveQr.worker.ts", import.meta.url), { type: "module" });
     const queue: ImageData[] = [];
     let request = 0;
-    let last = 0;
+    const clock = new LiveQrClock(config.fps);
     let started = false;
-    const interval = 1000 / Math.max(1, Math.min(60, config.fps));
     function stop() {
       cancelAnimationFrame(request);
       worker.terminate();
     }
     function tick(time: number) {
-      if (paused.current || document.hidden) {
-        last = time;
-      } else if (queue.length && (!last || time - last + 1e-6 >= interval)) {
+      if (clock.tick(time, queue.length > 0, paused.current || document.hidden)) {
         const image = queue.shift()!;
         if (surface.width !== image.width || surface.height !== image.height) {
           surface.width = image.width;
@@ -46,7 +44,6 @@ function LiveView({ file, config, layers, close }: Props & { layers: number; clo
           started = true;
           setReady(true);
         }
-        last = last && time - last < interval * 2 ? last + interval : time;
         worker.postMessage("next");
       }
       request = requestAnimationFrame(tick);

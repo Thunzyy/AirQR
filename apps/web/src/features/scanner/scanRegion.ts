@@ -1,9 +1,11 @@
+import { TurboExposure } from "./turboExposure";
 import type { ScanWorkerCornerPoint, ScanWorkerScanResultMessage } from "../../workers/scanWorkerMessages";
 
 export type Region = { x: number; y: number; w: number; h: number };
 
 // One outstanding request per scanner. Only feed back its matching result.
 export class ScanRegion {
+  readonly exposure = new TurboExposure();
   private width = 0;
   private height = 0;
   private generation = 0;
@@ -18,6 +20,7 @@ export class ScanRegion {
 
   begin(width: number, height: number, generation: number) {
     if (width !== this.width || height !== this.height || generation !== this.generation) {
+      this.exposure.stop();
       this.width = width;
       this.height = height;
       this.generation = generation;
@@ -56,7 +59,11 @@ export class ScanRegion {
       this.header = binaryData.slice(0, 6);
       this.color = false;
     }
-    if (calibration?.status === "matched" || extraPackets?.length) this.color = true;
+    if (calibration?.status === "matched" || extraPackets?.length) {
+      this.color = true;
+      this.exposure.stop();
+    }
+    this.exposure.record(binaryData);
 
     const points = Object.values(full);
     const xs = points.map(p => p.x);
