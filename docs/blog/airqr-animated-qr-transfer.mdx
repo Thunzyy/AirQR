@@ -34,7 +34,7 @@
   <a href="https://github.com/Thunzyy/AirQR/stargazers"><img src="https://img.shields.io/github/stars/Thunzyy/AirQR?style=social" alt="GitHub Stars" /></a>
 </p>
 
-> **TL;DR**: AirQR transfers files via animated QR codes encoded with RaptorQ fountain codes. It runs in the browser (Rust compiled to WebAssembly) and on mobile (Flutter + Rust FFI). A built-in benchmark finds the best settings for *your* screen/camera pair. Reproducible throughput is around **8 KB/s** on an iPhone 12 — the point is not speed, it is the lack of network, cable, and pairing. Inspired by [divan's txqr project](https://github.com/divan/txqr).
+> **TL;DR**: AirQR transfers files via animated QR codes encoded with RaptorQ fountain codes. It runs in the browser (Rust compiled to WebAssembly) and on mobile (Flutter + Rust FFI). A built-in benchmark finds the best settings for *your* screen/camera pair. I scanned 13 KiB in **1.59 seconds** on an iPhone 12 — the point is not speed, it is the lack of network, cable, and pairing. Inspired by [divan's txqr project](https://github.com/divan/txqr).
 
 AirQR encodes a file into an animated QR GIF. The other device scans until it has enough unique packets, then rebuilds the original. Missing or corrupted frames are tolerated: it does not matter *which* packets arrive, only that *enough* of them do.
 
@@ -335,7 +335,7 @@ The charts below unpack the export. If you only want the practical conclusion, s
 
 **In five lines** (iPhone 12 / 1920×1080 display, n = 1):
 
-- Reproducible peak ≈ **8 KB/s** (~2 s for 13 KB); the “111 KB/s” is a buffer artifact.
+- On the iPhone 12, scanning 13 KiB took **1.59 seconds** at 22 FPS, then **2.69 seconds** on the second run with the same settings. The 111 KB/s peak is a buffer artifact.
 - Broad plateau: packets ~1,500–2,500 B, **12–22 FPS**, ECC **LOW**.
 - Small packets mostly pay header cost; past ~2,000 B the gains flatten.
 - Raising ECC costs throughput; `HIGH` is a ~25% tax for more robustness.
@@ -371,13 +371,31 @@ Two useful leaderboards: the fastest scan ever observed, and the most reliable c
 | Metric | Config | Time | Throughput | GIF size |
 |----------|--------|------:|------:|-----------:|
 | **Fastest isolated scan** | `12 FPS / 1,175 B / QUARTILE / 1.20× / raw` | **0.117 s** | **111.1 KB/s** | 52 KB |
-| **Reproducible peak** (best phase 3) | `22 FPS / 2,275 B / LOW / 1.10× / raw` | 1.59 s (best), 2.14 s (median / 10) | **6.5 KB/s median, 8.17 KB/s peak** | 40 KB |
-| **Best phase-1 median** (21 repeats) | `22 FPS / 2,275 B / LOW / 1.20× / raw` | 2.73 s median | 4.77 KB/s median, 8.17 KB/s p95 | 40 KB |
+| **Phase 3, 2 runs** | `22 FPS / 2,275 B / LOW / 1.10× / raw` | 1.59 s and 2.69 s | **8.17 and 4.83 KiB/s** (median 6.50 KiB/s) | 40 KB |
+| **Same packet size, 21 runs** | `22 FPS / 2,275 B / LOW` (phases 1 and 3, varying overhead and compression) | 2.73 s median | 4.77 KiB/s median, 8.17 KiB/s p95 | 40 KB |
 
 Two notes:
 
 1. **The “fastest isolated scan” is an artifact.** 0.117 s = one camera frame. The phone was already pointed at a GIF with K packets buffered from a previous loop; the decoder finished on the first new frame. Reproducible (78, 67, 60, 48 KB/s on other isolated runs of the same config), unusable as a transport.
-2. **The honest peak is ~8 KB/s**: for 13 KB, about 2 s of transfer.
+2. **At 22 FPS with 2,275-byte packets and LOW ECC**, the 95th percentile across those 21 runs was 8.17 KiB/s. The `throughputKBps` column in the CSV counts units of 1,024 bytes.
+
+### What if I replaced the camera with a capture card?
+
+That’s what I did with [HDMI Transfer](https://lucas.pgnrd.fr/en/blog/hdmi-transfer-video-file-transfer). Same idea. Display the data on one screen and read it back on the other end. This time I can read the HDMI signal directly, so I get to use every pixel in the frame to encode data.
+
+| Project | Receiver | File | Measured throughput |
+| --- | --- | ---: | ---: |
+| AirQR | iPhone 12, Safari | 13 KiB | **8.17 KiB/s** on the faster of two 22 FPS runs |
+| AirQR | [Xiaomi, experimental scanner](https://github.com/Thunzyy/AirQR/issues/45#issuecomment-7663343891) | ~256 KiB | **21.15 kB/s** (~20.65 KiB/s) median over 3 runs |
+| HDMI Transfer | Elgato 4K X, 1080p30 | 10 GiB | **96.11 MiB/s** average |
+| HDMI Transfer | Elgato 4K X, 1080p60 | 4 GiB | **176.70 MiB/s** average |
+| HDMI Transfer | Elgato 4K X, 1080p60 | 50 GiB | **169.23 MiB/s** average |
+
+That’s **~21,200 times the iPhone’s throughput** if I take the 50 GiB HDMI run. And yet I’d already scanned the 13 KiB benchmark file in 1.59 seconds. On that HDMI run, startup and calibration alone took 1.97 seconds.
+
+On the iPhone run, the GIF was already encoded. On the Xiaomi, I timed from the first packet read to reconstruction. The HDMI receiver also verified the file before stopping the clock. [Full HDMI results](https://github.com/Thunzyy/HDMI-transfer/blob/bafc241d3410001d8dac34f5c1e184d92c666e4f/docs/benchmarks.md).
+
+For a file I want on my phone, I open AirQR and point the camera at the screen. For a folder full of video clips on another PC, it’s worth plugging in the capture card.
 
 <a id="compare-transports"></a>
 
@@ -391,7 +409,7 @@ Two notes:
 | **AirDrop** (iPhone 12 ↔ Mac, realistic) | ~40 MB/s | < 1 ms | ~2.5 s |
 | **Wi-Fi 6** | ~150 MB/s | negligible | < 1 s |
 
-Wi-Fi is about **5,000× faster**, and even NFC wins. **AirQR's point is not speed**:
+So why would I use AirQR?
 
 - No pairing (no Bluetooth discovery, no handshake)
 - No network (no Wi-Fi, no LAN, no DHCP)
