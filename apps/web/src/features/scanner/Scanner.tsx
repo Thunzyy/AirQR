@@ -4,6 +4,7 @@ import {
   decode_streaming_packet,
   decode_normal_packet,
 } from "../../wasm/airqrCoreTyped";
+import { ScanRegion } from "./scanRegion";
 import ScanResult from "./ScanResult";
 import { downloadScannerResult } from "./downloadScannerResult";
 import type { HistoryItem, ResumeAuthority } from "../../types";
@@ -394,6 +395,7 @@ const Scanner: React.FC<ScannerProps> = ({
   const scanWorkerRef = useRef<Worker | null>(null);
   const isProcessingFrame = useRef<boolean>(false);
   const resetGenerationRef = useRef<number>(0);
+  const [scanRegion] = useState(() => new ScanRegion());
   const scanRequestIdRef = useRef<number>(0);
 
   // Native BarcodeDetector only exposes text-oriented results.
@@ -784,6 +786,7 @@ const Scanner: React.FC<ScannerProps> = ({
     resumeAuthority,
     resumeMode,
     resumeSessionId,
+    scanRegion,
     scanRequestIdRef,
     scanWorkerRef,
     setDecoderInitialized,
@@ -825,6 +828,7 @@ const Scanner: React.FC<ScannerProps> = ({
     overlayRef,
     requestRef,
     resetGenerationRef,
+    scanRegion,
     scanRequestIdRef,
     scanWorkerRef,
     scannerConfig,

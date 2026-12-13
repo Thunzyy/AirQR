@@ -1,6 +1,7 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { ScanRegion } from "@web/features/scanner/scanRegion";
 import { useScannerFrameLoop } from "@web/hooks/useScannerFrameLoop";
 
 function createVideoElement() {
@@ -113,6 +114,30 @@ describe("useScannerFrameLoop", () => {
   afterEach(() => {
     globalThis.requestAnimationFrame = originalRequestAnimationFrame;
     globalThis.cancelAnimationFrame = originalCancelAnimationFrame;
+  });
+
+  it("submits only the learned region while keeping the overlay at video size", async () => {
+    const scanRegion = new ScanRegion();
+    const { args, canvasContext, scanWorker } = createArgs({ scanRegion });
+    const video = args.videoRef.current!;
+    Object.defineProperty(video, "videoWidth", { value: 1280 });
+    Object.defineProperty(video, "videoHeight", { value: 720 });
+    scanRegion.begin(1280, 720, 0);
+    scanRegion.accept({
+      type: "SCAN_RESULT", found: true,
+      binaryData: Uint8Array.of(0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 42),
+      location: {
+        topLeftCorner: { x: 100, y: 200 }, topRightCorner: { x: 200, y: 200 },
+        bottomLeftCorner: { x: 100, y: 300 }, bottomRightCorner: { x: 200, y: 300 },
+      },
+    });
+    const { result } = renderHook(() => useScannerFrameLoop(args));
+    await act(async () => { await result.current.tick(); });
+    expect(canvasContext.drawImage).toHaveBeenCalledWith(video, 84, 184, 132, 132, 0, 0, 132, 132);
+    expect(scanWorker.postMessage).toHaveBeenCalledWith(expect.objectContaining({
+      width: 132, height: 132, regionX: 84, regionY: 184,
+    }), expect.any(Array));
+    expect(args.overlayRef.current).toMatchObject({ width: 1280, height: 720 });
   });
 
   it("transfers the original RGBA buffer without a main-thread grayscale pass", async () => {

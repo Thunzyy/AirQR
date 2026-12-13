@@ -23,6 +23,8 @@ export type ScanWorkerTerminateMessage = { type: "TERMINATE" };
 export type ScanWorkerScanMessage = {
   type: "SCAN";
   requestId?: number;
+  regionX?: number;
+  regionY?: number;
   grayscale?: Uint8Array;
   data?: Uint8ClampedArray | ArrayBuffer;
   width: number;

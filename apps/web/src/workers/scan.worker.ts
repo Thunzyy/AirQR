@@ -24,6 +24,7 @@ const gridOptions: ReaderOptions = {
 };
 
 type Geometry = { location: ScanWorkerLocation; version: number; remaining: number; color: boolean };
+let previousFrame = "";
 let tracked: Geometry | undefined;
 
 function normalPacket(bytes: Uint8Array) {
@@ -84,6 +85,9 @@ self.onmessage = async (e: MessageEvent<ScanWorkerRequest>) => {
   if (type === "SCAN" || !type) {
     try {
       const { grayscale, data, width, height, tryHarder, requestId } = e.data;
+      const frame = [width, height, e.data.regionX ?? 0, e.data.regionY ?? 0].join(",");
+      if (frame !== previousFrame) tracked = undefined;
+      previousFrame = frame;
       const parsedRequestId = asWireFiniteNumber(requestId);
       const parsedTryHarder = asWireBoolean(tryHarder);
       if (parsedTryHarder !== undefined && readerOptions.tryHarder !== parsedTryHarder) {

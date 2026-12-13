@@ -1,3 +1,4 @@
+import type { ScanRegion } from "../features/scanner/scanRegion";
 import { useCallback, useEffect, type MutableRefObject, type RefObject } from "react";
 
 import { createLogger } from "../utils/logger";
@@ -20,6 +21,7 @@ type UseScannerFrameLoopArgs = {
   overlayRef: RefObject<HTMLCanvasElement | null>;
   requestRef: MutableRefObject<number>;
   resetGenerationRef?: MutableRefObject<number>;
+  scanRegion?: ScanRegion;
   scanRequestIdRef?: MutableRefObject<number>;
   scanWorkerRef: MutableRefObject<Worker | null>;
   scannerConfig: {
@@ -45,6 +47,7 @@ export function useScannerFrameLoop({
   overlayRef,
   requestRef,
   resetGenerationRef,
+  scanRegion,
   scanRequestIdRef,
   scanWorkerRef,
   scannerConfig,
@@ -89,17 +92,22 @@ export function useScannerFrameLoop({
       fpsLastTimeRef.current = now;
     }
 
-    if (canvas.width !== video.videoWidth || canvas.height !== video.videoHeight) {
-      canvas.width = video.videoWidth;
-      canvas.height = video.videoHeight;
-      if (overlay) {
-        overlay.width = video.videoWidth;
-        overlay.height = video.videoHeight;
-      }
+    const frameGeneration = resetGenerationRef?.current ?? 0;
+    const region = !useNativeDetector
+      ? scanRegion?.begin(video.videoWidth, video.videoHeight, frameGeneration)
+      : undefined;
+    const width = region?.w ?? video.videoWidth;
+    const height = region?.h ?? video.videoHeight;
+    if (canvas.width !== width || canvas.height !== height) {
+      canvas.width = width;
+      canvas.height = height;
+    }
+    if (overlay && (overlay.width !== video.videoWidth || overlay.height !== video.videoHeight)) {
+      overlay.width = video.videoWidth;
+      overlay.height = video.videoHeight;
     }
 
     isProcessingFrameRef.current = true;
-    const frameGeneration = resetGenerationRef?.current ?? 0;
 
     const clearOverlay = () => {
       const overlayCtx = overlay?.getContext("2d");
@@ -152,7 +160,11 @@ export function useScannerFrameLoop({
     }
 
     try {
-      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      if (region) {
+        ctx.drawImage(video, region.x, region.y, width, height, 0, 0, width, height);
+      } else {
+        ctx.drawImage(video, 0, 0, width, height);
+      }
       const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
       const worker = scanWorkerRef.current;
       if (!worker) throw new Error("Scan worker unavailable");
@@ -164,6 +176,10 @@ export function useScannerFrameLoop({
         width: canvas.width, height: canvas.height,
         tryHarder: scannerConfig.tryHarder,
       };
+      if (region) {
+        request.regionX = region.x;
+        request.regionY = region.y;
+      }
       if (requestId !== undefined) request.requestId = requestId;
       // ImageData already owns RGBA bytes. Transfer them; ZXing handles luminance
       // in the worker, avoiding RGBA -> gray -> RGBA copies on every frame.
@@ -188,6 +204,7 @@ export function useScannerFrameLoop({
     lastScanAtRef,
     overlayRef,
     resetGenerationRef,
+    scanRegion,
     scanRequestIdRef,
     scanWorkerRef,
     scannerConfig.scanInterval,
@@ -198,6 +215,26 @@ export function useScannerFrameLoop({
   ]);
 
   useEffect(() => {
+    const video = videoRef.current;
+    if (hasCamera && isScanning && decoderInitialized && video?.requestVideoFrameCallback) {
+      // A paused or sparse stream can deliver its last frame while the
+      // worker is busy. Retry periodically even if no new callback arrives.
+      let retry: number;
+      const onFrame = () => {
+        window.clearTimeout(retry);
+        void tick();
+        requestRef.current = video.requestVideoFrameCallback(onFrame);
+        retry = window.setTimeout(() => {
+          video.cancelVideoFrameCallback(requestRef.current);
+          onFrame();
+        }, 250);
+      };
+      onFrame();
+      return () => {
+        window.clearTimeout(retry);
+        video.cancelVideoFrameCallback(requestRef.current);
+      };
+    }
     const loop = () => {
       void tick();
       requestRef.current = requestAnimationFrame(loop);
@@ -208,7 +245,7 @@ export function useScannerFrameLoop({
     }
 
     return () => cancelAnimationFrame(requestRef.current);
-  }, [decoderInitialized, hasCamera, isScanning, requestRef, tick]);
+  }, [decoderInitialized, hasCamera, isScanning, requestRef, tick, videoRef]);
 
   return { tick };
 }
