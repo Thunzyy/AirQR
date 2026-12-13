@@ -1,9 +1,30 @@
 type CameraTrack = Pick<MediaStreamTrack, "getCapabilities" | "getSettings" | "getConstraints" | "applyConstraints" | "readyState">;
 type Range = { min: number; max: number; step?: number };
-type CameraSettings = MediaTrackSettings & {
-  exposureMode?: string; exposureCompensation?: number; torch?: boolean;
+type Exposure = {
+  exposureMode?: string; exposureCompensation?: number; exposureTime?: number; iso?: number;
 };
-type CameraCapabilities = MediaTrackCapabilities & { exposureCompensation?: Range };
+type CameraSettings = MediaTrackSettings & Exposure & {
+  torch?: boolean;
+};
+type CameraCapabilities = MediaTrackCapabilities & {
+  exposureCompensation?: Range; exposureTime?: Range; iso?: Range; exposureMode?: string[];
+};
+
+// On dense codes, try to capture a smaller part of a display refresh.
+// Use the metered ISO and exposure, and let the packet rate decide.
+function shortExposure(caps: CameraCapabilities, settings: CameraSettings): Exposure | undefined {
+  const { exposureTime: time, iso } = settings;
+  const target = 50;
+  if (!caps.exposureMode?.includes("manual") || !caps.iso || !caps.exposureTime ||
+      !time || !iso || Math.round(time) < target * 2 || target < caps.exposureTime.min ||
+      target > caps.exposureTime.max || (caps.exposureTime.step ?? 0) > 1) return;
+  const step = caps.iso.step || 1;
+  const gain = Math.min(4, time / target);
+  const sensitivity = caps.iso.min + step * Math.round((iso * gain - caps.iso.min) / step);
+  if (!Number.isFinite(sensitivity) || sensitivity > caps.iso.max ||
+      sensitivity < caps.iso.min || sensitivity * target < iso * time * 0.6) return;
+  return { exposureMode: "manual", exposureTime: target, iso: sensitivity };
+}
 
 // Compare equal windows of distinct source/repair symbols. A pause, a repeated
 // symbol or several views of the same QR must not count as extra throughput.
@@ -13,7 +34,7 @@ export class TurboExposure {
   private readonly symbols = new Set<number>();
   private start = 0;
   private baseline = 0;
-  private initial = 0;
+  private initial: Exposure = {};
   private phase: "idle" | "baseline" | "trial" | "hold" | "done" = "idle";
   private adjusted = false;
   private pending: Promise<void> = Promise.resolve();
@@ -23,18 +44,21 @@ export class TurboExposure {
     this.symbols.add(new DataView(packet.buffer, packet.byteOffset, packet.byteLength).getUint32(6));
   }
 
-  private apply(track: CameraTrack, value: number) {
+  private apply(track: CameraTrack, setting: Exposure) {
     // Preserve constraints already applied by the camera controls, even when
     // switching back to auto while an earlier operation is still pending.
     this.pending = this.pending.then(async () => {
       if (track.readyState !== "live") return;
       const previous = track.getConstraints();
-      const exposure: MediaTrackConstraintSet & { exposureCompensation: number } = {
-        exposureCompensation: value,
-      };
+      const exposure: MediaTrackConstraintSet & Exposure = { ...setting };
       const advanced = (previous.advanced ?? []).map(item => {
-        const copy: MediaTrackConstraintSet & { exposureCompensation?: number } = { ...item };
+        const copy: MediaTrackConstraintSet & Exposure = { ...item };
         delete copy.exposureCompensation;
+        if (setting.exposureMode) {
+          delete copy.exposureMode;
+          delete copy.exposureTime;
+          delete copy.iso;
+        }
         return copy;
       }).filter(item => Object.keys(item).length);
       await track.applyConstraints({ ...previous, advanced: [...advanced, exposure] });
@@ -59,18 +83,6 @@ export class TurboExposure {
       if (!header || header[4] * 256 + header[5] < 1200) return;
       this.track = track;
       this.header = header;
-      this.phase = "done";
-      try {
-        const caps: CameraCapabilities = track.getCapabilities();
-        const settings: CameraSettings = track.getSettings();
-        const range = caps.exposureCompensation;
-        if (settings.torch || settings.exposureMode !== "continuous" ||
-            settings.exposureCompensation !== 0 || !range || range.min > -0.5 ||
-            range.max < 0 || (range.step ?? 0) > 0.5) return;
-        this.initial = settings.exposureCompensation;
-      } catch {
-        return;
-      }
       this.phase = "baseline";
       this.start = now;
       return;
@@ -88,11 +100,28 @@ export class TurboExposure {
     this.start = now;
     if (this.phase === "baseline") {
       if (!header || rate < 3 || rate >= 24) return;
+      // Meter after the baseline. Some cameras start at a provisional value.
+      this.phase = "done";
+      let manual: Exposure | undefined;
+      try {
+        const caps: CameraCapabilities = track.getCapabilities();
+        const settings: CameraSettings = track.getSettings();
+        const range = caps.exposureCompensation;
+        if (settings.torch || settings.exposureMode !== "continuous" ||
+            settings.exposureCompensation !== 0 || !range || range.min > -0.5 ||
+            range.max < 0 || (range.step ?? 0) > 0.5) return;
+        if (header[4] * 256 + header[5] >= 2400) manual = shortExposure(caps, settings);
+      } catch {
+        return;
+      }
+      this.initial = manual
+        ? { exposureMode: "continuous", exposureCompensation: 0 }
+        : { exposureCompensation: 0 };
       this.baseline = rate;
       this.phase = "trial";
       this.adjusted = true;
       this.start += 400;
-      this.apply(track, -0.5);
+      this.apply(track, manual ?? { exposureCompensation: -0.5 });
       return;
     }
     // Require a useful gain, and roll back if the new setting later stalls.

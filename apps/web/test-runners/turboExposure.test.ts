@@ -1,13 +1,15 @@
 import { describe, expect, it, vi } from "vitest";
 import { TurboExposure } from "../src/features/scanner/turboExposure";
 
-function camera(ev = 0) {
+function camera(ev = 0, iso?: number) {
   const applyConstraints = vi.fn().mockResolvedValue(undefined);
   const track = {
     readyState: "live", applyConstraints,
     getConstraints: () => ({ width: 1920, advanced: [{ torch: false, exposureCompensation: 0 }] }),
-    getCapabilities: () => ({ frameRate: { min: 1, max: 30 }, exposureCompensation: { min: -2, max: 2, step: 0.166 } }),
-    getSettings: () => ({ frameRate: { min: 1, max: 30 }, exposureCompensation: ev, exposureMode: "continuous" }),
+    getCapabilities: () => ({
+      exposureMode: ["continuous", "manual"], iso: { min: 50, max: 800, step: 1 },
+      exposureTime: { min: 1, max: 300, step: 0.1 }, frameRate: { min: 1, max: 30 }, exposureCompensation: { min: -2, max: 2, step: 0.166 } }),
+    getSettings: () => ({ iso, exposureTime: 300, frameRate: 30, exposureCompensation: ev, exposureMode: "continuous" }),
   } as const;
   const controller = new TurboExposure();
   const header = Uint8Array.of(0, 16, 0, 0, 10, 240);
@@ -21,7 +23,7 @@ function camera(ev = 0) {
     controller.update(track, header, now);
   }
   windowAt(0, 0);
-  return { applyConstraints, controller, windowAt };
+  return { applyConstraints, controller, windowAt, track };
 }
 
 describe("Turbo exposure", () => {
@@ -61,6 +63,35 @@ describe("Turbo exposure", () => {
       await Promise.resolve();
       expect(applyConstraints).not.toHaveBeenCalled();
     }
+  });
+
+  it("leaves a manual setting chosen during the baseline alone", async () => {
+    const { applyConstraints, windowAt, track } = camera(0, 50);
+    const settings = track.getSettings();
+    vi.spyOn(track, "getSettings").mockReturnValue({ ...settings, exposureMode: "manual" });
+    windowAt(1500, 20);
+    await Promise.resolve();
+    expect(applyConstraints).not.toHaveBeenCalled();
+  });
+
+  it("pairs a shorter exposure with ISO and restores continuous metering if slower", async () => {
+    const { applyConstraints, windowAt } = camera(0, 50);
+    windowAt(1500, 25);
+    await vi.waitFor(() => expect(applyConstraints).toHaveBeenCalledWith({
+      width: 1920, advanced: [{ torch: false }, { exposureMode: "manual", exposureTime: 50, iso: 200 }],
+    }));
+    windowAt(3400, 23);
+    await vi.waitFor(() => expect(applyConstraints).toHaveBeenLastCalledWith({
+      width: 1920, advanced: [{ torch: false }, { exposureMode: "continuous", exposureCompensation: 0 }],
+    }));
+  });
+
+  it("keeps the original EV trial when the required ISO is unavailable", async () => {
+    const { applyConstraints, windowAt } = camera(0, 400);
+    windowAt(1500, 25);
+    await vi.waitFor(() => expect(applyConstraints).toHaveBeenCalledWith({
+      width: 1920, advanced: [{ torch: false }, { exposureCompensation: -0.5 }],
+    }));
   });
 
   it("does not keep retrying a rejected camera constraint", async () => {
