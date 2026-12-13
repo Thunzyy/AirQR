@@ -85,7 +85,20 @@ function calibrate(image: ImageData, sample: (x: number, y: number) => number,
       chroma = Math.max(chroma, Math.max(...normalized)-Math.min(...normalized));
       for (let k = 0; k < 3; k++) error += (normalized[k] - expected[i][k]) ** 2;
     }
-    if (chroma < 45 || error > count * 90 ** 2) continue;
+    if (chroma < 45) continue;
+    if (error > count * 90 ** 2) {
+      // A camera may boost chroma beyond the range of its neutral patches.
+      // For black/yellow/blue/white, verify both opposing hues and the
+      // luminance order instead of widening the error limit for all palettes.
+      if (layers !== 2) continue;
+      const normalize = (v: number, k: number) => (v - black[k]) * 255 / range[k];
+      const yellow = refs[1].map(normalize);
+      const blue = refs[2].map(normalize);
+      if (Math.min(yellow[0], yellow[1]) - yellow[2] < 45 ||
+          blue[2] - Math.max(blue[0], blue[1]) < 45 ||
+          yellow[0] - blue[0] < 70 || yellow[1] - blue[1] < 70 ||
+          blue[2] - yellow[2] < 35) continue;
+    }
     diagnostic.status = "matched";
     diagnostic.layers = layers;
     return refs;
