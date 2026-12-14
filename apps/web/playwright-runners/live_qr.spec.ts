@@ -1,11 +1,18 @@
 import { expect, test } from "@playwright/test";
 import { randomBytes, createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
+import { pathToFileURL } from "node:url";
+
+const portable = process.env.AIRQR_PORTABLE_HTML;
+const entry = portable ? pathToFileURL(portable).href : "/";
+test.beforeEach(async ({ context }) => {
+  if (portable) await context.setOffline(true);
+});
 
 // Both tabs run the application. Only the optical path is synthetic.
 for (const layers of [1, 2, 3, 4, 0]) {
   test(layers ? "live transfer with " + (1 << layers) + " colors" : "missing stripe keeps the luminance QR", async ({ context, page, baseURL }) => {
-    await context.route("**/*", route => {
+    if (!portable) await context.route("**/*", route => {
       const url = new URL(route.request().url());
       return url.origin === new URL(baseURL!).origin || url.protocol === "blob:"
         ? route.continue() : route.abort();
@@ -37,7 +44,7 @@ for (const layers of [1, 2, 3, 4, 0]) {
       });
     }, layers === 0);
     const input = randomBytes(16000);
-    await Promise.all([page.goto("/"), receiver.goto("/")]);
+    await Promise.all([page.goto(entry), receiver.goto(entry)]);
     await receiver.getByText("Scanner", { exact: true }).first().click();
     await page.locator("input[type=file]").first().setInputFiles({
       name: "live.bin", mimeType: "application/octet-stream", buffer: input,
@@ -80,7 +87,7 @@ for (const layers of [1, 2, 3, 4, 0]) {
 
 test("16 MiB keeps the GIF path and smaller files can exit live view", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/");
+  await page.goto(entry);
   const input = page.locator("input[type=file]").first();
   const live = page.getByRole("button", { name: "Start live QR" });
   await input.setInputFiles({ name: "large.bin", mimeType: "application/octet-stream", buffer: Buffer.alloc(2 ** 24) });
@@ -98,7 +105,7 @@ test("16 MiB keeps the GIF path and smaller files can exit live view", async ({ 
 test("Advanced remembers the palette independently of the color switch", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const selectFile = async () => {
-    await page.goto("/");
+    await page.goto(entry);
     await page.locator("input[type=file]").first().setInputFiles({
       name: "palette.bin", mimeType: "application/octet-stream", buffer: randomBytes(256),
     });
@@ -125,7 +132,7 @@ test("Advanced remembers the palette independently of the color switch", async (
 
 test("Advanced exposes a full v40-L symbol for a single live monochrome QR", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/");
+  await page.goto(entry);
   await page.locator("input[type=file]").first().setInputFiles({
     name: "dense.bin", mimeType: "application/octet-stream", buffer: randomBytes(65536),
   });
