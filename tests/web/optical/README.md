@@ -58,3 +58,31 @@ and is disabled in the shipping Web scanner.
 This experiment assumes a fixed split and a known file pair. It has no
 on-wire pairing metadata or recovery when only one layer completes. Keep it
 out of the regular scanner and encoder until both cases are handled.
+
+## Windows temporal QR benchmark
+
+The optional sender presents a single monochrome version 40-L QR every two
+refreshes. It uses the checked-in Web WASM and the same phase markers as the
+Web worker. This isolates camera performance from browser scheduling on a
+multi-monitor PC. Use Node 24+ (native TypeScript), Windows, Python and
+`pygame-ce`. Choose a 60 Hz monitor. For example, on a desktop where the
+second monitor starts at x=2560, y=0, run from the repository root:
+
+```powershell
+python tests/web/optical/temporal_display.py 3098 411 --seconds 120
+```
+
+The two arguments are the absolute top-left pixel of a 639 × 639 window.
+Press Escape to exit early. The terminal prints the SHA-256 of a new random
+5 MiB file and the actual presentation rate on exit. Use the Web scanner in
+Turbo with all four margins in view. Compare the decoded file against the
+printed SHA-256. Only the optical path carries the file.
+
+In the Web encoder, select a single file eligible for live transfer, low
+error correction, color off, 30 fps and the last packet size position
+(2936 bytes). The GIF limit remains 2800. The temporal markers are used
+for 2800+ byte symbols at 25+ fps. The scanner can still read ordinary
+monochrome codes without markers. Compare timings separately for the
+browser and the synchronized sender. A 70,000 byte/s run must receive
+5,242,880 bytes within 74.90 seconds. Time from the first accepted packet
+to completion and report camera startup separately.
