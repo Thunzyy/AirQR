@@ -155,8 +155,12 @@ test("Advanced exposes a full v40-L symbol for a single live monochrome QR", asy
   await page.getByRole("button", { name: "Pause" }).click();
   const snapshot = () => qr.evaluate((el: HTMLCanvasElement) => el.toDataURL());
   const paused = await snapshot();
-  await page.setViewportSize({ width: 844, height: 390 });
   const stop = page.getByRole("button", { name: "Stop" });
+  await page.setViewportSize({ width: 1104, height: 735 });
+  await expect(qr).toHaveCSS("width", "639px");
+  await expect(stop).toBeInViewport({ ratio: 0.99 });
+  await expect(page.getByText("dense.bin", { exact: true }).last()).toBeInViewport();
+  await page.setViewportSize({ width: 844, height: 390 });
   await expect(stop).toBeInViewport({ ratio: 0.99 });
   await expect.poll(() => page.locator("dialog").evaluate(el => el.scrollHeight - el.clientHeight)).toBe(0);
   await page.getByRole("button", { name: "Fullscreen", exact: true }).click();
