@@ -13,20 +13,46 @@ function camera(ev = 0, iso?: number) {
   } as const;
   const controller = new TurboExposure();
   const header = Uint8Array.of(0, 16, 0, 0, 10, 240);
-  function windowAt(now: number, count: number) {
+  function windowAt(now: number, count: number, marked = false) {
     for (let i = 0; i < count; i++) {
       const packet = Uint8Array.of(...header, 0, 0, 0, i);
       controller.record(packet);
       controller.record(packet);
       controller.record(Uint8Array.of(1, ...packet));
     }
-    controller.update(track, header, now);
+    controller.update(track, header, now, marked);
   }
   windowAt(0, 0);
   return { applyConstraints, controller, windowAt, track };
 }
 
 describe("Turbo exposure", () => {
+  it("tries a shorter exposure during a complete stall only with moving marks", async () => {
+    const { applyConstraints, windowAt } = camera(0, 50);
+    windowAt(1500, 0);
+    await Promise.resolve();
+    expect(applyConstraints).not.toHaveBeenCalled();
+    windowAt(3000, 0, true);
+    await vi.waitFor(() => expect(applyConstraints).toHaveBeenCalledOnce());
+    windowAt(12400, 0);
+    await vi.waitFor(() => expect(applyConstraints).toHaveBeenCalledTimes(2));
+  });
+
+  it("scores a marked QR over a longer interval and restores the camera on a sustained stall", async () => {
+    const { applyConstraints, windowAt } = camera(0, 50);
+    windowAt(1500, 25, true);
+    await vi.waitFor(() => expect(applyConstraints).toHaveBeenLastCalledWith({
+      width: 1920, advanced: [{ torch: false }, { exposureMode: "manual", exposureTime: 30, iso: 400 }],
+    }));
+    windowAt(3400, 3);
+    windowAt(10900, 221);
+    expect(applyConstraints).toHaveBeenCalledOnce();
+    windowAt(19900, 0);
+    await vi.waitFor(() => expect(applyConstraints).toHaveBeenLastCalledWith({
+      width: 1920, advanced: [{ torch: false }, { exposureMode: "continuous", exposureCompensation: 0 }],
+    }));
+  });
+
   it("counts unique packets, tries a slight reduction and keeps it only after a gain", async () => {
     const { applyConstraints, windowAt } = camera();
     windowAt(1500, 24);

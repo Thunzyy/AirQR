@@ -6,7 +6,7 @@
 import React, { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Toggle, Icon, HelpTip } from '../ui';
-import { ECC_OPTIONS } from '../../constants';
+import { ECC_OPTIONS, LIVE_SYMBOL_SIZE } from '../../constants';
 import type { ECCLevel, EncoderConfig } from '../../types';
 
 type RangeProgressStyle = React.CSSProperties & {
@@ -45,6 +45,11 @@ const EncoderSettings: React.FC<EncoderSettingsProps> = ({
   const [showAdvanced, setShowAdvanced] = useState(false);
   const advancedPanelId = useId();
   const frameRateInputId = useId();
+  const liveMax = showLiveSettings && !config.liveColor && config.ecc === 'LOW';
+  const packetEnd = liveMax ? 2900 : 2800;
+  const packetPosition = Math.min(config.packetSize, packetEnd);
+  const packetLabel = config.packetSize === LIVE_SYMBOL_SIZE
+    ? t('encoder.liveMaxPacket') : config.packetSize + ' ' + t('common.bytes');
   const packetSizeInputId = useId();
   const errorCorrectionInputId = useId();
   const targetQrSizeInputId = useId();
@@ -152,24 +157,26 @@ const EncoderSettings: React.FC<EncoderSettingsProps> = ({
                       {t('encoder.packetSize')}
                       <HelpTip text="Data bytes per QR frame. Larger means fewer frames but denser QR codes." />
                     </label>
-                    <span className="text-sm font-bold text-[var(--airqr-text-primary)]">{config.packetSize} {t('common.bytes')}</span>
+                    <span className="text-sm font-bold text-[var(--airqr-text-primary)]">{packetLabel}</span>
                   </div>
                   <input
                     id={packetSizeInputId}
                     type="range"
                     min="100"
-                    max="2800"
+                    max={packetEnd}
+                    aria-valuetext={packetLabel}
                     step="100"
-                    value={config.packetSize}
+                    value={packetPosition}
                     onChange={(e) => {
-                      onConfigChange({ packetSize: parseInt(e.target.value) });
+                      const value = Number(e.target.value);
+                      onConfigChange({ packetSize: liveMax && value === packetEnd ? LIVE_SYMBOL_SIZE : value });
                     }}
                     className="airqr-range"
-                    style={getRangeProgressStyle(config.packetSize, 100, 2800)}
+                    style={getRangeProgressStyle(packetPosition, 100, packetEnd)}
                   />
                   <div className="flex justify-between text-xs text-[var(--airqr-text-muted)]">
                     <span>{t('encoder.smallPacket')}</span>
-                    <span>{t('encoder.largePacket')}</span>
+                    <span>{liveMax ? t('encoder.liveMaxPacket') : t('encoder.largePacket')}</span>
                   </div>
                 </div>
 

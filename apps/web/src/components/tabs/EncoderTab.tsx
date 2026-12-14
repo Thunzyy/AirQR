@@ -5,7 +5,7 @@
 import React, { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useEncoderStore, useHistoryStore, useSettingsStore, useToastStore } from '../../store';
-import { APP_INFO } from '../../constants';
+import { APP_INFO, LIVE_SYMBOL_SIZE } from '../../constants';
 import { globalHas } from '../../parse/wire';
 import { createLogger } from '../../utils/logger';
 import {
@@ -146,6 +146,7 @@ const EncoderTab: React.FC<EncoderTabProps> = ({
 }) => {
   const { t } = useTranslation();
   const initPromiseRef = useRef<Promise<Worker> | null>(null);
+  const [maxLiveSize, setMaxLiveSize] = useState(false);
   const [isEngineInitializing, setIsEngineInitializing] = useState(false);
   const [engineError, setEngineError] = useState<string | null>(null);
   const [isCopyingEncoderLinksite, setIsCopyingEncoderLinksite] = useState(false);
@@ -741,6 +742,11 @@ const EncoderTab: React.FC<EncoderTabProps> = ({
   const liveFile = singleFile && singleFile.size +
     new TextEncoder().encode(singleFile.name).length + 5 < 2 ** 24 ? singleFile : null;
 
+  const liveConfig = React.useMemo(() =>
+    maxLiveSize && config.packetSize === 2800 && !config.liveColor && config.ecc === 'LOW' && liveFile
+      ? { ...config, packetSize: LIVE_SYMBOL_SIZE } : config,
+  [config, liveFile, maxLiveSize]);
+
   const encoderModeTabs = [
     ['file', t('encoder.fileMode')],
     ['note', t('encoder.noteMode')],
@@ -919,10 +925,15 @@ const EncoderTab: React.FC<EncoderTabProps> = ({
           {(encoderMode === 'note' ? noteText.trim().length > 0 : Boolean(selectedFiles)) && (
             <EncoderSettings
               showLiveSettings={Boolean(liveFile)}
-              config={config}
+              config={liveConfig}
               forceChunkMode={config.forceChunkMode}
               onConfigChange={(updates) => {
-                setConfig(updates);
+                if (updates.packetSize !== undefined) {
+                  const max = updates.packetSize === LIVE_SYMBOL_SIZE;
+                  setMaxLiveSize(max);
+                  // The last detent only applies to live QR. Preserve the GIF limit.
+                  setConfig({ ...updates, packetSize: max ? 2800 : updates.packetSize });
+                } else setConfig(updates);
               }}
               onForceChunkModeChange={(enabled) => {
                 setConfig({ forceChunkMode: enabled });
@@ -948,7 +959,7 @@ const EncoderTab: React.FC<EncoderTabProps> = ({
             <span>{isEncoding ? t('encoder.encoding') : t('encoder.generate')}</span>
           </Button>
 
-          {liveFile && !isEncoding && <LiveQrControl file={liveFile} config={config} />}
+          {liveFile && !isEncoding && <LiveQrControl file={liveFile} config={liveConfig} />}
 
           {/* Error Message */}
           {error && (

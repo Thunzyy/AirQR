@@ -95,6 +95,7 @@ const fr = {
     fastFps: 'Rapide (60)',
     packetSize: 'Taille du paquet',
     smallPacket: 'Petit (100)',
+    liveMaxPacket: 'Direct (2936)',
     largePacket: 'Grand (2800)',
     errorCorrection: 'Correction d\'erreur',
     targetQrSize: 'Taille QR cible',

@@ -26,6 +26,7 @@ export type ScanWorkerScanMessage = {
   regionX?: number;
   regionY?: number;
   grayscale?: Uint8Array;
+  temporalGrid?: boolean;
   data?: Uint8ClampedArray | ArrayBuffer;
   width: number;
   height: number;

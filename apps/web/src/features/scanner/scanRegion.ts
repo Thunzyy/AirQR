@@ -1,11 +1,14 @@
+import { TemporalQr } from "./temporalQr";
 import { TurboExposure } from "./turboExposure";
-import type { ScanWorkerCornerPoint, ScanWorkerScanResultMessage } from "../../workers/scanWorkerMessages";
+import type { ScanWorkerLocation, ScanWorkerCornerPoint, ScanWorkerScanResultMessage } from "../../workers/scanWorkerMessages";
 
 export type Region = { x: number; y: number; w: number; h: number };
 
 // One outstanding request per scanner. Only feed back its matching result.
 export class ScanRegion {
   readonly exposure = new TurboExposure();
+  readonly temporal = new TemporalQr();
+  private corners?: ScanWorkerLocation;
   private width = 0;
   private height = 0;
   private generation = 0;
@@ -13,13 +16,44 @@ export class ScanRegion {
   private region?: Region;
   private header?: Uint8Array;
   private color = false;
+  private recent: Uint8Array[] = [];
+
+  // The reconstructed symbol trails the direct decoder by three frames.
+  // Keep the entire packet: different files can have the same normal header and ESI.
+  recordDirect(packet: Uint8Array) {
+    this.exposure.record(packet);
+    if (packet.length < 2810 || this.color) return;
+    this.recent.push(packet.slice());
+    if (this.recent.length > 12) this.recent.shift();
+  }
+
+  acceptRecovery(packet: Uint8Array) {
+    if (this.recent.some(other => other.length === packet.length &&
+        other[9] === packet[9] && other.every((b, i) => b === packet[i]))) return false;
+    this.recordDirect(packet);
+    return true;
+  }
 
   get monoHeader() {
     return this.region && !this.color ? this.header : undefined;
   }
 
+  recover(gray: Uint8Array, region: Region, header: Uint8Array, now: number) {
+    if (header !== this.monoHeader || region !== this.region || !this.corners ||
+        header[4] * 256 + header[5] < 2800) return;
+    const relative = (p: ScanWorkerCornerPoint) => ({ x: p.x-region.x, y: p.y-region.y });
+    return this.temporal.push(gray, region.w, region.h, {
+      topLeftCorner: relative(this.corners.topLeftCorner),
+      topRightCorner: relative(this.corners.topRightCorner),
+      bottomLeftCorner: relative(this.corners.bottomLeftCorner),
+      bottomRightCorner: relative(this.corners.bottomRightCorner),
+    }, header, now);
+  }
+
   begin(width: number, height: number, generation: number) {
     if (width !== this.width || height !== this.height || generation !== this.generation) {
+      this.temporal.reset();
+      this.recent = [];
       this.exposure.stop();
       this.width = width;
       this.height = height;
@@ -35,7 +69,10 @@ export class ScanRegion {
   accept({ found, location, binaryData, calibration, extraPackets }: ScanWorkerScanResultMessage) {
     const rect = this.region;
     if (!found || !location) {
-      if (++this.misses >= 3) this.region = undefined;
+      if (++this.misses >= (this.temporal.active ? 160 : 3)) {
+        this.temporal.reset();
+        this.region = undefined;
+      }
       return;
     }
     const offset = ({ x, y }: ScanWorkerCornerPoint) => ({
@@ -56,14 +93,17 @@ export class ScanRegion {
     }
 
     if (!this.header?.every((value, i) => value === binaryData[i])) {
+      this.recent = [];
       this.header = binaryData.slice(0, 6);
       this.color = false;
     }
     if (calibration?.status === "matched" || extraPackets?.length) {
       this.color = true;
+      this.temporal.reset();
       this.exposure.stop();
     }
-    this.exposure.record(binaryData);
+    this.corners = full;
+    this.recordDirect(binaryData);
 
     const points = Object.values(full);
     const xs = points.map(p => p.x);

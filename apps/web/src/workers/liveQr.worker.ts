@@ -1,3 +1,4 @@
+import { markedFrame } from "../features/scanner/temporalQr";
 import { livePalette } from "./livePalette";
 import init, { LiveQr } from "../pkg/airqr_core";
 import type { EncoderConfig } from "../types";
@@ -31,17 +32,22 @@ function compose(source: LiveQr, layers: number): ImageData {
 
 let source: LiveQr | undefined;
 let layers = 1;
+let sequence = 0;
+let timed = false;
 self.onmessage = async ({ data }: MessageEvent<LiveRequest | "next">) => {
   try {
     if (data !== "next") {
       const { file, config } = data;
       layers = data.layers;
+      sequence = 0;
+      timed = layers === 1 && config.packetSize >= 2800 && config.fps >= 25;
       const [, bytes] = await Promise.all([init(), file.arrayBuffer()]);
       source = new LiveQr(file.name, new Uint8Array(bytes), config.packetSize,
                           config.ecc, config.compressionEnabled);
     }
     if (!source) throw new Error("Missing session");
-    const image = compose(source, layers);
+    const qr = compose(source, layers);
+    const image = timed ? markedFrame(qr, sequence++) : qr;
     self.postMessage(image, { transfer: [image.data.buffer] });
   } catch (error) {
     self.postMessage(String(error).includes("reduce symbol size") ? "capacity" : "failed");

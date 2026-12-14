@@ -1,4 +1,5 @@
 import type { ScanRegion } from "../features/scanner/scanRegion";
+import { CameraFrames } from "../features/scanner/cameraFrames";
 import { copyLuma, ExtraFrameDecoder } from "../features/scanner/lumaCapture";
 import { useCallback, useEffect, useRef, useState, type MutableRefObject, type RefObject } from "react";
 
@@ -57,13 +58,18 @@ export function useScannerFrameLoop({
   videoRef,
 }: UseScannerFrameLoopArgs) {
   const [extra] = useState(() => new ExtraFrameDecoder());
+  const [recovery] = useState(() => new ExtraFrameDecoder());
   const lumaEnabled = useRef(true);
   const lumaCount = useRef(0);
   useEffect(() => () => extra.stop(), [extra, hasCamera, isScanning]);
 
-  useEffect(() => () => scanRegion?.exposure.stop(), [hasCamera, isScanning, scanRegion]);
+  useEffect(() => () => {
+    recovery.stop();
+    scanRegion?.temporal.reset();
+    scanRegion?.exposure.stop();
+  }, [hasCamera, isScanning, recovery, scanRegion]);
 
-  const tick = useCallback(async () => {
+  const tick = useCallback(async (captured?: VideoFrame) => {
     if (!isScanning || !videoRef.current || !canvasRef.current) {
       return;
     }
@@ -101,7 +107,7 @@ export function useScannerFrameLoop({
     const stream = video.srcObject;
     if (!overflow) {
       const track = turbo && stream && "getVideoTracks" in stream ? stream.getVideoTracks()[0] : undefined;
-      scanRegion?.exposure.update(track, header, now);
+      scanRegion?.exposure.update(track, header, now, scanRegion.temporal.active);
     }
 
     // Count actual analysis submissions, just like the native iOS pipeline.
@@ -113,14 +119,24 @@ export function useScannerFrameLoop({
       fpsLastTimeRef.current = now;
     }
 
+    function acceptExtra(bytes: Uint8Array, reconstructed = false) {
+      if (header && (resetGenerationRef?.current ?? 0) === frameGeneration &&
+          scanRegion?.monoHeader === header) {
+        if (reconstructed) {
+          if (!scanRegion.acceptRecovery(bytes)) return;
+        } else scanRegion.recordDirect(bytes);
+        handleDecodedData(bytes);
+      }
+    }
+    function observe(gray: Uint8Array) {
+      if (!region || !header || !scanRegion || (resetGenerationRef?.current ?? 0) !== frameGeneration) return;
+      const grid = scanRegion.recover(gray, region, header, captured ? captured.timestamp / 1000 : now);
+      if (grid && recovery.available) {
+        void recovery.submit(grid, { x: 0, y: 0, w: 185, h: 185 }, header, bytes => acceptExtra(bytes, true));
+      }
+    }
     if (overflow && region && header) {
-      await extra.submit(video, region, header, bytes => {
-        if ((resetGenerationRef?.current ?? 0) === frameGeneration &&
-            scanRegion?.monoHeader === header) {
-          scanRegion.exposure.record(bytes);
-          handleDecodedData(bytes);
-        }
-      });
+      await extra.submit(video, region, header, acceptExtra, observe, captured);
       return;
     }
     const width = region?.w ?? video.videoWidth;
@@ -191,14 +207,17 @@ export function useScannerFrameLoop({
       if (!worker) throw new Error("Scan worker unavailable");
       let grayscale: Uint8Array<ArrayBuffer> | undefined;
       // Periodically check the color strip again in case the first view was clipped.
-      if (region && header && ++lumaCount.current % 48 !== 0) {
-        grayscale = await copyLuma(video, region).catch(() => undefined);
+      // Rechecking color costs a full temporal window. Confirmed markers are mono.
+      const interval = scanRegion?.temporal.active ? 240 : 48;
+      if (region && header && ++lumaCount.current % interval !== 0) {
+        grayscale = await copyLuma(video, region, captured).catch(() => undefined);
         if ((resetGenerationRef?.current ?? 0) !== frameGeneration) return;
         if (worker !== scanWorkerRef.current || video !== videoRef.current) {
           isProcessingFrameRef.current = false;
           return;
         }
         if (!grayscale) lumaEnabled.current = false;
+        else observe(grayscale);
       }
       const request: ScanWorkerRequest = {
         type: "SCAN", width, height, tryHarder: scannerConfig.tryHarder,
@@ -238,6 +257,7 @@ export function useScannerFrameLoop({
     barcodeDetectorRef,
     canvasRef,
     extra,
+    recovery,
     fpsFrameCountRef,
     fpsLastTimeRef,
     handleDecodedData,
@@ -262,9 +282,14 @@ export function useScannerFrameLoop({
       // A paused or sparse stream can deliver its last frame while the
       // worker is busy. Retry periodically even if no new callback arrives.
       let retry: number;
+      const frames = new CameraFrames();
+      let markedHeader: Uint8Array | undefined;
       const onFrame = () => {
         window.clearTimeout(retry);
-        void tick();
+        if (scanRegion?.temporal.active) markedHeader = scanRegion.monoHeader;
+        const direct = markedHeader && markedHeader === scanRegion?.monoHeader && lumaEnabled.current &&
+          !useNativeDetector && scannerConfig.scanInterval === 0 && !scannerConfig.tryHarder;
+        if (!frames.receiving(direct ? video.srcObject : null, tick)) void tick();
         requestRef.current = video.requestVideoFrameCallback(onFrame);
         retry = window.setTimeout(() => {
           video.cancelVideoFrameCallback(requestRef.current);
@@ -273,6 +298,7 @@ export function useScannerFrameLoop({
       };
       onFrame();
       return () => {
+        frames.stop();
         window.clearTimeout(retry);
         video.cancelVideoFrameCallback(requestRef.current);
       };
@@ -287,7 +313,8 @@ export function useScannerFrameLoop({
     }
 
     return () => cancelAnimationFrame(requestRef.current);
-  }, [decoderInitialized, hasCamera, isScanning, requestRef, tick, videoRef]);
+  }, [decoderInitialized, hasCamera, isScanning, requestRef, tick, videoRef,
+      scanRegion, scannerConfig.scanInterval, scannerConfig.tryHarder, useNativeDetector]);
 
   return { tick };
 }

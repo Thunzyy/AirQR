@@ -122,3 +122,27 @@ test("Advanced remembers the palette independently of the color switch", async (
   await expect(palette).toHaveValue("4");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
+
+test("Advanced exposes a full v40-L symbol for a single live monochrome QR", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await page.locator("input[type=file]").first().setInputFiles({
+    name: "dense.bin", mimeType: "application/octet-stream", buffer: randomBytes(65536),
+  });
+  await page.getByText("Advanced Settings", { exact: true }).click();
+  const fps = page.getByRole("slider", { name: /Frame Rate/ });
+  await fps.fill("30");
+  const size = page.getByRole("slider", { name: /Packet Size/ });
+  await size.press("End");
+  await expect(size).toHaveAttribute("aria-valuetext", /2936/);
+  const color = page.getByRole("switch", { name: "Live QR color" });
+  await color.click();
+  await expect(size).toHaveValue("2800");
+  await color.click();
+  await expect(size).toHaveAttribute("aria-valuetext", /2936/);
+  await page.getByRole("button", { name: /Start live QR/ }).click();
+  const qr = page.locator("dialog canvas");
+  await expect(qr).toBeVisible();
+  await expect(qr).toHaveAttribute("width", "213");
+  await expect(qr).toHaveAttribute("height", "213");
+});

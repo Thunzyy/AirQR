@@ -95,6 +95,19 @@ self.onmessage = async (e: MessageEvent<ScanWorkerRequest>) => {
       }
       let imageData: ImageData;
 
+      if (e.data.temporalGrid && grayscale && width === 185 && height === 185 &&
+          grayscale.length === width * height) {
+        const image = new ImageData(width, height);
+        const pixels = new Uint32Array(image.data.buffer);
+        for (let i = 0; i < pixels.length; i++) pixels[i] = 0xff000000 | (grayscale[i] * 0x010101);
+        const [qr] = await readBarcodes(image, gridOptions);
+        const binaryData = qr?.bytes && normalPacket(qr.bytes) ? qr.bytes : undefined;
+        self.postMessage({
+          type: "SCAN_RESULT", requestId: parsedRequestId, found: !!binaryData, binaryData,
+        });
+        return;
+      }
+
       if (grayscale && tracked && tracked.remaining > 0) {
         const geometry = tracked;
         const plane = lumaPlane(grayscale, width, height, geometry.location, geometry.version);
@@ -185,7 +198,7 @@ self.onmessage = async (e: MessageEvent<ScanWorkerRequest>) => {
         if (location && normalPacket(binaryData)) {
           const geometry = { location, version: Number(qr.version), remaining: 12, color: false };
           // Chroma failure leaves the normally decoded packet intact.
-          await readLayers(imageData, geometry, foundResult).catch(() => undefined);
+          if (!grayscale) await readLayers(imageData, geometry, foundResult).catch(() => undefined);
           tracked = { ...geometry, color: Boolean(foundResult.extraPackets?.length) };
         }
         if (parsedRequestId !== undefined) {
