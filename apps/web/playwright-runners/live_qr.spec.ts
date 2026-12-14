@@ -152,4 +152,24 @@ test("Advanced exposes a full v40-L symbol for a single live monochrome QR", asy
   await expect(qr).toBeVisible();
   await expect(qr).toHaveAttribute("width", "213");
   await expect(qr).toHaveAttribute("height", "213");
+  await page.getByRole("button", { name: "Pause" }).click();
+  const snapshot = () => qr.evaluate((el: HTMLCanvasElement) => el.toDataURL());
+  const paused = await snapshot();
+  await page.setViewportSize({ width: 844, height: 390 });
+  const stop = page.getByRole("button", { name: "Stop" });
+  await expect(stop).toBeInViewport({ ratio: 0.99 });
+  await expect.poll(() => page.locator("dialog").evaluate(el => el.scrollHeight - el.clientHeight)).toBe(0);
+  await page.getByRole("button", { name: "Fullscreen", exact: true }).click();
+  await expect.poll(() => page.evaluate(() => document.fullscreenElement?.contains(
+    document.querySelector("dialog canvas")))).toBe(true);
+  await expect(qr).toBeInViewport({ ratio: 0.99 });
+  await expect(stop).toBeInViewport({ ratio: 0.99 });
+  expect(await snapshot()).toBe(paused);
+  await page.getByRole("button", { name: "Resume" }).click();
+  await expect.poll(snapshot).not.toBe(paused);
+  await page.getByRole("button", { name: "Exit fullscreen" }).click();
+  await expect.poll(() => page.evaluate(() => document.fullscreenElement === null)).toBe(true);
+  await expect(qr).toBeVisible();
+  await stop.click();
+  await expect(qr).toHaveCount(0);
 });

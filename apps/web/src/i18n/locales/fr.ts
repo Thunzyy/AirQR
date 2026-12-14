@@ -61,6 +61,8 @@ const fr = {
     liveFailed: 'Impossible de démarrer la diffusion.',
     livePause: 'Pause',
     liveResume: 'Reprendre',
+    liveFullscreen: 'Plein écran',
+    liveExitFullscreen: 'Réduire',
     liveStop: 'Arrêter',
     loadingWasm: 'Chargement du module WASM...',
     fileMode: 'Fichier',

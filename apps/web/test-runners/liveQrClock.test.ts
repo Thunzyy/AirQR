@@ -27,3 +27,31 @@ it("discards missed deadlines when paused or starved", () => {
   expect(clock.tick(350, true, false)).toBe(true);
   expect(clock.tick(367, true, false)).toBe(false);
 });
+
+it("shows the first ready frame without timing samples, including after a pause", () => {
+  const clock = new LiveQrClock(30);
+  expect(clock.tick(13, false, false)).toBe(false);
+  expect(clock.tick(18, true, false)).toBe(true);
+  expect(clock.tick(19, true, true)).toBe(false);
+  expect(clock.tick(20, true, false)).toBe(true);
+});
+
+it.each([59.94, 119.88])("holds the same refresh count at %f Hz for a long transfer", hz => {
+  const clock = new LiveQrClock(30);
+  const frames: number[] = [];
+  for (let i = 0; i < hz * 100; ++i) {
+    if (clock.tick(Math.round(i * 10000 / hz) / 10, true, false)) frames.push(i);
+  }
+  expect(frames.length).toBeGreaterThan(2990);
+  expect(frames.every((i, k) => i === k * Math.round(hz / 30))).toBe(true);
+});
+
+it("adapts to a slower screen without a catch-up burst", () => {
+  const clock = new LiveQrClock(30);
+  for (let i = 0; i < 144; i++) clock.tick(i * 1000 / 144, true, false);
+  const frames: number[] = [];
+  for (let i = 0; i < 3600; ++i) {
+    if (clock.tick(1000 + i * 1001 / 60, true, false)) frames.push(i);
+  }
+  expect(frames.slice(6).every((i, k) => i - frames[k + 5] === 2)).toBe(true);
+});

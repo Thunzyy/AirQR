@@ -1,33 +1,48 @@
-/** Schedule each symbol on the closest available display refresh.
- * Keep the fractional remainder, but never replay a backlog after a stall. */
+/** Start on the first available symbol and learn the display period while drawing. */
 export class LiveQrClock {
   private readonly interval: number;
   private refresh?: number;
   private previous?: number;
   private deadline?: number;
+  private changed = 0;
 
   constructor(fps: number) {
     this.interval = 1000 / Math.max(1, Math.min(60, fps));
   }
 
-  tick(time: number, ready: boolean, paused: boolean) {
-    const delta = time - (this.previous ?? time);
-    this.previous = time;
-    if (delta > 2 && delta < 40) {
-      // Ignore occasional skipped refreshes when estimating the next one.
-      if (!this.refresh || delta < this.refresh * 1.5) {
-        this.refresh = this.refresh ? this.refresh * 0.9 + delta * 0.1 : delta;
-      }
+  private observe(delta: number) {
+    if (delta < 2 || delta > 50) return;
+    if (!this.refresh) {
+      this.refresh = delta;
+    } else if (Math.abs(delta - this.refresh) < this.refresh * 0.2) {
+      this.refresh += (delta - this.refresh) / 8;
+      this.changed = 0;
+    } else if (++this.changed >= 4) {
+      // Ignore isolated missed callbacks but follow a move to a slower screen.
+      this.refresh = delta;
+      this.changed = 0;
     }
+  }
+
+  tick(time: number, ready: boolean, paused: boolean) {
     if (paused) {
-      this.deadline = undefined;
-      this.refresh = undefined;
+      this.previous = this.deadline = this.refresh = undefined;
+      this.changed = 0;
       return false;
     }
-    const tolerance = Math.min(this.refresh ?? 0, this.interval) / 2;
+    if (this.previous !== undefined) this.observe(time - this.previous);
+    this.previous = time;
+    const period = this.refresh ?? 0;
+    const tolerance = Math.min(period, this.interval) / 2;
     if (!ready || (this.deadline !== undefined && time + tolerance < this.deadline)) return false;
+
+    // Keep an exact number of refreshes at e.g. 59.94 Hz / 30 fps. For
+    // fractional ratios (144 Hz / 30 fps), carry the fractional remainder.
+    const nearest = period && Math.round(this.interval / period) * period;
+    const step = Math.abs(nearest - this.interval) <= this.interval * 0.004
+      ? nearest : this.interval;
     const target = this.deadline ?? time;
-    this.deadline = (time - target > tolerance + 1 ? time : target) + this.interval;
+    this.deadline = (time - target > tolerance + 1 ? time : target) + step;
     return true;
   }
 }

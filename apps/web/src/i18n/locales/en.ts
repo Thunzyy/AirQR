@@ -61,6 +61,8 @@ const en = {
     liveFailed: 'Could not start live playback.',
     livePause: 'Pause',
     liveResume: 'Resume',
+    liveFullscreen: 'Fullscreen',
+    liveExitFullscreen: 'Exit fullscreen',
     liveStop: 'Stop',
     loadingWasm: 'Loading WASM core...',
     fileMode: 'File',
