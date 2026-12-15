@@ -5,6 +5,7 @@ import type { EncoderConfig } from "../../types";
 import type { LiveReply } from "../../workers/liveQr.worker";
 import { LiveQrClock } from "../../features/liveQrClock";
 import { Button } from "../ui";
+import LiveColorSettings from "./LiveColorSettings";
 
 type Props = { file: File; config: EncoderConfig };
 
@@ -138,18 +139,25 @@ function LiveView({ file, config, layers, close }: Props & { layers: number; clo
   );
 }
 
-export default function LiveQrControl({ file, config }: Props) {
+type LiveQrControlProps = {
+  file: File | null;
+  config: EncoderConfig;
+  onConfigChange: (updates: Partial<EncoderConfig>) => void;
+};
+
+export default function LiveQrControl({ file, config, onConfigChange }: LiveQrControlProps) {
   const { t } = useTranslation();
   const depth = config.liveLayers === 2 || config.liveLayers === 4 ? config.liveLayers : 3;
   const layers = config.liveColor === true ? depth : 1;
   const [open, setOpen] = useState(false);
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <Button variant="secondary" fullWidth onClick={() => setOpen(true)}>
+    <div className="airqr-liquid-card grid gap-3 rounded-[34px] p-4 md:grid-cols-2 md:items-center md:gap-8 md:pl-6">
+      <LiveColorSettings config={config} onConfigChange={onConfigChange} />
+      <Button variant="secondary" fullWidth disabled={!file} onClick={() => setOpen(true)}>
         {t("encoder.live")} · {layers === 1 ? t("encoder.liveMono") :
           t("encoder.liveColors", { count: 1 << layers })}
       </Button>
-      {open && <LiveView file={file} config={config} layers={layers} close={() => setOpen(false)} />}
+      {open && file && <LiveView file={file} config={config} layers={layers} close={() => setOpen(false)} />}
     </div>
   );
 }

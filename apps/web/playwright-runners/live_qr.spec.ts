@@ -93,6 +93,7 @@ test("16 MiB keeps the GIF path and smaller files can exit live view", async ({ 
   await input.setInputFiles({ name: "large.bin", mimeType: "application/octet-stream", buffer: Buffer.alloc(2 ** 24) });
   await expect(page.getByText("large.bin", { exact: true })).toBeVisible();
   await expect(live).toHaveCount(0);
+  await expect(page.getByRole("switch", { name: "Live QR color" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Generate QR GIF" })).toBeEnabled();
   await input.setInputFiles({ name: "small.bin", mimeType: "application/octet-stream", buffer: randomBytes(64) });
   await live.click();
@@ -102,7 +103,7 @@ test("16 MiB keeps the GIF path and smaller files can exit live view", async ({ 
   await expect(live).toBeEnabled();
 });
 
-test("Settings keeps the hover inside the menu and shares live color with Advanced before file selection", async ({ page }) => {
+test("Settings keeps the hover inside the menu and shares live color directly with Encoder", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });
   await page.goto(entry);
   await page.getByText("Settings", { exact: true }).first().click();
@@ -125,14 +126,20 @@ test("Settings keeps the hover inside the menu and shares live color with Advanc
   await page.keyboard.press("Space");
   await palette.selectOption("2");
   await page.goto(entry);
-  await page.getByText("Advanced Settings", { exact: true }).click();
+  await expect(page.getByRole("button", { name: /Advanced Settings/ })).toHaveAttribute("aria-expanded", "false");
+  await expect(color).toBeVisible({ timeout: 3000 });
   await expect(color).toBeChecked();
+  await expect(page.getByRole("button", { name: /Start live QR.*4 colors/ })).toBeDisabled();
   await expect(palette).toHaveValue("2");
   await palette.selectOption("4");
   await page.locator("input[type=file]").first().setInputFiles({
     name: "color.bin", mimeType: "application/octet-stream", buffer: randomBytes(256),
   });
-  await expect(page.getByRole("button", { name: /Start live QR.*16 colors/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Start live QR.*16 colors/ })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Generate QR GIF" })).toBeEnabled();
+  await page.getByText("Advanced Settings", { exact: true }).click();
+  await expect(color).toHaveCount(1);
+  await expect(palette).toHaveValue("4");
   await page.getByText("Settings", { exact: true }).first().click();
   await rows.first().click();
   await expect(palette).toHaveValue("4");
