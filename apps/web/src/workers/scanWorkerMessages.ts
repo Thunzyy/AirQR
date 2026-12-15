@@ -1,3 +1,4 @@
+import { sameQrHeader } from "./qrHeader";
 import {
   asUint8Array,
   asWireBoolean,
@@ -158,8 +159,7 @@ export function normalizeScanWorkerMessage(
     if (isWireArray(message.extraPackets)) {
       for (const item of message.extraPackets.slice(0, 3)) {
         const bytes = asUint8Array(item);
-        if (bytes && bytes.length === binaryData.length && bytes.length >= 10 &&
-            binaryData.subarray(0, 6).every((byte, i) => byte === bytes[i])) {
+        if (bytes && sameQrHeader(binaryData, bytes)) {
           (result.extraPackets ??= []).push(bytes);
         }
       }

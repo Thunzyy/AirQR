@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import { qrLayers } from "../../workers/livePalette";
 import { useTranslation } from "react-i18next";
 import { useScreenWakeLock } from "../../hooks/useScreenWakeLock";
 import type { EncoderConfig } from "../../types";
@@ -141,22 +142,43 @@ function LiveView({ file, config, layers, close }: Props & { layers: number; clo
 
 type LiveQrControlProps = {
   file: File | null;
+  showLive: boolean;
   config: EncoderConfig;
   onConfigChange: (updates: Partial<EncoderConfig>) => void;
 };
 
-export default function LiveQrControl({ file, config, onConfigChange }: LiveQrControlProps) {
+export default function LiveQrControl({ file, showLive, config, onConfigChange }: LiveQrControlProps) {
   const { t } = useTranslation();
-  const depth = config.liveLayers === 2 || config.liveLayers === 4 ? config.liveLayers : 3;
-  const layers = config.liveColor === true ? depth : 1;
+  const layers = qrLayers(config);
+  const helpId = useId();
+  const panel = useRef<HTMLDivElement>(null);
+  const [helpOpen, setHelpOpen] = useState(false);
   const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (helpOpen) panel.current?.scrollIntoView({ block: "nearest" });
+  }, [helpOpen]);
   return (
-    <div className="airqr-liquid-card grid gap-3 rounded-[34px] p-4 md:grid-cols-2 md:items-center md:gap-8 md:pl-6">
+    <div ref={panel} className={`airqr-liquid-card grid scroll-mb-28 gap-3 rounded-[34px] p-4 md:items-center md:gap-x-8 md:pl-6 ${showLive ? "md:grid-cols-2" : ""}`}>
       <LiveColorSettings config={config} onConfigChange={onConfigChange} />
-      <Button variant="secondary" fullWidth disabled={!file} onClick={() => setOpen(true)}>
-        {t("encoder.live")} · {layers === 1 ? t("encoder.liveMono") :
-          t("encoder.liveColors", { count: 1 << layers })}
-      </Button>
+      {showLive && <>
+        <div className="flex items-center gap-2">
+          <Button variant="secondary" fullWidth className="max-sm:text-sm" disabled={!file} onClick={() => setOpen(true)}>
+            {t("encoder.live")} · {layers === 1 ? t("encoder.liveMono") :
+              t("encoder.liveColors", { count: 1 << layers })}
+          </Button>
+          <button type="button" aria-label={t("encoder.compareModes")} aria-controls={helpId}
+            aria-expanded={helpOpen} onClick={() => setHelpOpen(value => !value)}
+            onKeyDown={event => { if (event.key === "Escape") setHelpOpen(false); }}
+            className="size-11 shrink-0 rounded-full bg-[var(--airqr-control-surface)] text-lg font-bold text-[var(--airqr-text-primary)]">
+            ?
+          </button>
+        </div>
+        <div id={helpId} hidden={!helpOpen}
+          className="col-span-full space-y-2 border-t border-[var(--airqr-divider)] pt-3 text-sm text-[var(--airqr-text-secondary)]">
+          <p><strong>{t("encoder.live")}</strong> · {t("encoder.liveHelp")}</p>
+          <p><strong>{t("encoder.generate")}</strong> · {t("encoder.gifHelp")}</p>
+        </div>
+      </>}
       {open && file && <LiveView file={file} config={config} layers={layers} close={() => setOpen(false)} />}
     </div>
   );

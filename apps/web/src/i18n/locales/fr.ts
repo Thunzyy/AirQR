@@ -52,7 +52,10 @@ const fr = {
   encoder: {
     title: 'Encodeur',
     live: 'Diffuser en direct',
-    liveColor: 'Couleur du QR en direct',
+    liveColor: 'Couleur du QR',
+    compareModes: 'Comparer le QR en direct et le GIF',
+    liveHelp: 'Scanne l’écran pendant le transfert. AirQR continue de générer de nouveaux QR pour compenser les images manquées.',
+    gifHelp: 'Enregistre ou partage une animation qui répète les mêmes QR. La couleur fonctionne dans les deux modes.',
     livePalette: 'Palette du QR',
     liveMono: 'Noir et blanc',
     liveColors: '{{count}} couleurs',

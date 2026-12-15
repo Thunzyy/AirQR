@@ -1,5 +1,5 @@
 import { markedFrame } from "../features/scanner/temporalQr";
-import { livePalette } from "./livePalette";
+import { livePalette, paletteStrip, STRIPE_HEIGHT } from "./livePalette";
 import init, { LiveQr } from "../pkg/airqr_core";
 import type { EncoderConfig } from "../types";
 
@@ -12,15 +12,16 @@ function compose(source: LiveQr, layers: number): ImageData {
   const labels = source.next_layers(layers);
   const n = labels[0];
   const width = n + 8;
-  const stripe = layers > 1 ? 4 : 0;
+  const stripe = layers > 1 ? STRIPE_HEIGHT : 0;
   const image = new ImageData(width, width + stripe);
   image.data.fill(255);
   const pixels = new Uint32Array(image.data.buffer);
   const packed = new Uint32Array(count);
   const rgba = new Uint8Array(packed.buffer);
   colors.forEach((rgb, i) => rgba.set([...rgb, 255], i * 4));
-  for (let y = 0; y < stripe; y++) {
-    for (let x = 0; x < width; x++) pixels[y * width + x] = packed[Math.floor(x * count / width)];
+  if (stripe) {
+    const strip = paletteStrip(width, count);
+    for (let i = 0; i < strip.length; i++) pixels[i] = packed[strip[i]];
   }
   let index = 1;
   for (let y = 0; y < n; y++) {

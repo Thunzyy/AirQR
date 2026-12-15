@@ -50,7 +50,7 @@ for (const layers of [1, 2, 3, 4, 0]) {
       name: "live.bin", mimeType: "application/octet-stream", buffer: input,
     });
     await page.getByText("Advanced Settings", { exact: true }).click();
-    const color = page.getByRole("switch", { name: "Live QR color" });
+    const color = page.getByRole("switch", { name: "QR color" });
     await expect(color).not.toBeChecked();
     if (layers !== 1) {
       await color.click();
@@ -93,7 +93,7 @@ test("16 MiB keeps the GIF path and smaller files can exit live view", async ({ 
   await input.setInputFiles({ name: "large.bin", mimeType: "application/octet-stream", buffer: Buffer.alloc(2 ** 24) });
   await expect(page.getByText("large.bin", { exact: true })).toBeVisible();
   await expect(live).toHaveCount(0);
-  await expect(page.getByRole("switch", { name: "Live QR color" })).toHaveCount(0);
+  await expect(page.getByRole("switch", { name: "QR color" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Generate QR GIF" })).toBeEnabled();
   await input.setInputFiles({ name: "small.bin", mimeType: "application/octet-stream", buffer: randomBytes(64) });
   await live.click();
@@ -120,7 +120,7 @@ test("Settings keeps the hover inside the menu and shares live color directly wi
     expect(inset).toBeGreaterThan(0);
   }
   await rows.first().click();
-  const color = page.getByRole("switch", { name: "Live QR color" });
+  const color = page.getByRole("switch", { name: "QR color" });
   const palette = page.getByLabel("QR palette");
   await color.focus();
   await page.keyboard.press("Space");
@@ -143,7 +143,7 @@ test("Settings keeps the hover inside the menu and shares live color directly wi
   await page.getByText("Settings", { exact: true }).first().click();
   await rows.first().click();
   await expect(palette).toHaveValue("4");
-  await expect(page.getByText("Live QR color", { exact: true })).toBeInViewport();
+  await expect(page.getByText("QR color", { exact: true })).toBeInViewport();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
 });
 
@@ -157,7 +157,7 @@ test("Advanced remembers the palette independently of the color switch", async (
     await page.getByText("Advanced Settings", { exact: true }).click();
   };
   await selectFile();
-  const color = page.getByRole("switch", { name: "Live QR color" });
+  const color = page.getByRole("switch", { name: "QR color" });
   const palette = page.getByLabel("QR palette");
   await expect(color).not.toBeChecked();
   await color.click();
@@ -187,7 +187,7 @@ test("Advanced exposes a full v40-L symbol for a single live monochrome QR", asy
   const size = page.getByRole("slider", { name: /Packet Size/ });
   await size.press("End");
   await expect(size).toHaveAttribute("aria-valuetext", /2936/);
-  const color = page.getByRole("switch", { name: "Live QR color" });
+  const color = page.getByRole("switch", { name: "QR color" });
   await color.click();
   await expect(size).toHaveValue("2800");
   await color.click();

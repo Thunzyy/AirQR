@@ -23,6 +23,7 @@ import {
 
 const logger = createLogger('ui:encoderTab');
 import LiveQrControl from '../encoder/LiveQrControl';
+import { qrLayers } from '../../workers/livePalette';
 import { Button, Icon } from '../ui';
 import { FileDropzone, EncoderSettings, GifPreview, NoteEditor } from '../encoder';
 import {
@@ -464,6 +465,7 @@ const EncoderTab: React.FC<EncoderTabProps> = ({
           data,
           sessionId: Math.floor(Date.now() / 1000),
           config: {
+            layers: qrLayers(config),
             fps: config.fps,
             ecc: config.ecc,
             packetSize: config.packetSize,
@@ -583,6 +585,7 @@ const EncoderTab: React.FC<EncoderTabProps> = ({
                 chunkSizeMB,
                 compressionEnabled: config.compressionEnabled,
                 frameDelay: Math.round(1000 / config.fps),
+                layers: qrLayers(config),
                 ecc: config.ecc,
                 packetSize: config.packetSize,
                 targetSize: config.targetSize,
@@ -916,8 +919,8 @@ const EncoderTab: React.FC<EncoderTabProps> = ({
             />
           )}
 
-          {showLiveSettings && !isEncoding && (
-            <LiveQrControl file={liveFile} config={liveConfig} onConfigChange={setConfig} />
+          {!isEncoding && (
+            <LiveQrControl file={liveFile} showLive={showLiveSettings} config={liveConfig} onConfigChange={setConfig} />
           )}
 
           {/* Configuration */}
