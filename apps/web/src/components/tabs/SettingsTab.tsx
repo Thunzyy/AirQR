@@ -20,6 +20,7 @@ const logger = createLogger('ui:settingsTab');
 
 import { Button, Toggle, Icon, HelpTip } from '../ui';
 import HistoryRetentionSetting from '../settings/HistoryRetentionSetting';
+import LiveColorSettings from '../encoder/LiveColorSettings';
 import { useConfirmDialog } from '../ui/useConfirmDialog';
 import { APP_INFO, ECC_OPTIONS, SCANNER_PRESETS } from '../../constants';
 import type { CameraResolution, ECCLevel, LoggingConfig } from '../../types';
@@ -727,6 +728,9 @@ const SettingsTab: React.FC = () => {
 
       {/* ENCODER SECTION */}
       <div id="settings-encoder" className={`airqr-settings-group scroll-mt-4 ${selectedSettingsSection === 'encoder' ? '' : 'hidden'}`}>
+        <div className="mb-4">
+          <LiveColorSettings config={encoderConfig} onConfigChange={setEncoderConfig} />
+        </div>
         {/* FPS */}
         <div className="mb-4">
           <div className="flex items-center justify-between mb-2">

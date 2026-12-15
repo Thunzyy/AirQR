@@ -501,9 +501,10 @@ html, body, #root {
 
   .airqr-settings-menu {
     border-radius: 34px;
+    overflow: hidden;
     background: var(--airqr-card-surface);
     color: var(--airqr-text-primary);
-    padding: 18px 0;
+    padding: 12px;
     box-shadow: var(--airqr-shadow-strong);
     backdrop-filter: blur(22px) saturate(132%);
     -webkit-backdrop-filter: blur(22px) saturate(132%);
@@ -515,7 +516,8 @@ html, body, #root {
     width: 100%;
     align-items: center;
     gap: 18px;
-    padding: 10px 24px;
+    padding: 10px 12px;
+    border-radius: 22px;
     text-align: left;
     color: var(--airqr-text-primary);
     transition:
@@ -523,8 +525,15 @@ html, body, #root {
       transform 150ms ease;
   }
 
-  .airqr-settings-menu-row:hover {
+  .airqr-settings-menu-row:hover,
+  .airqr-settings-menu-row:focus-visible,
+  .airqr-settings-menu-row:active {
     background: var(--airqr-control-surface);
+  }
+
+  .airqr-settings-menu-row:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: -2px;
   }
 
   .airqr-settings-menu-row:active {

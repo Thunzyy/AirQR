@@ -741,11 +741,12 @@ const EncoderTab: React.FC<EncoderTabProps> = ({
     selectedFiles?.length === 1 ? selectedFiles[0] : null;
   const liveFile = singleFile && singleFile.size +
     new TextEncoder().encode(singleFile.name).length + 5 < 2 ** 24 ? singleFile : null;
+  const showLiveSettings = encoderMode === 'file' && (!selectedFiles?.length || Boolean(liveFile));
 
   const liveConfig = React.useMemo(() =>
-    maxLiveSize && config.packetSize === 2800 && !config.liveColor && config.ecc === 'LOW' && liveFile
+    maxLiveSize && config.packetSize === 2800 && !config.liveColor && config.ecc === 'LOW' && showLiveSettings
       ? { ...config, packetSize: LIVE_SYMBOL_SIZE } : config,
-  [config, liveFile, maxLiveSize]);
+  [config, showLiveSettings, maxLiveSize]);
 
   const encoderModeTabs = [
     ['file', t('encoder.fileMode')],
@@ -922,9 +923,9 @@ const EncoderTab: React.FC<EncoderTabProps> = ({
           )}
 
           {/* Configuration */}
-          {(encoderMode === 'note' ? noteText.trim().length > 0 : Boolean(selectedFiles)) && (
+          {(encoderMode === 'file' || noteText.trim().length > 0) && (
             <EncoderSettings
-              showLiveSettings={Boolean(liveFile)}
+              showLiveSettings={showLiveSettings}
               config={liveConfig}
               forceChunkMode={config.forceChunkMode}
               onConfigChange={(updates) => {
