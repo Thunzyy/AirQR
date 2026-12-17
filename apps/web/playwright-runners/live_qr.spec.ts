@@ -21,6 +21,7 @@ for (const width of [360, 1440]) {
     await expect(color).toBeHidden();
     await expect(gif).toBeDisabled();
     await expect(live).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Compare live QR and GIF" })).toHaveCount(0);
     const a = (await advanced.boundingBox())!;
     const g = (await gif.boundingBox())!;
     const l = (await live.boundingBox())!;
@@ -28,6 +29,7 @@ for (const width of [360, 1440]) {
     expect(l.y).toBeGreaterThan(g.y + g.height);
     expect(l.x).toBeCloseTo(g.x);
     expect(l.width).toBeCloseTo(g.width);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     await advanced.click();
     await expect(color).toBeVisible();
     await color.click();
@@ -126,7 +128,10 @@ test("16 MiB keeps the GIF path and smaller files can exit live view", async ({ 
   await expect(page.getByRole("switch", { name: "QR color" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Generate QR GIF" })).toBeEnabled();
   await input.setInputFiles({ name: "small.bin", mimeType: "application/octet-stream", buffer: randomBytes(64) });
-  await live.click();
+  // The right edge used to open a separate help panel.
+  await expect(live).toBeEnabled();
+  const bounds = (await live.boundingBox())!;
+  await live.click({ position: { x: bounds.width - 30, y: bounds.height / 2 } });
   await expect(page.locator("dialog canvas")).toBeInViewport({ ratio: 0.99 });
   await page.keyboard.press("Escape");
   await expect(page.locator("dialog canvas")).toHaveCount(0);

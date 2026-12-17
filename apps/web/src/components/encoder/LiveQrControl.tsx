@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { qrLayers } from "../../workers/livePalette";
 import { useTranslation } from "react-i18next";
 import { useScreenWakeLock } from "../../hooks/useScreenWakeLock";
@@ -147,33 +147,14 @@ type LiveQrControlProps = {
 export default function LiveQrControl({ file, config }: LiveQrControlProps) {
   const { t } = useTranslation();
   const layers = qrLayers(config);
-  const helpId = useId();
-  const panel = useRef<HTMLDivElement>(null);
-  const [helpOpen, setHelpOpen] = useState(false);
   const [open, setOpen] = useState(false);
-  useEffect(() => {
-    if (helpOpen) panel.current?.scrollIntoView({ block: "nearest" });
-  }, [helpOpen]);
   return (
-    <div ref={panel} className="scroll-mb-28">
-      <div className="relative">
-        <Button size="lg" fullWidth disabled={!file} onClick={() => setOpen(true)}
-          className="airqr-generate-button shadow-none disabled:shadow-none">
-          <span className="px-8">{t("encoder.live")}</span>
-        </Button>
-        <button type="button" aria-label={t("encoder.compareModes")} aria-controls={helpId}
-          aria-expanded={helpOpen} onClick={() => setHelpOpen(value => !value)}
-          onKeyDown={event => { if (event.key === "Escape") setHelpOpen(false); }}
-          className="absolute right-2 top-1/2 size-11 -translate-y-1/2 rounded-full bg-[var(--airqr-control-surface)] text-lg font-bold text-[var(--airqr-text-primary)]">
-          ?
-        </button>
-      </div>
-      <div id={helpId} hidden={!helpOpen}
-        className="airqr-liquid-card mt-3 space-y-2 rounded-[24px] p-4 text-sm text-[var(--airqr-text-secondary)]">
-        <p><strong>{t("encoder.generate")}</strong> · {t("encoder.gifHelp")}</p>
-        <p><strong>{t("encoder.live")}</strong> · {t("encoder.liveHelp")}</p>
-      </div>
+    <>
+      <Button size="lg" fullWidth disabled={!file} onClick={() => setOpen(true)}
+        className="airqr-generate-button shadow-none disabled:shadow-none">
+        {t("encoder.live")}
+      </Button>
       {open && file && <LiveView file={file} config={config} layers={layers} close={() => setOpen(false)} />}
-    </div>
+    </>
   );
 }

@@ -33,22 +33,6 @@ async function recover(page: Page, gif: Buffer, original: Buffer, zip = false) {
   expect(sha(result.bytes)).toBe(sha(original));
 }
 
-test("the comparison opens inline and closes with Escape on a narrow screen", async ({ page }) => {
-  await page.setViewportSize({ width: 360, height: 760 });
-  await page.goto(entry);
-  const help = page.getByRole("button", { name: "Compare live QR and GIF" });
-  await expect(help).toHaveAttribute("aria-expanded", "false");
-  await help.focus();
-  await page.keyboard.press("Enter");
-  await expect(page.getByText(/fresh repair packets/)).toBeVisible();
-  await expect(page.getByText(/fixed sequence/)).toBeVisible();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
-  await page.keyboard.press("Escape");
-  await expect(help).toHaveAttribute("aria-expanded", "false");
-  await help.click();
-  await expect(help).toHaveAttribute("aria-expanded", "true");
-});
-
 test("forced chunk export preserves the GIF palette and decodes from ZIP", async ({ page }) => {
   await page.goto(entry);
   const input = randomBytes(135000);
