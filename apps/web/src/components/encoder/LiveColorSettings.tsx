@@ -12,7 +12,14 @@ export default function LiveColorSettings({ config, onConfigChange }: LiveColorS
   return (
     <div className="flex flex-col gap-3">
       <Toggle
-        label={t('encoder.liveColor')}
+        label={
+          <span className="inline-flex items-center gap-2">
+            <span>{t('encoder.liveColor')}</span>
+            <span className="rounded-full bg-[var(--airqr-accent-soft)] px-2 py-0.5 text-[11px] font-bold leading-4 text-[var(--airqr-accent-text)]">
+              {t('common.beta')}
+            </span>
+          </span>
+        }
         checked={config.liveColor === true}
         onChange={(liveColor) => onConfigChange({ liveColor })}
       />

@@ -15,6 +15,7 @@ const en = {
 
   // Common
   common: {
+    beta: 'Beta',
     loading: 'Loading...',
     error: 'Error',
     success: 'Success',

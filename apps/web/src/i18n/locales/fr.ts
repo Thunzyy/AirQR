@@ -15,6 +15,7 @@ const fr = {
 
   // Common
   common: {
+    beta: 'Bêta',
     loading: 'Chargement...',
     error: 'Erreur',
     success: 'Succes',

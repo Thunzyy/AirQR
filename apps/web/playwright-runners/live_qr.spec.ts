@@ -158,6 +158,7 @@ test("Settings keeps the hover inside the menu and shares color with Advanced", 
   await rows.first().click();
   const color = page.getByRole("switch", { name: "QR color" });
   const palette = page.getByLabel("QR palette");
+  await expect(color).toHaveAccessibleName("QR color Beta");
   await color.focus();
   await page.keyboard.press("Space");
   await palette.selectOption("2");
@@ -166,6 +167,7 @@ test("Settings keeps the hover inside the menu and shares color with Advanced", 
   await expect(color).toBeHidden();
   await page.getByText("Advanced Settings", { exact: true }).click();
   await expect(color).toBeVisible({ timeout: 3000 });
+  await expect(color).toHaveAccessibleName("QR color Beta");
   await expect(color).toBeChecked();
   const live = page.getByRole("button", { name: "Start live QR", exact: true });
   await expect(live).toBeDisabled();
