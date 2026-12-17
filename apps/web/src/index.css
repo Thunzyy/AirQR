@@ -777,6 +777,53 @@ html, body, #root {
     image-rendering: pixelated;
   }
 
+  [data-live="inline"] {
+    scroll-margin-bottom: 96px;
+  }
+
+  .airqr-live-controls {
+    container-type: inline-size;
+  }
+
+  @container (max-width: 490px) {
+    .airqr-live-controls .airqr-steppers {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  @media (max-width: 639px) {
+    [data-live="inline"]:has(.airqr-live-controls) .airqr-live-preview {
+      height: clamp(300px, min(100vw, 100dvh - 462px), 600px);
+    }
+  }
+
+  /* Keep the QR and the controls clear of the bottom navigation in landscape. */
+  @media (min-width: 640px) and (max-height: 500px) {
+    [data-live]:has(.airqr-live-controls) {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 356px;
+      align-items: center;
+    }
+
+    [data-live="inline"] .airqr-live-preview {
+      height: max(232px, 100dvh - 112px);
+    }
+
+    [data-live="fullscreen"] .airqr-live-preview {
+      height: 100dvh;
+    }
+
+    [data-live] .airqr-live-preview {
+      padding-block: 52px 8px;
+    }
+
+    [data-live] .airqr-live-controls {
+      max-height: none;
+      margin-top: 36px;
+      padding-block: 4px;
+    }
+  }
+
   .animate-fade-in {
     animation: fadeIn 0.4s ease-out forwards;
   }

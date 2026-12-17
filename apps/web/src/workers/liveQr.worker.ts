@@ -4,7 +4,7 @@ import init, { LiveQr } from "../pkg/airqr_core";
 import type { EncoderConfig } from "../types";
 
 export type LiveRequest = { file: File; config: EncoderConfig; layers: number };
-export type LiveReply = ImageData | "capacity" | "failed";
+export type LiveReply = ImageData | { minFrames: number } | "capacity" | "failed";
 
 function compose(source: LiveQr, layers: number): ImageData {
   const colors = livePalette(layers);
@@ -49,6 +49,7 @@ self.onmessage = async ({ data }: MessageEvent<LiveRequest | "next" | { fps: num
       const [, bytes] = await Promise.all([init(), file.arrayBuffer()]);
       source = new LiveQr(file.name, new Uint8Array(bytes), config.packetSize,
                           config.ecc, config.compressionEnabled);
+      self.postMessage({ minFrames: Math.ceil(source.source_symbols() / layers) });
     }
     if (!source) throw new Error("Missing session");
     const qr = compose(source, layers);

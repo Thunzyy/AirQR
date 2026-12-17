@@ -31,17 +31,16 @@ type FpsStepperProps = {
   onChange: (value: string) => void;
   onStep: (delta: number) => void;
   onBlur?: () => void;
-  inline?: boolean;
 };
 
-export function FpsStepper({ value, onChange, onStep, onBlur, inline }: FpsStepperProps) {
+export function FpsStepper({ value, onChange, onStep, onBlur }: FpsStepperProps) {
   const { t } = useTranslation();
   const label = t("encoder.playbackFps");
   function step(delta: number) {
     const name = `${label} ${delta < 0 ? "-" : "+"}`;
     return (
       <button type="button" onClick={() => onStep(delta)} aria-label={name} title={name}
-        className={`flex shrink-0 items-center justify-center rounded-full bg-[var(--airqr-action-surface)] text-[var(--airqr-text-primary)] transition-colors hover:bg-[var(--airqr-action-hover)] ${inline ? "size-9" : "size-8 sm:size-9"}`}>
+        className="flex size-8 shrink-0 items-center justify-center rounded-full bg-[var(--airqr-action-surface)] text-[var(--airqr-text-primary)] transition-colors hover:bg-[var(--airqr-action-hover)] sm:size-9">
         <Icon name={delta < 0 ? "remove" : "add"} className="text-[18px]" />
       </button>
     );
@@ -54,8 +53,7 @@ export function FpsStepper({ value, onChange, onStep, onBlur, inline }: FpsStepp
           value={value} onChange={event => onChange(event.target.value)} onBlur={onBlur}
           onFocus={event => event.target.select()}
           onKeyDown={event => { if (event.key === "Enter") event.currentTarget.blur(); }}
-          className={`airqr-number-input min-w-0 rounded-sm bg-transparent text-center font-bold tabular-nums focus-visible:outline-2 ${inline ? "w-6 text-base" : "w-full"}`} />
-        {inline && <span className="text-xs font-semibold">FPS</span>}
+          className="airqr-number-input min-w-0 w-full rounded-sm bg-transparent text-center font-bold tabular-nums focus-visible:outline-2" />
       </label>
       {step(1)}
     </div>

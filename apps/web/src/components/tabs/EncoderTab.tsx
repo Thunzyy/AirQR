@@ -22,7 +22,7 @@ import {
 } from '../../utils/linksite';
 
 const logger = createLogger('ui:encoderTab');
-import LiveQrControl from '../encoder/LiveQrControl';
+import type { LiveSession } from '../media/LivePlayer';
 import { qrLayers } from '../../workers/livePalette';
 import { Button, Icon } from '../ui';
 import { FileDropzone, EncoderSettings, GifPreview, NoteEditor } from '../encoder';
@@ -142,6 +142,7 @@ const EncoderTab: React.FC<EncoderTabProps> = ({
   const { t } = useTranslation();
   const initPromiseRef = useRef<Promise<Worker> | null>(null);
   const [maxLiveSize, setMaxLiveSize] = useState(false);
+  const [live, setLive] = useState<LiveSession | null>(null);
   const [isEngineInitializing, setIsEngineInitializing] = useState(false);
   const [engineError, setEngineError] = useState<string | null>(null);
   const [isCopyingEncoderLinksite, setIsCopyingEncoderLinksite] = useState(false);
@@ -196,12 +197,14 @@ const EncoderTab: React.FC<EncoderTabProps> = ({
 
   // Handle file/folder selection
   const handleFileSelect = useCallback((files: File[], folderName: string | null) => {
+    setLive(null);
     setFiles(files);
     setFolderName(folderName);
     resetOutput();
   }, [setFiles, setFolderName, resetOutput]);
 
   const handleEncoderModeChange = useCallback((mode: 'file' | 'note') => {
+    setLive(null);
     setEncoderMode(mode);
     setError(null);
     resetOutput();
@@ -257,6 +260,7 @@ const EncoderTab: React.FC<EncoderTabProps> = ({
 
   // Handle encoding
   const handleEncode = async () => {
+    setLive(null);
     if (encoderMode === 'file' && !selectedFiles) {
       setError(t('errors.missingResourcesEncoding'));
       return;
@@ -957,7 +961,15 @@ const EncoderTab: React.FC<EncoderTabProps> = ({
               <span>{isEncoding ? t('encoder.encoding') : t('encoder.generate')}</span>
             </Button>
             {showLiveSettings && !isEncoding && (
-              <LiveQrControl file={liveFile} config={liveConfig} />
+              <Button size="lg" fullWidth disabled={!liveFile || !!live}
+                className="airqr-generate-button shadow-none disabled:shadow-none"
+                onClick={() => {
+                  if (!liveFile) return;
+                  setError(null);
+                  setLive({ file: liveFile, config: liveConfig });
+                }}>
+                {t('encoder.live')}
+              </Button>
             )}
           </div>
 
@@ -988,7 +1000,9 @@ const EncoderTab: React.FC<EncoderTabProps> = ({
           )}
 
           {/* Results */}
-          {gifUrls.length > 0 && (
+          {live ? (
+            <GifPreview key="live" live={live} onStop={() => setLive(null)} />
+          ) : gifUrls.length > 0 && (
             <GifPreview
               key={gifUrls[0]}
               gifUrls={gifUrls}
