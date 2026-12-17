@@ -34,21 +34,25 @@ function compose(source: LiveQr, layers: number): ImageData {
 let source: LiveQr | undefined;
 let layers = 1;
 let sequence = 0;
-let timed = false;
-self.onmessage = async ({ data }: MessageEvent<LiveRequest | "next">) => {
+let dense = false;
+let fps = 0;
+self.onmessage = async ({ data }: MessageEvent<LiveRequest | "next" | { fps: number }>) => {
   try {
-    if (data !== "next") {
+    if (data !== "next" && "fps" in data) {
+      fps = data.fps;
+    } else if (data !== "next") {
       const { file, config } = data;
       layers = data.layers;
       sequence = 0;
-      timed = layers === 1 && config.packetSize >= 2800 && config.fps >= 25;
+      dense = layers === 1 && config.packetSize >= 2800;
+      fps = config.fps;
       const [, bytes] = await Promise.all([init(), file.arrayBuffer()]);
       source = new LiveQr(file.name, new Uint8Array(bytes), config.packetSize,
                           config.ecc, config.compressionEnabled);
     }
     if (!source) throw new Error("Missing session");
     const qr = compose(source, layers);
-    const image = timed ? markedFrame(qr, sequence++) : qr;
+    const image = dense && fps >= 25 ? markedFrame(qr, sequence++) : qr;
     self.postMessage(image, { transfer: [image.data.buffer] });
   } catch (error) {
     self.postMessage(String(error).includes("reduce symbol size") ? "capacity" : "failed");

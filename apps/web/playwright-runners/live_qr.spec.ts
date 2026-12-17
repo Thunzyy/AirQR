@@ -68,7 +68,8 @@ for (const layers of [1, 2, 3, 4, 0]) {
           const left = index++ >= 2 ? 99 : 60;
           ctx.fillRect(0, 0, 960, 960);
           ctx.drawImage(image, left, 55, 820, 820 * image.height / image.width);
-          if (maskStripe) ctx.fillRect(left, 55, 820, Math.ceil(820 * 4 / image.width));
+          // The displayed canvas includes the stripe above the square QR.
+          if (maskStripe) ctx.fillRect(left, 55, 820, Math.ceil(820 * (image.height - image.width) / image.width));
         };
         // SAFETY: this test dispatches frame only with the canvas data URL as detail.
         image.src = (event as CustomEvent<string>).detail;
@@ -213,6 +214,71 @@ test("Advanced remembers the palette independently of the color switch", async (
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
 
+test.describe("live display", () => {
+  test.use({ deviceScaleFactor: 1.25, viewport: { width: 1097, height: 692 } });
+
+  test("sharp device pixels, one playback toggle and adjustable FPS without restarting", async ({ page }) => {
+    await page.goto(entry);
+    await page.locator("input[type=file]").first().setInputFiles({
+      name: "live.bin", mimeType: "application/octet-stream", buffer: randomBytes(65536),
+    });
+    // Exercise the viewport fallback used on browsers without native fullscreen.
+    await page.evaluate(() => Object.defineProperty(document, "fullscreenEnabled", { value: false }));
+    await page.getByRole("button", { name: "Start live QR" }).click();
+    const dialog = page.getByRole("dialog");
+    const qr = dialog.locator("canvas");
+    const toggle = dialog.getByRole("button", { name: /^(Pause|Resume)$/ });
+    await expect(toggle).toHaveCount(1);
+    await expect(toggle.locator('[data-icon="pause"]')).toBeVisible();
+    await toggle.click();
+    await expect(toggle.locator('[data-icon="play_arrow"]')).toBeVisible();
+    const workers = page.workers();
+    const snapshot = () => qr.evaluate((c: HTMLCanvasElement) => c.toDataURL());
+    const paused = await snapshot();
+    const fps = dialog.getByRole("spinbutton", { name: "Playback FPS" });
+    await expect(fps).toHaveValue("10");
+    await dialog.getByRole("button", { name: "Playback FPS +" }).click();
+    await expect(fps).toHaveValue("11");
+    await dialog.getByRole("button", { name: "Playback FPS -" }).click();
+    await expect(fps).toHaveValue("10");
+    await fps.fill("90");
+    await expect(fps).toHaveValue("60");
+    await fps.fill("1");
+    await fps.press("Enter");
+    expect(await snapshot()).toBe(paused);
+    const sharp = () => qr.evaluate((c: HTMLCanvasElement) => {
+      const bounds = c.getBoundingClientRect();
+      if (c.width !== Math.round(bounds.width * devicePixelRatio) ||
+          c.height !== Math.round(bounds.height * devicePixelRatio)) return false;
+      const data = c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data;
+      let black = 0;
+      for (let i = 0; i < data.length; i += 4) {
+        if (data[i] === 0) black++;
+        else if (data[i] !== 255) return false;
+      }
+      return black > data.length / 16 && black < data.length / 5;
+    });
+    await expect.poll(sharp).toBe(true);
+    await dialog.getByRole("button", { name: "Fullscreen", exact: true }).click();
+    await expect(dialog.locator('[data-icon="fullscreen_exit"]')).toBeVisible();
+    await expect.poll(sharp).toBe(true);
+    await page.keyboard.press("Escape");
+    await expect(dialog.locator('[data-icon="fullscreen"]')).toBeVisible();
+    await expect.poll(sharp).toBe(true);
+    await toggle.click();
+    await expect.poll(snapshot).not.toBe(paused);
+    const slow = await snapshot();
+    await page.waitForTimeout(200);
+    expect(await snapshot()).toBe(slow);
+    await fps.fill("25");
+    await expect.poll(snapshot, { timeout: 800, intervals: [50] }).not.toBe(slow);
+    expect(page.workers()).toEqual(workers);
+    await dialog.getByRole("button", { name: "Stop" }).click();
+    await page.getByText("Advanced Settings", { exact: true }).click();
+    await expect(page.getByRole("slider", { name: /Frame Rate/ })).toHaveValue("10");
+  });
+});
+
 test("Advanced exposes a full v40-L symbol for a single live monochrome QR", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(entry);
@@ -233,10 +299,17 @@ test("Advanced exposes a full v40-L symbol for a single live monochrome QR", asy
   await page.getByRole("button", { name: /Start live QR/ }).click();
   const qr = page.locator("dialog canvas");
   await expect(qr).toBeVisible();
-  await expect(qr).toHaveAttribute("width", "213");
-  await expect(qr).toHaveAttribute("height", "213");
+  await expect(qr).toHaveCSS("aspect-ratio", "213 / 213");
   await page.getByRole("button", { name: "Pause" }).click();
-  const snapshot = () => qr.evaluate((el: HTMLCanvasElement) => el.toDataURL());
+  // Compare modules, not the differently sized display buffers.
+  const snapshot = () => qr.evaluate((el: HTMLCanvasElement) => {
+    const symbol = document.createElement("canvas");
+    symbol.width = symbol.height = 213;
+    const context = symbol.getContext("2d")!;
+    context.imageSmoothingEnabled = false;
+    context.drawImage(el, 0, 0, 213, 213);
+    return symbol.toDataURL();
+  });
   const paused = await snapshot();
   const stop = page.getByRole("button", { name: "Stop" });
   await page.setViewportSize({ width: 1104, height: 735 });
@@ -254,6 +327,11 @@ test("Advanced exposes a full v40-L symbol for a single live monochrome QR", asy
   expect(await snapshot()).toBe(paused);
   await page.getByRole("button", { name: "Resume" }).click();
   await expect.poll(snapshot).not.toBe(paused);
+  const rate = page.locator("dialog").getByRole("spinbutton", { name: "Playback FPS" });
+  await rate.fill("20");
+  await expect(qr).toHaveCSS("aspect-ratio", "185 / 185");
+  await rate.fill("30");
+  await expect(qr).toHaveCSS("aspect-ratio", "213 / 213");
   await page.getByRole("button", { name: "Exit fullscreen" }).click();
   await expect.poll(() => page.evaluate(() => document.fullscreenElement === null)).toBe(true);
   await expect(qr).toBeVisible();

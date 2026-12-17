@@ -9,6 +9,7 @@ import {
   saveMultiviewSession,
 } from "../../utils/multiviewStorage";
 import GifPlayer from "./GifPlayer";
+import { FpsStepper, FullscreenToggle, PlaybackToggle } from "./PlaybackControls";
 import * as Icons from "../ui/Icons";
 import Icon from "../ui/Icon";
 
@@ -787,54 +788,20 @@ const QrGifViewer: React.FC<QrGifViewerProps> = ({
                     data-testid="playback-fps-stepper"
                     className="flex w-full min-w-0 justify-self-center flex-col gap-1.5 rounded-[20px] bg-[var(--airqr-nav-active)] p-1.5 text-sm font-semibold text-[var(--airqr-text-primary)] shadow-[0_12px_30px_rgba(0,0,0,0.16)] sm:max-w-[260px] sm:rounded-[22px]"
                   >
-                  <span className="px-2 text-center text-[11px] font-bold leading-none text-[var(--airqr-text-secondary)]">
-                    {t("encoder.playbackFps")}
-                  </span>
-                  <div className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() => stepPlaybackFps(-1)}
-                      aria-label={`${t("encoder.playbackFps")} -`}
-                      className="flex size-8 shrink-0 items-center justify-center rounded-full bg-[var(--airqr-action-surface)] text-lg font-bold leading-none text-[var(--airqr-text-primary)] transition-colors hover:bg-[var(--airqr-action-hover)] sm:size-9"
-                      title={`${t("encoder.playbackFps")} -`}
-                    >
-                      <Icon name="remove" className="text-[18px]" />
-                    </button>
-                    <label className="flex min-w-0 flex-1 items-center justify-center px-1 text-[var(--airqr-text-primary)]">
-                      <input
-                        aria-label={t("encoder.playbackFps")}
-                        type="number"
-                        inputMode="numeric"
-                        min={1}
-                        max={60}
-                        value={fpsInputValue}
-                        onChange={(event) => handlePlaybackFpsChange(event.target.value)}
-                      className="airqr-number-input min-w-0 w-full bg-transparent text-center font-bold text-[var(--airqr-text-primary)] outline-none"
-                      />
-                    </label>
-                    <button
-                      type="button"
-                      onClick={() => stepPlaybackFps(1)}
-                      aria-label={`${t("encoder.playbackFps")} +`}
-                      className="flex size-8 shrink-0 items-center justify-center rounded-full bg-[var(--airqr-action-surface)] text-lg font-bold leading-none text-[var(--airqr-text-primary)] transition-colors hover:bg-[var(--airqr-action-hover)] sm:size-9"
-                      title={`${t("encoder.playbackFps")} +`}
-                    >
-                      <Icon name="add" className="text-[18px]" />
-                    </button>
-                  </div>
+                    <span className="px-2 text-center text-[11px] font-bold leading-none text-[var(--airqr-text-secondary)]">
+                      {t("encoder.playbackFps")}
+                    </span>
+                    <FpsStepper value={fpsInputValue} onChange={handlePlaybackFpsChange} onStep={stepPlaybackFps} />
                   </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setIsPlaying((current) => !current)}
-                  aria-label={isPlaying ? t("encoder.pausePlayback") : t("encoder.playPlayback")}
-                  className={`row-start-1 flex size-10 items-center justify-center justify-self-end rounded-full bg-[var(--airqr-action-surface)] text-[var(--airqr-text-primary)] shadow-[0_10px_28px_rgba(0,0,0,0.18)] transition-colors hover:bg-[var(--airqr-action-hover)] ${
+                <PlaybackToggle
+                  playing={isPlaying}
+                  onClick={() => setIsPlaying(current => !current)}
+                  label={isPlaying ? t("encoder.pausePlayback") : t("encoder.playPlayback")}
+                  className={`row-start-1 justify-self-end shadow-[0_10px_28px_rgba(0,0,0,0.18)] ${
                     isFullscreen ? "col-start-3" : "col-start-2 sm:col-start-3"
                   }`}
-                  title={isPlaying ? t("encoder.pausePlayback") : t("encoder.playPlayback")}
-                >
-                  <Icon name={isPlaying ? "pause" : "play_arrow"} className="text-[20px]" />
-                </button>
+                />
               </div>
 
               <input
@@ -881,16 +848,11 @@ const QrGifViewer: React.FC<QrGifViewerProps> = ({
 
                 <div className="h-6 w-px bg-[var(--airqr-divider)]" />
 
-                <button
-                  type="button"
+                <FullscreenToggle
+                  fullscreen={isFullscreen}
                   onClick={toggleFullscreen}
-                  data-testid="qr-fullscreen-toggle"
-                  aria-label={isFullscreen ? t("history.exitFullscreen") : t("history.fullscreen")}
-                  className="airqr-action-button rounded-full p-2"
-                  title={isFullscreen ? t("history.exitFullscreen") : t("history.fullscreen")}
-                >
-                  {isFullscreen ? <Icons.FullscreenExit /> : <Icons.Fullscreen />}
-                </button>
+                  label={isFullscreen ? t("history.exitFullscreen") : t("history.fullscreen")}
+                />
 
               </div>
 

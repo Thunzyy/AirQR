@@ -1,6 +1,20 @@
 import { expect, it } from "vitest";
 import { LiveQrClock } from "../src/features/liveQrClock";
 
+it("applies live rate changes without waiting for an old deadline or resuming a pause", () => {
+  const clock = new LiveQrClock(1);
+  expect(clock.tick(0, true, false)).toBe(true);
+  clock.setFps(20);
+  expect(clock.tick(20, true, false)).toBe(true);
+  expect(clock.tick(40, true, false)).toBe(false);
+  expect(clock.tick(70, true, false)).toBe(true);
+  clock.setFps(5);
+  expect(clock.tick(80, true, true)).toBe(false);
+  expect(clock.tick(100, true, false)).toBe(true);
+  expect(clock.tick(180, true, false)).toBe(false);
+  expect(clock.tick(300, true, false)).toBe(true);
+});
+
 it.each([60, 90, 120, 144])("paces fractional rates at %i Hz without accumulating drift", hz => {
   for (const fps of [15, 20, 24, 28.5, 29.5, 30, 35, 60]) {
     const clock = new LiveQrClock(fps);

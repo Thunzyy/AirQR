@@ -1,13 +1,20 @@
 /** Start on the first available symbol and learn the display period while drawing. */
 export class LiveQrClock {
-  private readonly interval: number;
+  private interval = 0;
   private refresh?: number;
   private previous?: number;
   private deadline?: number;
   private changed = 0;
 
   constructor(fps: number) {
-    this.interval = 1000 / Math.max(1, Math.min(60, fps));
+    this.setFps(fps);
+  }
+
+  setFps(fps: number) {
+    const interval = 1000 / Math.max(1, Math.min(60, fps));
+    if (interval === this.interval) return;
+    this.interval = interval;
+    this.deadline = undefined;
   }
 
   private observe(delta: number) {
