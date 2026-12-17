@@ -266,6 +266,12 @@ html, body, #root {
     background: var(--airqr-generate-button-hover);
   }
 
+  .airqr-generate-button:disabled {
+    background: var(--airqr-disabled-surface);
+    color: var(--airqr-text-muted);
+    opacity: 1;
+  }
+
   .airqr-generate-button .airqr-icon {
     color: inherit;
   }

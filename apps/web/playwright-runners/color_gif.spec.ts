@@ -55,9 +55,9 @@ test("forced chunk export preserves the GIF palette and decodes from ZIP", async
   await page.locator("input[type=file]").first().setInputFiles({
     name: "roundtrip.bin", mimeType: "application/octet-stream", buffer: input,
   });
+  await page.getByText("Advanced Settings", { exact: true }).click();
   await page.getByRole("switch", { name: "QR color" }).click();
   await page.getByLabel("QR palette").selectOption("3");
-  await page.getByText("Advanced Settings", { exact: true }).click();
   await page.getByRole("switch", { name: /Force Chunk Mode/ }).click();
   await page.getByRole("slider", { name: "Chunk Size" }).fill("0.1");
   await page.getByRole("button", { name: "Generate QR GIF" }).click();
@@ -92,6 +92,7 @@ test("the optical scanner recovers a color GIF from only the first set of frames
   await page.locator("input[type=file]").first().setInputFiles({
     name: "roundtrip.bin", mimeType: "application/octet-stream", buffer: input,
   });
+  await page.getByText("Advanced Settings", { exact: true }).click();
   await page.getByRole("switch", { name: "QR color" }).click();
   await page.getByLabel("QR palette").selectOption("2");
   await page.getByRole("button", { name: "Generate QR GIF" }).click();
@@ -140,8 +141,10 @@ for (const layers of [1, 2, 3, 4]) {
       name: "roundtrip.bin", mimeType: "application/octet-stream", buffer: input,
     });
     if (layers > 1) {
+      await page.getByText("Advanced Settings", { exact: true }).click();
       await page.getByRole("switch", { name: /QR color/i }).click();
       await page.getByLabel("QR palette").selectOption(String(layers));
+      await page.getByText("Advanced Settings", { exact: true }).click();
     }
     await page.getByRole("button", { name: "Generate QR GIF" }).click();
     const { bytes } = await download(page, "Download GIF");

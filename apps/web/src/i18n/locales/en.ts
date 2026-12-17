@@ -57,7 +57,6 @@ const en = {
     liveHelp: 'Scan the screen to transfer one file now. AirQR generates codes as it goes, then sends fresh repair packets to recover missed frames.',
     gifHelp: 'Save the GIF to share or replay it later. It repeats a fixed sequence of codes. The color setting applies to both modes.',
     livePalette: 'QR palette',
-    liveMono: 'Black and white',
     liveColors: '{{count}} colors',
     livePreparing: 'Preparing QR…',
     liveCapacity: 'Reduce the packet size or error correction level.',

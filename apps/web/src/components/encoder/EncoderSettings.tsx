@@ -6,6 +6,7 @@
 import React, { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Toggle, Icon, HelpTip } from '../ui';
+import LiveColorSettings from './LiveColorSettings';
 import { ECC_OPTIONS, LIVE_SYMBOL_SIZE } from '../../constants';
 import type { ECCLevel, EncoderConfig } from '../../types';
 
@@ -88,6 +89,7 @@ const EncoderSettings: React.FC<EncoderSettingsProps> = ({
             <div className="overflow-hidden">
             <div className="mt-2 flex flex-col gap-4 border-t border-[var(--airqr-divider)] p-4 pt-0">
               <div className="flex flex-col gap-4 pt-2">
+                <LiveColorSettings config={config} onConfigChange={onConfigChange} />
                 {/* FPS */}
                 <div className="flex flex-col gap-2">
                   <div className="flex justify-between items-center">

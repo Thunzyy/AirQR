@@ -919,10 +919,6 @@ const EncoderTab: React.FC<EncoderTabProps> = ({
             />
           )}
 
-          {!isEncoding && (
-            <LiveQrControl file={liveFile} showLive={showLiveSettings} config={liveConfig} onConfigChange={setConfig} />
-          )}
-
           {/* Configuration */}
           {(encoderMode === 'file' || noteText.trim().length > 0) && (
             <EncoderSettings
@@ -943,22 +939,27 @@ const EncoderTab: React.FC<EncoderTabProps> = ({
             />
           )}
 
-          {/* Action Button */}
-          <Button
-            variant="primary"
-            size="lg"
-            onClick={handleEncode}
-            disabled={
-              isEncoding ||
-              isEngineInitializing ||
-              (encoderMode === 'note'
-                ? noteText.trim().length === 0
-                : !selectedFiles)
-            }
-            className="airqr-generate-button w-full shadow-none disabled:shadow-none"
-          >
-            <span>{isEncoding ? t('encoder.encoding') : t('encoder.generate')}</span>
-          </Button>
+          <div className="flex flex-col gap-3">
+            <Button
+              variant="primary"
+              size="lg"
+              fullWidth
+              onClick={handleEncode}
+              disabled={
+                isEncoding ||
+                isEngineInitializing ||
+                (encoderMode === 'note'
+                  ? noteText.trim().length === 0
+                  : !selectedFiles?.length)
+              }
+              className="airqr-generate-button shadow-none disabled:shadow-none"
+            >
+              <span>{isEncoding ? t('encoder.encoding') : t('encoder.generate')}</span>
+            </Button>
+            {showLiveSettings && !isEncoding && (
+              <LiveQrControl file={liveFile} config={liveConfig} />
+            )}
+          </div>
 
           {/* Error Message */}
           {error && (

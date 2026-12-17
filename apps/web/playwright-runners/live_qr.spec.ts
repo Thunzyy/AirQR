@@ -9,6 +9,35 @@ test.beforeEach(async ({ context }) => {
   if (portable) await context.setOffline(true);
 });
 
+for (const width of [360, 1440]) {
+  test(`Encoder stacks GIF above live QR at ${width}px and keeps color in Advanced`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto(entry);
+    const advanced = page.getByRole("button", { name: "Advanced Settings" });
+    const color = page.getByRole("switch", { name: "QR color" });
+    const gif = page.getByRole("button", { name: "Generate QR GIF", exact: true });
+    const live = page.getByRole("button", { name: "Start live QR", exact: true });
+    await expect(advanced).toHaveAttribute("aria-expanded", "false");
+    await expect(color).toBeHidden();
+    await expect(gif).toBeDisabled();
+    await expect(live).toBeDisabled();
+    const a = (await advanced.boundingBox())!;
+    const g = (await gif.boundingBox())!;
+    const l = (await live.boundingBox())!;
+    expect(g.y).toBeGreaterThan(a.y + a.height);
+    expect(l.y).toBeGreaterThan(g.y + g.height);
+    expect(l.x).toBeCloseTo(g.x);
+    expect(l.width).toBeCloseTo(g.width);
+    await advanced.click();
+    await expect(color).toBeVisible();
+    await color.click();
+    await expect(page.getByLabel("QR palette")).toBeVisible();
+    await advanced.click();
+    await expect(color).toBeHidden();
+    await expect(page.getByLabel("QR palette")).toBeHidden();
+  });
+}
+
 // Both tabs run the application. Only the optical path is synthetic.
 for (const layers of [1, 2, 3, 4, 0]) {
   test(layers ? "live transfer with " + (1 << layers) + " colors" : "missing stripe keeps the luminance QR", async ({ context, page, baseURL }) => {
@@ -93,6 +122,7 @@ test("16 MiB keeps the GIF path and smaller files can exit live view", async ({ 
   await input.setInputFiles({ name: "large.bin", mimeType: "application/octet-stream", buffer: Buffer.alloc(2 ** 24) });
   await expect(page.getByText("large.bin", { exact: true })).toBeVisible();
   await expect(live).toHaveCount(0);
+  await page.getByText("Advanced Settings", { exact: true }).click();
   await expect(page.getByRole("switch", { name: "QR color" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Generate QR GIF" })).toBeEnabled();
   await input.setInputFiles({ name: "small.bin", mimeType: "application/octet-stream", buffer: randomBytes(64) });
@@ -103,7 +133,7 @@ test("16 MiB keeps the GIF path and smaller files can exit live view", async ({ 
   await expect(live).toBeEnabled();
 });
 
-test("Settings keeps the hover inside the menu and shares live color directly with Encoder", async ({ page }) => {
+test("Settings keeps the hover inside the menu and shares color with Advanced", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });
   await page.goto(entry);
   await page.getByText("Settings", { exact: true }).first().click();
@@ -127,17 +157,19 @@ test("Settings keeps the hover inside the menu and shares live color directly wi
   await palette.selectOption("2");
   await page.goto(entry);
   await expect(page.getByRole("button", { name: /Advanced Settings/ })).toHaveAttribute("aria-expanded", "false");
+  await expect(color).toBeHidden();
+  await page.getByText("Advanced Settings", { exact: true }).click();
   await expect(color).toBeVisible({ timeout: 3000 });
   await expect(color).toBeChecked();
-  await expect(page.getByRole("button", { name: /Start live QR.*4 colors/ })).toBeDisabled();
+  const live = page.getByRole("button", { name: "Start live QR", exact: true });
+  await expect(live).toBeDisabled();
   await expect(palette).toHaveValue("2");
   await palette.selectOption("4");
   await page.locator("input[type=file]").first().setInputFiles({
     name: "color.bin", mimeType: "application/octet-stream", buffer: randomBytes(256),
   });
-  await expect(page.getByRole("button", { name: /Start live QR.*16 colors/ })).toBeEnabled();
+  await expect(live).toBeEnabled();
   await expect(page.getByRole("button", { name: "Generate QR GIF" })).toBeEnabled();
-  await page.getByText("Advanced Settings", { exact: true }).click();
   await expect(color).toHaveCount(1);
   await expect(palette).toHaveValue("4");
   await page.getByText("Settings", { exact: true }).first().click();
@@ -169,7 +201,8 @@ test("Advanced remembers the palette independently of the color switch", async (
   await color.click();
   await selectFile();
   await expect(palette).toHaveCount(0);
-  await expect(page.getByRole("button", { name: /Start live QR.*Black and white/ })).toBeVisible();
+  await expect(color).not.toBeChecked();
+  await expect(page.getByRole("button", { name: "Start live QR", exact: true })).toBeVisible();
   await color.click();
   await expect(palette).toHaveValue("4");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
