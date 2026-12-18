@@ -13,6 +13,7 @@ import '../settings_page.dart';
 import '../widgets/airqr_press_feedback.dart';
 import 'app_preferences.dart';
 import 'nav_insets.dart';
+import 'tab_back.dart';
 
 typedef ScannerPageBuilder =
     Widget Function({
@@ -189,6 +190,7 @@ class MainPage extends StatefulWidget {
 
 class _MainPageState extends State<MainPage> {
   int _currentIndex = 2;
+  final _tabBack = List.generate(5, (_) => TabBackController());
   int _settingsSectionRequestRevision = 0;
   SettingsPageSectionTarget? _requestedSettingsSection;
   final ValueNotifier<int> _settingsChangedNotifier = ValueNotifier<int>(0);
@@ -246,6 +248,10 @@ class _MainPageState extends State<MainPage> {
     ];
 
     void selectDestination(int index) {
+      if (index == _currentIndex) {
+        _tabBack[index].reselect();
+        return;
+      }
       setState(() {
         _currentIndex = index;
       });
@@ -255,7 +261,10 @@ class _MainPageState extends State<MainPage> {
       key: const Key('airqr-page-stack'),
       index: _currentIndex,
       sizing: StackFit.expand,
-      children: pages,
+      children: [
+        for (final (index, page) in pages.indexed)
+          TabBackScope(controller: _tabBack[index], child: page),
+      ],
     );
     final settingsActive = _currentIndex == 4;
     // Same geometry as AirQrBottomNav: its height plus the bottom inset its

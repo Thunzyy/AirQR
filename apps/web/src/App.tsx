@@ -7,6 +7,7 @@ import { useLocation } from 'wouter';
 import { useSettingsStore } from './store';
 import { useHistorySync } from './hooks/useHistorySync';
 import { useSettingsSync } from './hooks/useSettingsSync';
+import { TabBackContext } from './hooks/useTabBack';
 
 // Lazy-loaded tab components (extracted for testability)
 import { EncoderTab, DecoderTab, ScannerTab, HistoryTab, SettingsTab, preloadScannerTab } from './lazyTabs';
@@ -22,6 +23,7 @@ function App() {
   // Location and tab state
   const [location] = useLocation();
   const { activeTab, setActiveTab, theme } = useSettingsStore();
+  const tabBack = useRef<(() => void) | null>(null);
   useHistorySync();
   useSettingsSync();
 
@@ -124,12 +126,15 @@ function App() {
             <div className="w-8 h-8 border-2 border-[var(--airqr-loading)] border-t-transparent rounded-full animate-spin" />
           </div>
         }>
-          {getCurrentTab()}
+          <TabBackContext.Provider value={tabBack}>
+            {getCurrentTab()}
+          </TabBackContext.Provider>
         </Suspense>
       </ErrorBoundary>
       <BottomNav
         activeTab={activeTab}
         onTabChange={setActiveTab}
+        onReselect={() => tabBack.current?.()}
       />
       <Toast />
     </AppShell>

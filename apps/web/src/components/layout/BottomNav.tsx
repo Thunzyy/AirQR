@@ -9,11 +9,13 @@ import Icon from '../ui/Icon';
 interface BottomNavProps {
   activeTab: number;
   onTabChange: (tab: number) => void;
+  onReselect: () => void;
 }
 
 const BottomNav: React.FC<BottomNavProps> = ({
   activeTab,
   onTabChange,
+  onReselect,
 }) => {
   const { t } = useTranslation();
 
@@ -25,9 +27,13 @@ const BottomNav: React.FC<BottomNavProps> = ({
     { icon: 'settings', labelKey: 'nav.settings', path: '/settings' },
   ];
 
-  const [, setLocation] = useLocation();
+  const [location, setLocation] = useLocation();
 
   const handleTabClick = (index: number, path: string) => {
+    if (index === activeTab && location === path) {
+      onReselect();
+      return;
+    }
     onTabChange(index);
     setLocation(path);
   };

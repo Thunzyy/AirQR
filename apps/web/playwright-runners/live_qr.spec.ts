@@ -114,6 +114,9 @@ for (const layers of [1, 2, 3, 4, 0]) {
     expect(sha(await readFile(await file.path()))).toBe(sha(input));
     await page.getByRole("button", { name: "Stop" }).click();
     await expect(canvas).toHaveCount(0);
+    await receiver.getByRole("navigation").getByRole("button", { name: "Scanner" }).click();
+    await expect(download).toBeHidden();
+    await expect(receiver.locator("video")).toBeAttached();
   });
 }
 

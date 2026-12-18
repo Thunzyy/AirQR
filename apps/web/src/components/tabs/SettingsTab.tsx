@@ -6,6 +6,7 @@
 import React, { useEffect, useState, useCallback, useMemo, useRef, useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation } from 'wouter';
+import { useTabBack } from '../../hooks/useTabBack';
 import { useSettingsStore, useEncoderStore, useScannerStore, useToastStore } from '../../store';
 import { createLogger } from '../../utils/logger';
 import {
@@ -383,6 +384,8 @@ const SettingsTab: React.FC = () => {
   const [isCopyingEncoderLinksite, setIsCopyingEncoderLinksite] = useState(false);
   const [isLinksiteHelpOpen, setIsLinksiteHelpOpen] = useState(false);
   const [selectedSettingsSection, setSelectedSettingsSection] = useState<SettingsSectionKey | null>(null);
+  const backToMenu = useCallback(() => setSelectedSettingsSection(null), []);
+  useTabBack(selectedSettingsSection !== null ? backToMenu : null);
   const [isCredentialsUpdating, setIsCredentialsUpdating] = useState(false);
   const [credentialsResult, setCredentialsResult] = useState<{
     success: boolean;
@@ -712,7 +715,7 @@ const SettingsTab: React.FC = () => {
         <div className="airqr-page-header pt-2">
           <button
             type="button"
-            onClick={() => setSelectedSettingsSection(null)}
+            onClick={backToMenu}
             aria-label="Back to settings"
             className="airqr-settings-back-button"
           >
