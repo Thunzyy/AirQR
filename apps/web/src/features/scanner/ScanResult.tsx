@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useTabBack } from '../../hooks/useTabBack';
 
 import Icon from '../../components/ui/Icon';
 import NoteCodeViewer from '../../components/note/NoteCodeViewer';
@@ -38,6 +39,7 @@ const ScanResult: React.FC<ScanResultProps> = ({
   onClose,
 }) => {
   const { t } = useTranslation();
+  useTabBack(onScanAgain);
   const [copied, setCopied] = useState(false);
   const previewMimeType =
     mimeType || inferMimeTypeFromFilename(filename) || 'application/octet-stream';

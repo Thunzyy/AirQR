@@ -1,12 +1,11 @@
 // High-performance QR Scanner Worker using zxing-wasm
 // zxing-wasm is ZXing C++ compiled to WebAssembly - near-native speed
-import { qrPlanes } from "./livePlanes";
-import readerUrl from "zxing-wasm/reader/zxing_reader.wasm?url";
-import { prepareZXingModule, readBarcodes, type ReaderOptions } from "zxing-wasm/reader";
+import { lumaPlane } from "./livePlanes";
+import { gridOptions, readLayers } from "./readQrLayers";
+import { qrHeaderLength } from "./qrHeader";
+import { readBarcodes, type ReaderOptions } from "zxing-wasm/reader";
 import { asWireBoolean, asWireFiniteNumber } from "../parse/wire";
-import type { Calibration, ScanWorkerLocation, ScanWorkerRequest, ScanWorkerScanResultMessage } from "./scanWorkerMessages";
-
-prepareZXingModule({ overrides: { locateFile: () => readerUrl } });
+import type { ScanWorkerLocation, ScanWorkerRequest, ScanWorkerScanResultMessage } from "./scanWorkerMessages";
 
 // Reader options optimized for QR codes
 const readerOptions: ReaderOptions = {
@@ -17,43 +16,9 @@ const readerOptions: ReaderOptions = {
   maxNumberOfSymbols: 1,
 };
 
-const gridOptions: ReaderOptions = {
-  formats: ["QRCode"], maxNumberOfSymbols: 1, isPure: true,
-  binarizer: "FixedThreshold", tryInvert: false, tryRotate: false,
-  tryDownscale: false, tryHarder: false,
-};
-
 type Geometry = { location: ScanWorkerLocation; version: number; remaining: number; color: boolean };
+let previousFrame = "";
 let tracked: Geometry | undefined;
-
-function normalPacket(bytes: Uint8Array) {
-  return bytes.length >= 10 && bytes[0] === 0 &&
-    bytes.length === 10 + (bytes[4] << 8) + bytes[5];
-}
-
-async function readLayers(image: ImageData, geometry: Geometry, base?: ScanWorkerScanResultMessage) {
-  const calibration: Calibration = {status:"geometry"};
-  if (base) base.calibration = calibration;
-  let result = base;
-  for (const plane of qrPlanes(image, geometry.location, geometry.version, !base, calibration)) {
-    const [layer] = await readBarcodes(plane, gridOptions);
-    const bytes = layer?.bytes;
-    if (!result) {
-      if (!bytes || !normalPacket(bytes)) return;
-      result = {
-        type: "SCAN_RESULT", found: true, location: geometry.location,
-        calibration, binaryData: bytes, data: layer.text, format: layer.format,
-      };
-    } else {
-      const first = result.binaryData!;
-      if (bytes && bytes.length === first.length &&
-          first.subarray(0, 6).every((byte, i) => byte === bytes[i])) {
-        (result.extraPackets ??= []).push(bytes);
-      }
-    }
-  }
-  return result;
-}
 
 let wasmLoaded = false;
 
@@ -84,6 +49,9 @@ self.onmessage = async (e: MessageEvent<ScanWorkerRequest>) => {
   if (type === "SCAN" || !type) {
     try {
       const { grayscale, data, width, height, tryHarder, requestId } = e.data;
+      const frame = [width, height, e.data.regionX ?? 0, e.data.regionY ?? 0].join(",");
+      if (frame !== previousFrame) tracked = undefined;
+      previousFrame = frame;
       const parsedRequestId = asWireFiniteNumber(requestId);
       const parsedTryHarder = asWireBoolean(tryHarder);
       if (parsedTryHarder !== undefined && readerOptions.tryHarder !== parsedTryHarder) {
@@ -91,19 +59,43 @@ self.onmessage = async (e: MessageEvent<ScanWorkerRequest>) => {
       }
       let imageData: ImageData;
 
-      // Handle grayscale input (from Scanner.tsx optimization)
+      if (e.data.temporalGrid && grayscale && width === 185 && height === 185 &&
+          grayscale.length === width * height) {
+        const image = new ImageData(width, height);
+        const pixels = new Uint32Array(image.data.buffer);
+        for (let i = 0; i < pixels.length; i++) pixels[i] = 0xff000000 | (grayscale[i] * 0x010101);
+        const [qr] = await readBarcodes(image, gridOptions);
+        const binaryData = qr?.bytes && qrHeaderLength(qr.bytes) === 6 ? qr.bytes : undefined;
+        self.postMessage({
+          type: "SCAN_RESULT", requestId: parsedRequestId, found: !!binaryData, binaryData,
+        });
+        return;
+      }
+
+      if (grayscale && tracked && tracked.remaining > 0) {
+        const geometry = tracked;
+        const plane = lumaPlane(grayscale, width, height, geometry.location, geometry.version);
+        if (plane) {
+          const [qr] = await readBarcodes(plane, gridOptions).catch(() => []);
+          if (qr?.bytes && qrHeaderLength(qr.bytes) === 6) {
+            tracked = { ...geometry, remaining: geometry.remaining - 1 };
+            self.postMessage({
+              type: "SCAN_RESULT", found: true, requestId: parsedRequestId,
+              binaryData: qr.bytes, location: geometry.location, format: qr.format,
+            });
+            return;
+          }
+        }
+      }
+
+      // Reacquire from the same frame when direct sampling fails.
       if (grayscale) {
         // Convert grayscale to RGBA for zxing-wasm
-        const rgba = new Uint8ClampedArray(width * height * 4);
+        imageData = new ImageData(width, height);
+        const pixels = new Uint32Array(imageData.data.buffer);
         for (let i = 0; i < grayscale.length; i++) {
-          const idx = i * 4;
-          const v = grayscale[i];
-          rgba[idx] = v; // R
-          rgba[idx + 1] = v; // G
-          rgba[idx + 2] = v; // B
-          rgba[idx + 3] = 255; // A
+          pixels[i] = 0xff000000 | grayscale[i] * 0x010101;
         }
-        imageData = new ImageData(rgba, width, height);
       } else if (data) {
         // Direct RGBA data
         imageData = new ImageData(new Uint8ClampedArray(data), width, height);
@@ -122,7 +114,7 @@ self.onmessage = async (e: MessageEvent<ScanWorkerRequest>) => {
 
       // Re-sample the previous quad only after a verified AirQR frame.
       // Reacquire on the same image if the strip or the first plane is lost.
-      if (tracked && tracked.remaining > 0) {
+      if (!grayscale && tracked && tracked.remaining > 0) {
         const geometry = tracked;
         tracked = undefined;
         const result = await readLayers(imageData, geometry).catch(() => undefined);
@@ -167,10 +159,10 @@ self.onmessage = async (e: MessageEvent<ScanWorkerRequest>) => {
           data: qr.text,
           format: qr.format,
         };
-        if (location && normalPacket(binaryData)) {
+        if (location && qrHeaderLength(binaryData)) {
           const geometry = { location, version: Number(qr.version), remaining: 12, color: false };
           // Chroma failure leaves the normally decoded packet intact.
-          await readLayers(imageData, geometry, foundResult).catch(() => undefined);
+          if (!grayscale) await readLayers(imageData, geometry, foundResult).catch(() => undefined);
           tracked = { ...geometry, color: Boolean(foundResult.extraPackets?.length) };
         }
         if (parsedRequestId !== undefined) {

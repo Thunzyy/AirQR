@@ -1,3 +1,4 @@
+import type { ScanRegion } from "../features/scanner/scanRegion";
 import { useEffect, type MutableRefObject, type RefObject } from "react";
 
 import init, {
@@ -26,6 +27,7 @@ type UseScannerDecoderBootstrapArgs = {
   resumeAuthority?: ResumeAuthority | null;
   resumeMode: boolean;
   resumeSessionId?: string;
+  scanRegion?: ScanRegion;
   scanRequestIdRef?: MutableRefObject<number>;
   scanWorkerRef: MutableRefObject<Worker | null>;
   setDecoderInitialized: (ready: boolean) => void;
@@ -55,6 +57,7 @@ export function useScannerDecoderBootstrap({
   resumeAuthority,
   resumeMode,
   resumeSessionId,
+  scanRegion,
   scanRequestIdRef,
   scanWorkerRef,
   setDecoderInitialized,
@@ -226,26 +229,27 @@ export function useScannerDecoderBootstrap({
           }
 
           try {
+            const location = scanRegion ? scanRegion.accept(message) : message.location;
             const overlay = overlayRef.current;
             const ctx = overlay?.getContext("2d");
             if (overlay && ctx) {
               ctx.clearRect(0, 0, overlay.width, overlay.height);
 
-              if (message.found && message.location) {
+              if (message.found && location) {
                 ctx.beginPath();
                 ctx.lineWidth = 4;
                 ctx.strokeStyle = "#00FF00";
-                ctx.moveTo(message.location.topLeftCorner.x, message.location.topLeftCorner.y);
-                ctx.lineTo(message.location.topRightCorner.x, message.location.topRightCorner.y);
+                ctx.moveTo(location.topLeftCorner.x, location.topLeftCorner.y);
+                ctx.lineTo(location.topRightCorner.x, location.topRightCorner.y);
                 ctx.lineTo(
-                  message.location.bottomRightCorner.x,
-                  message.location.bottomRightCorner.y
+                  location.bottomRightCorner.x,
+                  location.bottomRightCorner.y
                 );
                 ctx.lineTo(
-                  message.location.bottomLeftCorner.x,
-                  message.location.bottomLeftCorner.y
+                  location.bottomLeftCorner.x,
+                  location.bottomLeftCorner.y
                 );
-                ctx.lineTo(message.location.topLeftCorner.x, message.location.topLeftCorner.y);
+                ctx.lineTo(location.topLeftCorner.x, location.topLeftCorner.y);
                 ctx.stroke();
               }
             }

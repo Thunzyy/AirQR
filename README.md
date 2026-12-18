@@ -46,7 +46,11 @@
 
 **AirQR** is an open-source, air-gapped file-transfer tool. It encodes a file into a looping **animated QR-code GIF** using **RaptorQ fountain codes**, then rebuilds the original on another device by scanning the screen. Missing or corrupted frames are tolerated: the receiver does not need every frame, only enough unique packets. Inspired by [divan's txqr](https://github.com/divan/txqr).
 
-Typical reproducible throughput on an iPhone 12 scanning a laptop is about **8 KB/s** (~2 seconds for a 13 KB payload). AirQR is not a Wi-Fi replacement. It is for cases where pairing, network, or cables are unavailable or undesirable: secrets, configs, air-gapped machines, two devices that should not share a LAN.
+Typical reproducible throughput on an iPhone 12 scanning a laptop is about **8 KB/s** (~2 seconds for a 13 KB payload).
+
+**Color mode (beta)** reached a record **56.05 kB/s** in a four-color optical test with a Xiaomi phone scanning a live display set to 20 QR codes per second. The phone reconstructed a 256 KiB file in 4.68 seconds from the first packet, using 61 unique color packets. The SHA-256 hashes matched. This experimental peak measures payload throughput on that setup and excludes startup time.
+
+AirQR is not a Wi-Fi replacement. It is for cases where pairing, network, or cables are unavailable or undesirable: secrets, configs, air-gapped machines, two devices that should not share a LAN.
 
 
 

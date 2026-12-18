@@ -15,6 +15,7 @@ const en = {
 
   // Common
   common: {
+    beta: 'Beta',
     loading: 'Loading...',
     error: 'Error',
     success: 'Success',
@@ -52,15 +53,16 @@ const en = {
   encoder: {
     title: 'Encoder',
     live: 'Start live QR',
-    liveColor: 'Live QR color',
+    liveColor: 'QR color',
     livePalette: 'QR palette',
-    liveMono: 'Black and white',
     liveColors: '{{count}} colors',
     livePreparing: 'Preparing QR…',
     liveCapacity: 'Reduce the packet size or error correction level.',
     liveFailed: 'Could not start live playback.',
     livePause: 'Pause',
     liveResume: 'Resume',
+    liveFullscreen: 'Fullscreen',
+    liveExitFullscreen: 'Exit fullscreen',
     liveStop: 'Stop',
     loadingWasm: 'Loading WASM core...',
     fileMode: 'File',
@@ -95,6 +97,7 @@ const en = {
     fastFps: 'Fast (60)',
     packetSize: 'Packet Size',
     smallPacket: 'Small (100)',
+    liveMaxPacket: 'Live (2936)',
     largePacket: 'Large (2800)',
     errorCorrection: 'Error Correction',
     targetQrSize: 'Target QR Size',

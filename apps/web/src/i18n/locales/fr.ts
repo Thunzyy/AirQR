@@ -15,6 +15,7 @@ const fr = {
 
   // Common
   common: {
+    beta: 'Bêta',
     loading: 'Chargement...',
     error: 'Erreur',
     success: 'Succes',
@@ -52,15 +53,16 @@ const fr = {
   encoder: {
     title: 'Encodeur',
     live: 'Diffuser en direct',
-    liveColor: 'Couleur du QR en direct',
+    liveColor: 'Couleur du QR',
     livePalette: 'Palette du QR',
-    liveMono: 'Noir et blanc',
     liveColors: '{{count}} couleurs',
     livePreparing: 'Préparation du QR…',
     liveCapacity: 'Réduis la taille des paquets ou le niveau de correction.',
     liveFailed: 'Impossible de démarrer la diffusion.',
     livePause: 'Pause',
     liveResume: 'Reprendre',
+    liveFullscreen: 'Plein écran',
+    liveExitFullscreen: 'Réduire',
     liveStop: 'Arrêter',
     loadingWasm: 'Chargement du module WASM...',
     fileMode: 'Fichier',
@@ -95,6 +97,7 @@ const fr = {
     fastFps: 'Rapide (60)',
     packetSize: 'Taille du paquet',
     smallPacket: 'Petit (100)',
+    liveMaxPacket: 'Direct (2936)',
     largePacket: 'Grand (2800)',
     errorCorrection: 'Correction d\'erreur',
     targetQrSize: 'Taille QR cible',
@@ -106,7 +109,7 @@ const fr = {
     forceChunkMode: 'Mode decoupage force',
     forceChunkModeDesc: 'Diviser les gros fichiers en plusieurs GIFs',
     chunkSize: 'Taille des chunks',
-    generate: 'Generer le QR GIF',
+    generate: 'Générer le QR GIF',
     encoding: 'Encodage...',
     encodingProgress: 'Encodage... {{percent}}%',
     result: 'Resultat',
