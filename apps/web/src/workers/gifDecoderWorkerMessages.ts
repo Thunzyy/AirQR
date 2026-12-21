@@ -1,4 +1,6 @@
+import { sameQrHeader } from "./qrHeader";
 import {
+  isWireArray,
   asUint8Array,
   asWireBoolean,
   asWireFiniteNumber,
@@ -20,6 +22,7 @@ export interface GifDecoderFrameResult {
   frameId: number;
   found: boolean;
   binaryData?: Uint8Array;
+  extraPackets?: Uint8Array[];
   error?: string;
   decodeTimeMs: number;
 }
@@ -109,6 +112,12 @@ export function normalizeGifDecoderWorkerMessage(
   };
   if (binaryData) {
     result.binaryData = binaryData;
+    if (isWireArray(payload.extraPackets)) {
+      for (const raw of payload.extraPackets.slice(0, 3)) {
+        const bytes = asUint8Array(raw);
+        if (bytes && sameQrHeader(binaryData, bytes)) (result.extraPackets ??= []).push(bytes);
+      }
+    }
   }
   const error = asWireString(payload.error);
   if (error !== undefined) {

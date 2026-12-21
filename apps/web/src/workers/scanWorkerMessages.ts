@@ -1,9 +1,13 @@
+import type { GridComparison, GridReference } from "./gridComparison";
+import type { LayerMeasurement } from "./layerMeasurements";
+import { sameQrHeader } from "./qrHeader";
 import {
   asUint8Array,
   asWireBoolean,
   asWireFiniteNumber,
   asWireObject,
   asWireString,
+  isWireArray,
   isWireObject,
   type WireValue,
 } from "../parse/wire";
@@ -22,7 +26,13 @@ export type ScanWorkerTerminateMessage = { type: "TERMINATE" };
 export type ScanWorkerScanMessage = {
   type: "SCAN";
   requestId?: number;
+  regionX?: number;
+  regionY?: number;
   grayscale?: Uint8Array;
+  temporalGrid?: boolean;
+  measurePalette?: boolean;
+  captureGrid?: "crop" | "full";
+  gridReference?: GridReference;
   data?: Uint8ClampedArray | ArrayBuffer;
   width: number;
   height: number;
@@ -42,11 +52,43 @@ export type ScanWorkerWarmupErrorResponse = {
   type: "WARMUP_ERROR";
   error: string;
 };
+// Opt-in worker diagnostics for the eight-color strip. Never forward these
+// camera samples to the scanner state or history during normalization.
+export type PaletteMeasurement = {
+  reason: "clipped" | "contrast" | "chroma" | "error" | "matched";
+  rgb: number[];
+  verticalDelta: number[];
+};
+
+export type Calibration = {
+  modules?: number;
+  palette?: PaletteMeasurement;
+  // Only these aggregate-safe fields survive normalization on the preview.
+  optical?: {
+    modules: number;
+    gain: number;
+    outcomes: ("accepted" | "checksum" | "other")[];
+  };
+  grid?: {
+    size: number;
+    gain: number;
+    planes: LayerMeasurement[];
+    comparison?: GridComparison | null;
+    captures?: number;
+    singleErrors?: number[];
+    local?: { labels: Uint8Array; single?: Uint8Array; path: number; view: number };
+  };
+  status: "geometry" | "clipped" | "unmatched" | "matched";
+  layers?: number;
+};
+
 export type ScanWorkerScanResultMessage = {
   type: "SCAN_RESULT";
   found: boolean;
   requestId?: number;
   binaryData?: Uint8Array;
+  extraPackets?: Uint8Array[];
+  calibration?: Calibration;
   location?: ScanWorkerLocation | null;
   data?: string;
   format?: string;
@@ -134,6 +176,42 @@ export function normalizeScanWorkerMessage(
   }
   if (binaryData) {
     result.binaryData = binaryData;
+    const diagnostic = message.calibration;
+    if (isWireObject(diagnostic)) {
+      const status = diagnostic.status;
+      const layers = diagnostic.layers;
+      if (status === "clipped" || status === "geometry" || status === "unmatched") {
+        result.calibration = { status };
+      } else if (status === "matched" && (layers === 2 || layers === 3 || layers === 4)) {
+        result.calibration = { status, layers };
+        const size = asWireFiniteNumber(diagnostic.modules);
+        if (size && size >= 21 && size <= 177 && (size - 17) % 4 === 0) {
+          result.calibration.modules = size;
+        }
+        const grid = diagnostic.grid;
+        if (isWireObject(grid) && isWireArray(grid.planes) && grid.planes.length === layers) {
+          const modules = asWireFiniteNumber(grid.size), gain = asWireFiniteNumber(grid.gain);
+          if (modules && Number.isInteger(modules) && modules >= 21 && modules <= 177 &&
+              gain !== undefined && gain >= 0 && gain <= 1) {
+            result.calibration.optical = {
+              modules, gain,
+              outcomes: grid.planes.slice(1).map(plane => {
+                const outcome = isWireObject(plane) ? plane.outcome : undefined;
+                return outcome === "accepted" || outcome === "checksum" ? outcome : "other";
+              }),
+            };
+          }
+        }
+      }
+    }
+    if (isWireArray(message.extraPackets)) {
+      for (const item of message.extraPackets.slice(0, 3)) {
+        const bytes = asUint8Array(item);
+        if (bytes && sameQrHeader(binaryData, bytes)) {
+          (result.extraPackets ??= []).push(bytes);
+        }
+      }
+    }
   }
   const data = asWireString(message.data);
   if (data !== undefined) {

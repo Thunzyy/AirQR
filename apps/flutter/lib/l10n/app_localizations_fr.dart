@@ -9,6 +9,35 @@ class AppLocalizationsFr extends AppLocalizations {
   AppLocalizationsFr([String locale = 'fr']) : super(locale);
 
   @override
+  String get live_title => 'QR en direct';
+
+  @override
+  String get live_mono => 'Noir et blanc';
+
+  @override
+  String get live_colors => 'couleurs';
+
+  @override
+  String get live_start => 'Afficher le QR en direct';
+
+  @override
+  String get live_scan => 'Lire les QR en couleur';
+
+  @override
+  String get live_pause => 'Pause';
+
+  @override
+  String get live_resume => 'Reprendre';
+
+  @override
+  String get live_size =>
+      'Réduisez la taille des paquets ou la correction d’erreurs.';
+
+  @override
+  String get live_limit =>
+      'Le QR en direct accepte moins de 16 Mio, nom du fichier compris.';
+
+  @override
   String get nav_encoder => 'Encodeur';
 
   @override

@@ -303,6 +303,7 @@ impl StreamingEncoder {
         // RaptorQ encoding
         let packet_size = self.config.packet_size;
         let encoder = Encoder::with_defaults(&compressed, packet_size);
+        let packet_size = encoder.get_config().symbol_size();
 
         let packets_to_generate = (compressed.len() as f64 / packet_size as f64
             * self.config.raptorq_overhead as f64)
@@ -314,7 +315,7 @@ impl StreamingEncoder {
             packets_to_generate
         )));
 
-        let packets: Vec<EncodingPacket> = encoder.get_encoded_packets(packets_to_generate);
+        let packets: Vec<EncodingPacket> = crate::packets::with_budget(&encoder, packets_to_generate);
 
         progress_cb(StreamEncodeProgress::Info(format!(
             "Generated {} packets, now encoding to GIF...",
