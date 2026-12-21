@@ -201,6 +201,23 @@ void main() {
       },
     );
 
+    test('resuming a scan reads packet indices in numeric order', () async {
+      final id = await IncompleteScanService.startNewSession(
+        sessionId: 'resume-order',
+      );
+      for (final index in [10, 2, 1]) {
+        await IncompleteScanService.savePacket(
+          index,
+          Uint8List.fromList([index]),
+        );
+      }
+      expect(await IncompleteScanService.getPackets(id), [
+        [1],
+        [2],
+        [10],
+      ]);
+    });
+
     test('valid local IDs still retain packet storage behavior', () async {
       final id = await IncompleteScanService.startNewSession(
         sessionId: 'local_scan-123',

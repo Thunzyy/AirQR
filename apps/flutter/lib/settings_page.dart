@@ -9,6 +9,7 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'app/app_preferences.dart';
+import 'app/tab_back.dart';
 import 'airqr_icon.dart';
 import 'airqr_theme.dart';
 import 'camera_preferences.dart';
@@ -795,9 +796,7 @@ class _SettingsPageState extends State<SettingsPage> {
       canPop: !widget.isActive || _selectedSettingsSection == null,
       onPopInvokedWithResult: (didPop, result) {
         if (!didPop && widget.isActive && _selectedSettingsSection != null) {
-          setState(() {
-            _selectedSettingsSection = null;
-          });
+          _backToMenu();
         }
       },
       child: Scaffold(
@@ -806,7 +805,10 @@ class _SettingsPageState extends State<SettingsPage> {
         body: SafeArea(
           child: _selectedSettingsSection == null
               ? _buildSettingsMenu(context)
-              : _buildSettingsDetail(context),
+              : TabBackAction(
+                  onBack: _backToMenu,
+                  child: _buildSettingsDetail(context),
+                ),
         ),
       ),
     );
@@ -851,6 +853,12 @@ class _SettingsPageState extends State<SettingsPage> {
     );
   }
 
+  void _backToMenu() {
+    setState(() {
+      _selectedSettingsSection = null;
+    });
+  }
+
   Widget _buildSettingsDetail(BuildContext context) {
     final selectedSection = _selectedSettingsSection;
     final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
@@ -858,16 +866,10 @@ class _SettingsPageState extends State<SettingsPage> {
       context,
     ).firstWhere((entry) => entry.section == selectedSection);
 
-    void backToMenu() {
-      setState(() {
-        _selectedSettingsSection = null;
-      });
-    }
-
     // The back button and title stay pinned while the section scrolls, and
     // a swipe from the left edge goes back, like an iOS navigation stack.
     return _SettingsEdgeSwipeBack(
-      onBack: backToMenu,
+      onBack: _backToMenu,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -878,7 +880,7 @@ class _SettingsPageState extends State<SettingsPage> {
               textColor: _primaryTextColor,
               buttonColor: _fieldBackgroundColor,
               borderColor: _subtleBorderColor,
-              onBack: backToMenu,
+              onBack: _backToMenu,
             ),
           ),
           Expanded(

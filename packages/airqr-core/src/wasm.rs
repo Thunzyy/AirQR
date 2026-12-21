@@ -1301,6 +1301,10 @@ impl LiveQr {
             .map_err(|error| JsValue::from_str(&error.to_string()))
     }
 
+    pub fn source_symbols(&self) -> u32 {
+        self.0.source_symbols()
+    }
+
     pub fn next_layers(&mut self, depth: u8) -> Result<Vec<u8>, JsValue> {
         self.0.next_layers(depth).map_err(|error| JsValue::from_str(&error.to_string()))
     }

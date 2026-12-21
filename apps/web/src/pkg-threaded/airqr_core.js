@@ -50,6 +50,13 @@ export class LiveQr {
         wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
         return v1;
     }
+    /**
+     * @returns {number}
+     */
+    source_symbols() {
+        const ret = wasm.liveqr_source_symbols(this.__wbg_ptr);
+        return ret >>> 0;
+    }
 }
 if (Symbol.dispose) LiveQr.prototype[Symbol.dispose] = LiveQr.prototype.free;
 

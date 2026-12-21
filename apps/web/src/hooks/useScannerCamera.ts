@@ -273,8 +273,18 @@ export function useScannerCamera({
   useEffect(() => {
     void startCameraStream();
     const mountedVideoElement = videoRef.current;
+    // Some mobile browsers block even muted camera playback on direct entry.
+    // Retry from a real gesture without requesting a second camera stream.
+    const resumePlayback = () => {
+      const video = videoRef.current;
+      if (video?.paused && video.srcObject && video.srcObject === streamRef.current) {
+        void video.play()?.catch(() => undefined);
+      }
+    };
+    document.addEventListener("click", resumePlayback, true);
 
     return () => {
+      document.removeEventListener("click", resumePlayback, true);
       const stream = streamRef.current;
       if (stream) {
         stream.getTracks().forEach((track) => track.stop());

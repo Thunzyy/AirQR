@@ -433,15 +433,18 @@ pub struct GifDecodeResult {
 }
 
 pub fn decode_gif_file(gif_data: Vec<u8>) -> GifDecodeResult {
+    core_api::reset_decoder();
+    decode_gif_internal(&gif_data)
+}
+
+// A ZIP uses one decoder session across all GIFs in the archive.
+fn decode_gif_internal(gif_data: &[u8]) -> GifDecodeResult {
     use image::codecs::gif::GifDecoder as ImageGifDecoder;
     use image::AnimationDecoder;
     use rxing::{BarcodeFormat, DecodeHintType, DecodeHintValue, DecodingHintDictionary};
 
-    // Reset decoder first
-    core_api::reset_decoder();
-
     // Use image crate's GifDecoder with AnimationDecoder for proper frame compositing
-    let decoder = match ImageGifDecoder::new(Cursor::new(&gif_data)) {
+    let decoder = match ImageGifDecoder::new(Cursor::new(gif_data)) {
         Ok(d) => d,
         Err(e) => {
             return GifDecodeResult {
@@ -495,44 +498,38 @@ pub fn decode_gif_file(gif_data: Vec<u8>) -> GifDecodeResult {
             first_frame_dims = format!("{}x{}", width, height);
         }
 
-        // Convert to Luma for rxing
-        let gray_img = image::imageops::grayscale(&rgba_img);
-
-        // Decode using rxing
-        let detect_result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            rxing::helpers::detect_in_luma_with_hints(
-                gray_img.as_raw().clone(),
+        let detected = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            if let Some(packets) = crate::color::gif_packets(&rgba_img) {
+                return Some(packets);
+            }
+            let gray_img = image::imageops::grayscale(&rgba_img);
+            let result = rxing::helpers::detect_in_luma_with_hints(
+                gray_img.into_raw(),
                 width,
                 height,
                 None,
                 &mut hints.clone(),
             )
+            .ok()?;
+            Some(vec![result.getRawBytes().to_vec()])
         }));
 
-        match detect_result {
-            Ok(Ok(result)) => {
-                qr_detected += 1;
-                // Use raw bytes to preserve binary data (getText corrupts non-ASCII)
-                let binary_data = result.getRawBytes().to_vec();
-
-                // Process through decoder
-                let status = core_api::process_chunk(binary_data);
-                if status.status == "Completed" {
-                    return GifDecodeResult {
-                        success: true,
-                        filename: status.filename,
-                        file_data: status.file_data,
-                        frames_processed,
-                        qr_detected,
-                        error_msg: None,
-                    };
-                }
-            }
-            Ok(Err(_)) => {
-                decode_errors += 1;
-            }
-            Err(_) => {
-                decode_errors += 1;
+        let Ok(Some(packets)) = detected else {
+            decode_errors += 1;
+            continue;
+        };
+        qr_detected += 1;
+        for packet in packets {
+            let status = core_api::process_chunk(packet);
+            if status.status == "Completed" {
+                return GifDecodeResult {
+                    success: true,
+                    filename: status.filename,
+                    file_data: status.file_data,
+                    frames_processed,
+                    qr_detected,
+                    error_msg: None,
+                };
             }
         }
     }
@@ -606,7 +603,7 @@ pub fn decode_zip_file(zip_data: Vec<u8>) -> GifDecodeResult {
         };
 
         // Don't reset decoder between chunks - they form one stream
-        let result = decode_gif_internal(&gif_data, false);
+        let result = decode_gif_internal(&gif_data);
         total_frames += result.frames_processed;
         total_qr += result.qr_detected;
 
@@ -629,102 +626,6 @@ pub fn decode_zip_file(zip_data: Vec<u8>) -> GifDecodeResult {
         frames_processed: total_frames,
         qr_detected: total_qr,
         error_msg: Some("Incomplete: not all chunks decoded".to_string()),
-    }
-}
-
-fn decode_gif_internal(gif_data: &[u8], reset: bool) -> GifDecodeResult {
-    use image::codecs::gif::GifDecoder as ImageGifDecoder;
-    use image::AnimationDecoder;
-    use rxing::{BarcodeFormat, DecodeHintType, DecodeHintValue, DecodingHintDictionary};
-
-    if reset {
-        core_api::reset_decoder();
-    }
-
-    // Use image crate's GifDecoder with AnimationDecoder for proper frame compositing
-    let decoder = match ImageGifDecoder::new(Cursor::new(gif_data)) {
-        Ok(d) => d,
-        Err(e) => {
-            return GifDecodeResult {
-                success: false,
-                filename: None,
-                file_data: None,
-                frames_processed: 0,
-                qr_detected: 0,
-                error_msg: Some(format!("Failed to decode GIF: {}", e)),
-            };
-        }
-    };
-
-    let frames = match decoder.into_frames().collect_frames() {
-        Ok(f) => f,
-        Err(e) => {
-            return GifDecodeResult {
-                success: false,
-                filename: None,
-                file_data: None,
-                frames_processed: 0,
-                qr_detected: 0,
-                error_msg: Some(format!("Failed to extract frames: {}", e)),
-            };
-        }
-    };
-
-    let mut frames_processed = 0u32;
-    let mut qr_detected = 0u32;
-
-    // Setup hints for rxing QR detection
-    let mut hints: DecodingHintDictionary = std::collections::HashMap::new();
-    hints.insert(DecodeHintType::TRY_HARDER, DecodeHintValue::TryHarder(true));
-    hints.insert(
-        DecodeHintType::POSSIBLE_FORMATS,
-        DecodeHintValue::PossibleFormats(std::collections::HashSet::from([BarcodeFormat::QR_CODE])),
-    );
-
-    for frame in frames {
-        frames_processed += 1;
-
-        let rgba_img = frame.into_buffer();
-        let (width, height) = rgba_img.dimensions();
-        let gray_img = image::imageops::grayscale(&rgba_img);
-
-        // Decode using rxing
-        let detect_result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            rxing::helpers::detect_in_luma_with_hints(
-                gray_img.as_raw().clone(),
-                width,
-                height,
-                None,
-                &mut hints.clone(),
-            )
-        }));
-
-        if let Ok(Ok(result)) = detect_result {
-            qr_detected += 1;
-            // Use raw bytes to preserve binary data
-            let binary_data = result.getRawBytes().to_vec();
-
-            let status = core_api::process_chunk(binary_data);
-            if status.status == "Completed" {
-                return GifDecodeResult {
-                    success: true,
-                    filename: status.filename,
-                    file_data: status.file_data,
-                    frames_processed,
-                    qr_detected,
-                    error_msg: None,
-                };
-            }
-        }
-    }
-
-    GifDecodeResult {
-        success: false,
-        filename: None,
-        file_data: None,
-        frames_processed,
-        qr_detected,
-        error_msg: Some("Incomplete".to_string()),
     }
 }
 
@@ -987,6 +888,58 @@ mod tests {
         assert!(result.success, "{:?}", result.error_msg);
         assert_eq!(result.filename.as_deref(), Some("Ech\u{e9}ancier.pdf"));
         assert_eq!(result.file_data.unwrap(), data);
+    }
+
+    #[test]
+    fn web_color_gif_and_zip_recover_all_symbols_from_one_frame() {
+        use std::io::{Cursor, Write};
+        let _guard = DECODE_TEST_LOCK.lock().unwrap();
+        for layers in 2..=4 {
+            let data: Vec<u8> = (0..layers * 128 - 32).map(|i| (i % 251) as u8).collect();
+            let payload = prepare_payload("web.bin", &data, false);
+            let encoder = Encoder::with_defaults(&payload, 128);
+            let packets: Vec<_> = encoder
+                .get_encoded_packets(0)
+                .into_iter()
+                .map(|packet| {
+                    let mut wire = build_streaming_packet(
+                        packet.data(),
+                        StreamingPacketHeader {
+                            session_id: 7,
+                            chunk_id: 0,
+                            total_chunks: 1,
+                            chunk_offset: 0,
+                            total_size: payload.len() as u32,
+                            packet_size: 128,
+                            payload_id: packet.payload_id().serialize(),
+                        },
+                    );
+                    // Web mode 2 inserts the exact number of packets before the ID.
+                    wire[0] = 2;
+                    wire.splice(27..27, (layers as u32).to_be_bytes());
+                    wire
+                })
+                .collect();
+            assert_eq!(packets.len(), layers);
+            let frame = crate::color::tests::web_frame(&packets);
+            let mut gif = vec![];
+            image::codecs::gif::GifEncoder::new(&mut gif)
+                .encode_frame(image::Frame::new(frame))
+                .unwrap();
+            let mut zip = zip::ZipWriter::new(Cursor::new(vec![]));
+            zip.start_file("web.gif", zip::write::FileOptions::default())
+                .unwrap();
+            zip.write_all(&gif).unwrap();
+            for result in [
+                decode_gif_file(gif),
+                decode_zip_file(zip.finish().unwrap().into_inner()),
+            ] {
+                assert!(result.success, "{:?}", result.error_msg);
+                assert_eq!((result.frames_processed, result.qr_detected), (1, 1));
+                assert_eq!(result.filename.as_deref(), Some("web.bin"));
+                assert_eq!(result.file_data.as_deref(), Some(data.as_slice()));
+            }
+        }
     }
 
     #[test]
