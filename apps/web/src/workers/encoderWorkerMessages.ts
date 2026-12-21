@@ -24,6 +24,7 @@ export interface EncoderWorkerInitPayload {
 }
 
 export interface EncoderWorkerConfig {
+  layers?: 1 | 2 | 3 | 4;
   fps: number;
   ecc: ECCLevel;
   packetSize: number;
@@ -33,6 +34,7 @@ export interface EncoderWorkerConfig {
 }
 
 export interface EncoderParallelEncodePayload {
+  layers?: 1 | 2 | 3 | 4;
   filename: string;
   data: Uint8Array;
   sessionId: number;
@@ -53,6 +55,7 @@ export interface EncoderSharedChunkInputPayload {
 }
 
 export interface EncoderStreamingChunkEncodePayload {
+  layers?: 1 | 2 | 3 | 4;
   filename: string;
   chunkData?: Uint8Array;
   sharedChunkData?: EncoderSharedChunkInputPayload;

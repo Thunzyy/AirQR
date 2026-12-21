@@ -14,6 +14,7 @@ export const init_normal_decoder: () => void;
 export const init_streaming_decoder: () => void;
 export const liveqr_new: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => [number, number, number];
 export const liveqr_next_layers: (a: number, b: number) => [number, number, number, number];
+export const liveqr_source_symbols: (a: number) => number;
 export const measure_qr_packet_frame_size: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number) => [number, number, number];
 export const measure_streaming_qr_packet_frame_size: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number, m: number, n: number, o: number) => [number, number, number];
 export const reset_normal_decoder: () => void;

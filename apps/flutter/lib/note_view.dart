@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'airqr_icon.dart';
 import 'airqr_theme.dart';
+import 'app/tab_back.dart';
 import 'l10n/app_localizations.dart';
 
 class NoteViewerScaffold extends StatelessWidget {
@@ -30,6 +31,10 @@ class NoteViewerScaffold extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return TabBackAction(onBack: onBack, child: _buildViewer(context));
+  }
+
+  Widget _buildViewer(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final lines = content.split('\n');
 
