@@ -7,7 +7,11 @@
 <p align="center"><strong>Move any file between devices with light: no cable, no internet, no Bluetooth, no pairing.</strong></p>
 
 <p align="center">
-  <img src="assets/hero-laptop-phone.png" alt="AirQR on a laptop QR viewer and an iPhone encoder, the same transfer on two screens" width="720" />
+  <a href="https://get-airqr.pgnrd.fr/assets/airqr-en-1d3bde8b4a61.mp4">
+    <img src="apps/get-airqr/assets/poster-2f2665c073cc.jpg" width="800" alt="Watch AirQR send a file from a computer to a phone using animated QR codes" />
+  </a>
+  <br />
+  <a href="https://get-airqr.pgnrd.fr/assets/airqr-en-1d3bde8b4a61.mp4"><strong>▶ Watch the AirQR demo</strong> · 38 seconds · 1080p</a>
 </p>
 
 <p align="center">

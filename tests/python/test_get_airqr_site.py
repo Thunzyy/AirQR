@@ -54,10 +54,19 @@ def test_landing_copy_has_no_em_dash_or_template_labels() -> None:
     assert "proof-list" not in html
     assert "<span>01</span>" not in html
     assert "data-detect-note" in html
-    assert "data-qr-player" in html
-    js = (SITE / "main.js").read_text(encoding="utf-8")
-    assert "prefers-reduced-motion: reduce" in js
-    assert "AUTOPLAY_LOOPS = 4" in js
+
+
+def test_hero_plays_the_local_film_on_request() -> None:
+    html = (SITE / "index.html").read_text(encoding="utf-8")
+    assert html.count("<video") == 1
+    player = html.split("<video", 1)[1].split(">", 1)[0].split()
+    assert {"controls", "playsinline", 'preload="metadata"'} <= set(player)
+    assert "autoplay" not in player
+    assert "data-qr-player" not in html
+    for attr, suffix in (("src", ".mp4"), ("poster", ".jpg")):
+        path = next(prop.split('"')[1] for prop in player if prop.startswith(attr + "="))
+        assert path.startswith("./assets/") and path.endswith(suffix)
+        assert (SITE / path).stat().st_size > 0
 
 
 def test_static_site_has_no_inline_code_and_all_local_assets_exist() -> None:
@@ -70,8 +79,6 @@ def test_static_site_has_no_inline_code_and_all_local_assets_exist() -> None:
 
     local_assets = [
         "logo.svg",
-        "hero-qr-frame.png",
-        "hero-qr-frames.png",
         "feature-graphic.png",
         "google-play-badge.png",
         "app-store-badge.svg",
