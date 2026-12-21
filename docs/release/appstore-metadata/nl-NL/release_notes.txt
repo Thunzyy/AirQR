@@ -1,1 +1,1 @@
-De app volgt nu de taal van je iPhone (Engels of Frans). Kleine verbeteringen.
+Probeer QR-codes in kleur in de bètaversie. Kies in de geavanceerde instellingen 4, 8 of 16 kleuren voor liveoverdrachten en geanimeerde GIF’s. De encoder ziet er nu hetzelfde uit als in de webversie. De scanner leest QR-codes in kleur uit beide versies.

@@ -1,1 +1,1 @@
-O app agora segue o idioma do seu iPhone (inglês ou francês). Pequenas correções.
+Experimente os códigos QR em cores na versão beta. Escolha 4, 8 ou 16 cores nas configurações avançadas para transferências ao vivo e GIFs animados. O codificador agora tem a mesma interface da versão web. O leitor reconhece códigos QR em cores de ambas as versões.

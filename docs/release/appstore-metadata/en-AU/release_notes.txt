@@ -1,1 +1,1 @@
-The app now follows your iPhone's language (English or French). Minor fixes.
+Try color QR codes in beta. Choose 4, 8 or 16 colors in Advanced Settings for live transfers and animated GIFs. The encoder now matches the web app, and the scanner can read color QR codes from both versions.

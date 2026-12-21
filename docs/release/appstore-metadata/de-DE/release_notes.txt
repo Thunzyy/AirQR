@@ -1,1 +1,1 @@
-Die App folgt jetzt der Sprache deines iPhones (Englisch oder Französisch). Kleinere Korrekturen.
+Farbige QR-Codes sind jetzt als Beta verfügbar. Wählen Sie in den erweiterten Einstellungen 4, 8 oder 16 Farben für Live-Übertragungen und animierte GIFs. Der Encoder sieht jetzt wie in der Web-App aus. Der Scanner liest farbige QR-Codes aus beiden Versionen.

@@ -35,10 +35,10 @@ workflows:
           export PATH="$HOME/.cargo/bin:$PATH"
           cd apps/flutter
           flutter pub get --enforce-lockfile
-          # Version name comes from pubspec.yaml; the build number is Codemagic's
-          # per-workflow counter, so every upload gets a new, increasing number.
+          # The new Codemagic project starts at 1. Reserve builds 1–15 for
+          # earlier releases and keep the offset fixed when the version changes.
           flutter build ipa --release --no-pub \
-            --build-number="$BUILD_NUMBER" \
+            --build-number="$((15 + BUILD_NUMBER))" \
             --export-options-plist=/Users/builder/export_options.plist
     artifacts:
       - apps/flutter/build/ios/ipa/*.ipa
@@ -151,7 +151,8 @@ workflows:
           export PATH="$HOME/.cargo/bin:$PATH"
           cd apps/flutter
           flutter pub get --enforce-lockfile
-          flutter build macos --release --no-pub --build-number="$BUILD_NUMBER"
+          # Use the same fixed offset as iOS after the Codemagic project move.
+          flutter build macos --release --no-pub --build-number="$((15 + BUILD_NUMBER))"
           app=build/macos/Build/Products/Release/AirQR.app
           lipo "$app/Contents/MacOS/AirQR" -verify_arch arm64 x86_64
           codesign --verify --deep --strict "$app"
