@@ -9,6 +9,34 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get live_title => 'Live QR';
+
+  @override
+  String get live_mono => 'Black and white';
+
+  @override
+  String get live_colors => 'colors';
+
+  @override
+  String get live_start => 'Start live QR';
+
+  @override
+  String get live_scan => 'Read color QR codes';
+
+  @override
+  String get live_pause => 'Pause';
+
+  @override
+  String get live_resume => 'Resume';
+
+  @override
+  String get live_size => 'Reduce packet size or error correction.';
+
+  @override
+  String get live_limit =>
+      'Live QR supports files under 16 MiB including the filename.';
+
+  @override
   String get nav_encoder => 'Encoder';
 
   @override

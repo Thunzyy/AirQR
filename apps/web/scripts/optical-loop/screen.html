@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="fr"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AirQR · Émission continue</title><link rel="icon" href="/favicon.ico">
+<style>
+body{margin:0;background:#0a0b0c;color:#eee;font:500 14px/1.4 system-ui;display:grid;place-content:center;min-height:100vh;min-height:100dvh}
+canvas{image-rendering:pixelated;display:block;margin:auto}
+footer{display:flex;align-items:center;justify-content:space-between;margin-top:16px;gap:12px;color:#c5c6c8;font-size:13px;font-variant-numeric:tabular-nums}
+strong{color:#fff;font-size:16px;letter-spacing:-.4px}
+</style></head>
+<body><main>
+<canvas width="137" height="141" aria-label="Mire AirQR avec bande de calibration"></canvas>
+<footer><strong>AirQR</strong><span>Chargement…</span></footer>
+</main><script type="module">
+const canvas = document.querySelector('canvas'), label = document.querySelector('span')
+const ctx = canvas.getContext('2d',{alpha:false})
+const multi=location.pathname==='/mires.html'||new URLSearchParams(location.search).get('auto')==='1'
+const ref=await (await fetch('/assets/grids-v1.json')).json()
+for(const f of ref.frames)for(const key of ['packet','labels'])f[key]=Uint8Array.from(atob(f[key]),c=>c.charCodeAt(0))
+const sequence=multi?(await import('/assets/optical-sequence.js')).sequence:null
+let frames=ref.frames
+const auto=new URLSearchParams(location.search).get('auto')==='1'
+let trial, colors, start, last = -1, wake, smaller=false
+function resize(){
+  const d=devicePixelRatio, maximum=Math.max(1,Math.floor(Math.min((innerWidth-24)*d/137,(innerHeight-68)*d/canvas.height)))
+  // One physical pixel less per module, always preserving the whole QR.
+  const scale=maximum-Number(smaller && maximum>=5)
+  canvas.style.width=137*scale/d+'px'
+  canvas.style.height=canvas.height*scale/d+'px'
+}
+function render(t){
+  requestAnimationFrame(render)
+  if(!trial || document.hidden)return
+  const i=trial.freeze ?? (Math.floor((t-start)/100)%frames.length)
+  if(i===last || i<0)return
+  last=i
+  const pixels=ctx.createImageData(137,canvas.height), words=new Uint32Array(pixels.data.buffer)
+  words.fill(0xffffffff)
+  const strip=trial.strip
+  for(let k=0;k<137*strip;k++) words[k]=colors[Math.floor((k%137)*colors.length/137)]
+  const f=frames[i].labels
+  for(let y=0;y<129;y++)for(let x=0;x<129;x++)words[(y+strip+4)*137+x+4]=colors[f[y*129+x]]
+  ctx.putImageData(pixels,0,0)
+}
+async function poll(){
+  try{
+    const next=await (await fetch('/optical.json?screen',{cache:'no-store'})).json()
+    if(next.version!==trial?.version){
+      trial=next
+      const palette=multi&&trial.benchmark?trial.benchmark:trial.palette
+      if(multi)frames=sequence(ref,Math.log2(palette.length)).frames
+      colors=palette.map(([r,g,b])=>0xff000000|(b<<16)|(g<<8)|r)
+      canvas.height=137+trial.strip
+      smaller=false
+      resize()
+      start=performance.now()
+      last=-1
+    }
+    if(auto && trial.freeze==null){
+      const nextSize=Math.floor((performance.now()-start)/100000)%2===1
+      if(nextSize!==smaller){smaller=nextSize;resize()}
+    }
+    label.textContent='Essai '+trial.version+(multi?'  ·  '+colors.length+' couleurs':'')+'  ·  '+(trial.freeze==null?'10 FPS':'Mire fixe')
+  }catch{label.textContent='Reconnexion…'}
+  setTimeout(poll,1500)
+}
+async function stayOn(){
+  if(!document.hidden && (!wake||wake.released))try{wake=await navigator.wakeLock?.request('screen')}catch{}
+}
+addEventListener('resize',resize)
+document.addEventListener('visibilitychange',stayOn)
+stayOn()
+poll()
+requestAnimationFrame(render)
+</script></body></html>

@@ -60,6 +60,12 @@ impl LiveSource {
         })
     }
 
+    /// Source symbols needed before losses, after optional compression.
+    pub fn source_symbols(&self) -> u32 {
+        self.total
+            .div_ceil(u32::from(self.encoder.get_config().symbol_size()))
+    }
+
     /// One byte for side length followed by row-major grayscale modules.
     pub fn next_matrix(&mut self) -> anyhow::Result<Vec<u8>> {
         let mut frame = self.next_layers(1)?;
@@ -129,6 +135,26 @@ impl LiveSource {
 mod tests {
     use super::*;
     use rqrr::{Grid, SimpleGrid};
+
+    #[test]
+    fn source_count_matches_encoded_blocks_and_survives_playback() {
+        for compress in [true, false] {
+            let mut session =
+                LiveSource::new("x", &[7; 7000], 1500, QrCodeEcc::Low, compress).unwrap();
+            let count = session.source_symbols();
+            assert_eq!(
+                count as usize,
+                session
+                    .sources
+                    .iter()
+                    .map(|block| block.len())
+                    .sum::<usize>()
+            );
+            assert_eq!(count, if compress { 1 } else { 5 });
+            session.next_layers(2).unwrap();
+            assert_eq!(session.source_symbols(), count);
+        }
+    }
 
     #[test]
     fn layered_codes_preserve_each_original_packet_and_repairs() {

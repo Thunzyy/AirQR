@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="fr"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>AirQR · Scan continu</title><link rel="icon" href="/favicon.ico">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0a0b0c;color:#f6f7f8;font:500 15px/1.35 system-ui}
+main{width:min(100%,480px);margin:auto;height:100dvh;min-height:440px;display:flex;flex-direction:column;gap:14px;padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom))}
+header{display:flex;align-items:center;justify-content:space-between}
+strong{font-size:20px;letter-spacing:-.6px}
+span,small{font-size:13px;color:#b9c3cf}
+.preview{position:relative;min-height:0;flex:1;background:#15181c;border-radius:20px;overflow:hidden}
+video,canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+canvas{pointer-events:none}
+p{margin:0;text-align:center;min-height:2.7em;display:grid;align-content:center}
+section{display:flex;text-align:center}
+section div{flex:1;font-size:13px;color:#b9c3cf}
+b{display:block;font-variant-numeric:tabular-nums;color:#fff;font-size:21px}
+button{color:#101820;background:#cbe6fa;border:0;border-radius:30px;font:650 16px system-ui;min-height:50px}
+button.on{color:#fff;background:#34393e}
+small{text-align:center}
+</style></head>
+<body><main>
+<header><strong>AirQR</strong><span>Scan continu</span></header>
+<div class="preview"><video muted autoplay playsinline></video><canvas aria-hidden="true"></canvas></div>
+<p role="status">Cadre tout le QR et la bande de couleurs au-dessus.</p>
+<section><div>Principale<b>—</b></div><div>Couleur 1<b>—</b></div><div>Couleur 2<b>—</b></div><div hidden>Couleur 3<b>—</b></div></section>
+<button>Démarrer le scan</button>
+<small>Seules les mesures de la mire sont envoyées sur le réseau local. La vidéo reste sur l’iPhone.</small>
+</main><script type="module">
+const el=s=>document.querySelector(s), video=el('video'), btn=el('button'), status=el('p'), title=el('span')
+const canvas=document.createElement('canvas'), ctx=canvas.getContext('2d',{willReadFrequently:true})
+const outline=el('canvas'), pen=outline.getContext('2d')
+function drawOutline(location){
+  pen.clearRect(0,0,outline.width,outline.height)
+  if(!location)return
+  const {topLeftCorner:a,topRightCorner:b,bottomRightCorner:c,bottomLeftCorner:d}=location
+  pen.beginPath()
+  pen.moveTo(a.x,a.y)
+  for(const point of [b,c,d])pen.lineTo(point.x,point.y)
+  pen.closePath()
+  pen.strokeStyle='#00ff00'
+  pen.lineWidth=Math.max(5,Math.min(outline.width,outline.height)/120)
+  pen.stroke()
+}
+const auto=new URLSearchParams(location.search).get('auto')==='1'
+let capture,tracker,trial,session,cropped=false,submitted=0,reportDue=false,retryAt=0
+function restartTrial(){
+  tracker=new capture.ScanRegion()
+  trial=new capture.Trial(performance.now(),reference.layers)
+  clearInterval(reportTimer)
+  reportTimer=setInterval(report,1200)
+  session=seq+1
+  reset()
+}
+const run=crypto.getRandomValues(new Uint32Array(1))[0], zeros=n=>Array(n).fill(0)
+let source,stream,worker,reference,wake,active=false,busy=false,ready=false,version=0,seq=0,generation=0,lastTime=-1,waiting=0
+let stats, updating=false, sending=false, stage=0, attempts=0
+const pending=[]
+let credential='__preview_nonce__'
+// Report startup independently of decoder readiness. Never transmit
+// exception text, URLs, pixels or packet data.
+const phases=['Caméra','Configuration','Mire','Chargement du décodeur','Initialisation du décodeur',
+  'Prêt','Erreur de chargement','Erreur WebAssembly','Délai dépassé','Erreur caméra']
+function progress(step){
+  stage=step
+  if(step!==5)status.textContent=phases[step]+'…'
+}
+function reset(){
+  const layers=reference?.layers??3
+  stats={run,version,seq:++seq,w:video.videoWidth,h:video.videoHeight,analyzed:0,found:0,known:0,compared:0,qr:0,
+    layers,completeReads:0,errors:zeros(layers),accepted:zeros(layers),depth:zeros(3),before:zeros(layers),
+    after:zeros(layers),regions:zeros(9*layers),confusion:zeros(4**layers),checks:zeros(layers),
+    swatches:zeros(24),colors:0,ids:zeros(159)}
+  if(trial)Object.assign(stats,{session,unique:0,triple:0,cropped:0,decodeMs:0})
+}
+function record(d){
+  if(trial){
+    stats.decodeMs+=Math.round(performance.now()-submitted)
+    if(cropped)stats.cropped++
+    drawOutline(trial.profile?tracker.accept(d):d.found&&d.location)
+  }else drawOutline(d.found && d.location)
+  stats.analyzed++
+  if(!d.found)return
+  stats.found++
+  const grid=d.calibration?.grid, c=grid?.comparison
+  if(!c && !reference.frames.some(f=>f.packet.length===d.binaryData?.length&&f.packet.every((v,i)=>v===d.binaryData[i])))return
+  stats.known++
+  if(trial){
+    stats.unique+=trial.credit(d.binaryData,d.extraPackets)
+    if(c && d.extraPackets?.length===2)stats.triple++
+  }
+  if(d.location){
+    const {topLeftCorner:a,topRightCorner:b,bottomLeftCorner:e}=d.location
+    stats.qr=Math.round(Math.min(Math.hypot(a.x-b.x,a.y-b.y),Math.hypot(a.x-e.x,a.y-e.y)))
+  }
+  const rgb=d.calibration?.palette?.rgb
+  if(stats.layers===3&&rgb?.length===24){
+    stats.colors++
+    rgb.forEach((v,i)=>stats.swatches[i]+=v)
+  }
+  if(!c)return
+  stats.compared++
+  if(d.extraPackets?.length===stats.layers-1)stats.completeReads++
+  stats.ids[c.frame]++
+  stats.depth[(grid.captures||1)-1]++
+  for(const key of ['errors','regions','confusion'])c[key].forEach((v,i)=>stats[key][i]+=v)
+  grid.planes.forEach((p,i)=>{
+    if(['accepted','base'].includes(p.outcome))stats.accepted[i]++
+    if(p.outcome==='checksum')stats.checks[i]++
+    if(grid.singleErrors){stats.before[i]+=grid.singleErrors[i];stats.after[i]+=c.errors[i]}
+  })
+}
+async function configure(){
+  if(!active||updating||document.hidden)return
+  const token=generation
+  updating=true
+  try{
+    if(!version)progress(1)
+    const next=await (await fetch('/optical.json',{cache:'no-store'})).json()
+    if(token!==generation||!active)return
+    if(next.version===version && worker && (ready||performance.now()-waiting<6000))return
+    if(next.version!==version){attempts=retryAt=0}
+    if(attempts>=3&&!ready){
+      if(!auto)return
+      if(!retryAt)retryAt=performance.now()+15000
+      if(performance.now()<retryAt)return
+      retryAt=attempts=0
+    }
+    if(auto&&!capture)capture=await import('/capture.js?try='+Date.now())
+    if(!/^scan\.worker-[\w-]+\.js$/.test(next.worker))throw Error()
+    if(!source){
+      progress(2)
+      const ref=await (await fetch('/assets/grids-v1.json')).json()
+      for(const f of ref.frames)for(const key of ['packet','labels'])f[key]=Uint8Array.from(atob(f[key]),c=>c.charCodeAt(0))
+      source=ref
+    }
+    if(!active||token!==generation)return
+    const layers=auto&&next.benchmark?Math.log2(next.benchmark.length):3
+    reference=layers===3?source:capture.sequence(source,layers)
+    document.querySelectorAll('section div').forEach((item,i)=>{item.hidden=i>=layers})
+    drawOutline()
+    worker?.terminate()
+    ready=busy=false
+    trial=tracker=null
+    version=next.version
+    reset()
+    lastTime=-1
+    waiting=performance.now()
+    progress(3)
+    const url=new URL('/assets/'+next.worker,location.href)
+    if(attempts++)url.searchParams.set('retry',String(Date.now()))
+    const w=worker=new Worker(url,{type:'module'})
+    function failed(step){
+      if(w!==worker)return
+      busy=ready=false
+      w.terminate()
+      worker=null
+      drawOutline()
+      progress(step)
+      status.textContent=phases[step]+(attempts>=3&&!auto?' · Arrête et redémarre le scan.':' · Nouvelle tentative…')
+    }
+    let first=true
+    w.onmessage=({data:d})=>{
+      if(w!==worker)return
+      if(d.type==='WORKER_READY'){progress(4);w.postMessage({type:'WARMUP'})}
+      if(d.type==='WARMUP_ERROR'){failed(7);return}
+      if(d.type==='WARMUP_COMPLETE'){progress(5);attempts=0;ready=true;if(auto)restartTrial(); title.textContent='Essai '+version+' · En cours'}
+      if(d.type==='SCAN_RESULT'){busy=false;record(d);if(reportDue)report()}
+    }
+    w.onerror=()=>failed(6)
+    w.onmessageerror=()=>failed(6)
+    setTimeout(()=>{if(w===worker&&!ready)failed(8)},5500)
+    w.scan=(data,width,height,region)=>{
+      const message={type:'SCAN',data,width,height,measurePalette:true}
+      if(region){message.regionX=region.x;message.regionY=region.y}
+      if(first){message.gridReference=reference;first=false}
+      busy=true
+      waiting=performance.now()
+      w.postMessage(message,[data.buffer])
+    }
+  }catch{
+    if(token!==generation||!active)return
+    if(stage===3)progress(6)
+    else status.textContent='Connexion au serveur…'
+  }
+  finally{updating=false}
+}
+function frame(token){
+  if(token!==generation||!active)return
+  requestAnimationFrame(()=>frame(token))
+  if(busy&&performance.now()-waiting>6000&&ready){ready=false;progress(8)}
+  if(!ready||busy||document.hidden||video.readyState<video.HAVE_CURRENT_DATA)return
+  if(video.currentTime===lastTime && performance.now()-waiting<250)return
+  lastTime=video.currentTime
+  const w=video.videoWidth,h=video.videoHeight
+  if(!w||!h)return
+  submitted=performance.now()
+  if(outline.width!==w||outline.height!==h){outline.width=w;outline.height=h}
+  const region=trial?.profile?tracker.begin(w,h,token):undefined
+  cropped=!!region
+  const width=region?.w??w,height=region?.h??h
+  if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height}
+  ctx.drawImage(video,region?.x??0,region?.y??0,width,height,0,0,width,height)
+  worker.scan(ctx.getImageData(0,0,width,height).data,width,height,region)
+}
+async function report(){
+  if(!active||document.hidden)return
+  // Switch profiles only between exposures. Keep reporting stalled workers.
+  reportDue=!!(trial&&busy&&ready&&performance.now()-waiting<1200)
+  if(reportDue)return
+  const batch={...stats,stage,attempts,videoState:video.readyState}
+  if(trial){
+    trial.finish(batch,performance.now())
+    if(batch.end)tracker=new capture.ScanRegion()
+  }
+  reset()
+  // Keep the experiment clock independent of network latency.
+  pending.push(batch)
+  if(pending.length>25)pending.shift()
+  sendNext()
+}
+async function sendNext(){
+  if(!active||sending||!pending.length||document.hidden)return
+  const token=generation,batch=pending[0]
+  const controller=new AbortController(), timer=setTimeout(()=>controller.abort(),5000)
+  sending=true
+  let delivered=false
+  try{
+    const r=await fetch('/api/optical',{method:'POST',credentials:'omit',cache:'no-store',signal:controller.signal,
+      headers:{'Content-Type':'application/json','X-AirQR-Metrics':credential},body:JSON.stringify(batch)})
+    if(r.status===403){
+      // A restarted preview issues a new nonce. Keep the existing camera.
+      const page=await (await fetch('/boucle',{cache:'no-store',signal:controller.signal})).text()
+      const next=page.match(/let credential='([0-9a-f]{48})'/)
+      if(next)credential=next[1]
+    }
+    if(!active||token!==generation)return
+    if(r.status===400||r.status===204){
+      if(pending[0]===batch)pending.shift()
+    }
+    if(r.status!==204)throw Error()
+    delivered=true
+    if(batch.version!==version)return
+    title.textContent=version?'Essai '+version+' · Connecté':'Connecté'
+    if(!ready||batch.stage!==5||(trial&&batch.session!==session))return
+    if(trial)title.textContent='V'+version+' · '+(batch.profile?'Recadrage':'Image entière')
+    const n=batch.compared
+    if(n)status.textContent='Mesures reçues ✓ · '+n+' lectures'+(batch.depth[1]+batch.depth[2]?' · Fusion':'')
+    else if(batch.known)status.textContent='QR détecté. Inclus la bande de couleurs.'
+    else if(batch.found)status.textContent='QR détecté. Pour le mesurer, affiche la mire /ecran.'
+    else if(batch.analyzed)status.textContent='Aucun QR détecté. Rapproche le téléphone et garde les quatre coins visibles.'
+    else status.textContent='En attente des images de la caméra…'
+    if(trial&&n&&batch.elapsed)status.textContent='Mesures reçues ✓ · '+Math.round(batch.unique*1000/batch.elapsed)+' paquets/s'
+    document.querySelectorAll('b').forEach((b,i)=>b.textContent=n&&i<batch.layers?(100*batch.errors[i]/(16641*n)).toFixed(2).replace('.',',')+' %':'—')
+  }catch{if(active&&token===generation)title.textContent='Reconnexion…'}
+  finally{clearTimeout(timer);sending=false;if(delivered)sendNext()}
+}
+async function stayOn(){
+  if(active&&!document.hidden&&(!wake||wake.released))try{wake=await navigator.wakeLock?.request('screen')}catch{}
+}
+function stop(){
+  generation++;active=busy=ready=reportDue=false
+  trial=tracker=null
+  pending.length=0
+  retryAt=0
+  worker?.terminate();worker=null
+  stream?.getTracks().forEach(t=>t.stop());video.srcObject=null
+  wake?.release().catch(()=>{})
+  drawOutline()
+  canvas.width=0
+  btn.textContent='Démarrer le scan';btn.className=''
+  title.textContent='Scan arrêté';status.textContent='Caméra coupée.'
+}
+btn.onclick=async()=>{
+  if(active)return stop()
+  const token=++generation
+  attempts=version=0
+  reset()
+  progress(0)
+  active=true;btn.textContent='Arrêter';btn.className='on'
+  status.textContent='Ouverture de la caméra…'
+  stayOn()
+  try{
+    const input=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720},frameRate:{ideal:30}},audio:false})
+    if(token!==generation){input.getTracks().forEach(t=>t.stop());return}
+    stream=input
+    video.srcObject=stream
+    await video.play()
+    if(token!==generation)return
+    status.textContent='Cadre le QR et sa bande de couleurs.'
+    configure();frame(token)
+  }catch{if(token===generation){progress(9);report();stop();status.textContent='Autorise la caméra dans Safari puis réessaie.'}}
+}
+setInterval(configure,1800)
+let reportTimer=setInterval(report,1200)
+addEventListener('pagehide',stop)
+document.addEventListener('visibilitychange',()=>{if(active&&!document.hidden){stayOn();if(trial)restartTrial();video.play().catch(()=>{})}})
+</script></body></html>

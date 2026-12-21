@@ -35,3 +35,13 @@ def test_lazy_route_preloads_resolve_embedded_assets_regardless_of_minified_name
 def test_unrelated_path_builders_are_unchanged():
     code = 'const g1 = function(path) { return "/" + path; };'
     assert singlefile.patch_js_module(code, "/assets/index.js", [], {}) == code
+
+
+def test_resolve_hashed_wasm_literal_once_in_worker():
+    code = 'const file="/assets/zxing_reader-Ab_12.wasm";'
+    url = 'new URL("/assets/codec.wasm", import.meta.url)'
+    patched = singlefile.patch_js_module(code + url, "/assets/scan.worker.js", [], {})
+    assert patched == (
+        'const file=globalThis.__airqr_asset_url("/assets/zxing_reader-Ab_12.wasm");'
+        'globalThis.__airqr_asset_url("/assets/codec.wasm")'
+    )

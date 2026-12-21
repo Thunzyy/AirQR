@@ -98,7 +98,9 @@ const AppShell: React.FC<AppShellProps> = ({ children }) => {
         id="main-content"
         className="relative flex-1 min-h-0 overflow-y-auto custom-scrollbar"
       >
-        {children}
+        <div className="relative mx-auto h-full max-w-[850px]">
+          {children}
+        </div>
       </main>
     </div>
   );

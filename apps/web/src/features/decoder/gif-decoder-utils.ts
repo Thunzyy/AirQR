@@ -2,33 +2,20 @@
 import { GifReader } from "omggif";
 import { unzipFilesInWorker } from "../../utils/zipWorker";
 
-/**
- * Extract all frames from a GIF file as ImageData
- */
-export async function extractGifFrames(
-  gifData: Uint8Array
-): Promise<ImageData[]> {
+// Decode sequentially so partial frames retain the preceding canvas. A color
+// transfer can finish before we need the monochrome fallback rotations.
+export function openGifFrames(gifData: Uint8Array) {
   const reader = new GifReader(gifData);
-  const width = reader.width;
-  const height = reader.height;
-  const numFrames = reader.numFrames();
-
-  const frames: ImageData[] = [];
-  const pixelBuffer = new Uint8Array(width * height * 4);
-
-  for (let i = 0; i < numFrames; i++) {
-    reader.decodeAndBlitFrameRGBA(i, pixelBuffer);
-
-    // Create a new ImageData for this frame
-    const imageData = new ImageData(
-      new Uint8ClampedArray(pixelBuffer),
-      width,
-      height
-    );
-    frames.push(imageData);
-  }
-
-  return frames;
+  const { width, height } = reader;
+  const pixels = new Uint8Array(width * height * 4);
+  let index = 0;
+  return {
+    length: reader.numFrames(),
+    next() {
+      reader.decodeAndBlitFrameRGBA(index++, pixels);
+      return new ImageData(new Uint8ClampedArray(pixels), width, height);
+    },
+  };
 }
 
 /**

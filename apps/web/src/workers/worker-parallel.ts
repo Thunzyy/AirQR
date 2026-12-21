@@ -9,6 +9,7 @@ import { QRWorkerPool } from "./qr-worker-pool";
 import type { QRPacketTask } from "./qrWorkerMessages";
 import { GifWriter } from "omggif";
 import { writeGifFrame } from "./gifWriterInterop";
+import { createColorGif } from "./colorGif";
 import { createContiguousBatchFlusher } from "./gifAssemblyPipeline";
 import {
   buildPackedQrWorkerRange,
@@ -115,8 +116,10 @@ const createGifAssemblyState = (
   frameByteLength: number,
   totalFrames: number,
   frameDelay: number,
+  layers: 1 | 2 | 3 | 4 = 1,
 ): GifAssemblyState => {
   const imgSize = Math.sqrt(frameByteLength);
+  if (layers !== 1) return createColorGif(imgSize, totalFrames, frameDelay, layers);
   const gifWidth = imgSize;
   const gifHeight = imgSize;
   const estimatedSize =
@@ -327,7 +330,7 @@ self.onmessage = async (e: MessageEvent<EncoderWorkerRequest>) => {
       self.postMessage({
         type: "METADATA",
         payload: {
-          minFrames: minPackets,
+          minFrames: Math.ceil(minPackets / (message.payload.layers ?? 1)),
           totalFrames,
           chunkId,
           packetSize: firstPacketPayloadSize,
@@ -383,7 +386,8 @@ self.onmessage = async (e: MessageEvent<EncoderWorkerRequest>) => {
       const gifAssembly = createGifAssemblyState(
         actualFrameSize,
         totalFrames,
-        frameDelay
+        frameDelay,
+        message.payload.layers,
       );
 
       // Step 2: Try to allocate SharedArrayBuffer
@@ -627,7 +631,7 @@ self.onmessage = async (e: MessageEvent<EncoderWorkerRequest>) => {
       self.postMessage({
         type: "METADATA",
         payload: {
-          minFrames: minPackets,
+          minFrames: Math.ceil(minPackets / (message.payload.layers ?? 1)),
           totalFrames,
           packetSize: firstPacketPayloadSize,
           effectivePacketSize,
@@ -687,7 +691,8 @@ self.onmessage = async (e: MessageEvent<EncoderWorkerRequest>) => {
       const gifAssembly = createGifAssemblyState(
         detectedFrameSize,
         totalFrames,
-        frameDelay
+        frameDelay,
+        message.payload.layers,
       );
 
       // Step 2: Try to allocate SharedArrayBuffer with actual size

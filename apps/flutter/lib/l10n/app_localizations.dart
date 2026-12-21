@@ -98,6 +98,60 @@ abstract class AppLocalizations {
     Locale('fr'),
   ];
 
+  /// No description provided for @live_title.
+  ///
+  /// In en, this message translates to:
+  /// **'Live QR'**
+  String get live_title;
+
+  /// No description provided for @live_mono.
+  ///
+  /// In en, this message translates to:
+  /// **'Black and white'**
+  String get live_mono;
+
+  /// No description provided for @live_colors.
+  ///
+  /// In en, this message translates to:
+  /// **'colors'**
+  String get live_colors;
+
+  /// No description provided for @live_start.
+  ///
+  /// In en, this message translates to:
+  /// **'Start live QR'**
+  String get live_start;
+
+  /// No description provided for @live_scan.
+  ///
+  /// In en, this message translates to:
+  /// **'Read color QR codes'**
+  String get live_scan;
+
+  /// No description provided for @live_pause.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause'**
+  String get live_pause;
+
+  /// No description provided for @live_resume.
+  ///
+  /// In en, this message translates to:
+  /// **'Resume'**
+  String get live_resume;
+
+  /// No description provided for @live_size.
+  ///
+  /// In en, this message translates to:
+  /// **'Reduce packet size or error correction.'**
+  String get live_size;
+
+  /// No description provided for @live_limit.
+  ///
+  /// In en, this message translates to:
+  /// **'Live QR supports files under 16 MiB including the filename.'**
+  String get live_limit;
+
   /// No description provided for @nav_encoder.
   ///
   /// In en, this message translates to:
