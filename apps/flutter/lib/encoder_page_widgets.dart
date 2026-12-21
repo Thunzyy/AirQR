@@ -623,6 +623,8 @@ class _EncoderSourceAction extends StatelessWidget {
 }
 
 class EncoderSettingsPanel extends StatelessWidget {
+  final int liveLayers;
+  final ValueChanged<int>? onLiveLayersChanged;
   final bool expanded;
   final VoidCallback onToggleExpanded;
   final int fps;
@@ -645,6 +647,8 @@ class EncoderSettingsPanel extends StatelessWidget {
   final ValueChanged<String> onChunkSizeChanged;
 
   const EncoderSettingsPanel({
+    this.liveLayers = 1,
+    this.onLiveLayersChanged,
     super.key,
     required this.expanded,
     required this.onToggleExpanded,
@@ -671,6 +675,10 @@ class EncoderSettingsPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final modes = [
+      l10n.live_mono,
+      for (final count in [4, 8, 16]) '$count ${l10n.live_colors}',
+    ];
     return Container(
       decoration: BoxDecoration(
         color: AirQrTheme.card(context),
@@ -741,6 +749,14 @@ class EncoderSettingsPanel extends StatelessWidget {
                   padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
                   child: Column(
                     children: [
+                      if (onLiveLayersChanged != null)
+                        _EncoderStringDropdown(
+                          label: l10n.live_title,
+                          value: modes[liveLayers - 1],
+                          options: modes,
+                          onChanged: (value) =>
+                              onLiveLayersChanged!(modes.indexOf(value) + 1),
+                        ),
                       _EncoderSliderRow(
                         label: l10n.encoder_frameRate,
                         valueLabel: '$fps fps',

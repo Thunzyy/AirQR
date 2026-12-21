@@ -266,6 +266,12 @@ html, body, #root {
     background: var(--airqr-generate-button-hover);
   }
 
+  .airqr-generate-button:disabled {
+    background: var(--airqr-disabled-surface);
+    color: var(--airqr-text-muted);
+    opacity: 1;
+  }
+
   .airqr-generate-button .airqr-icon {
     color: inherit;
   }
@@ -501,9 +507,10 @@ html, body, #root {
 
   .airqr-settings-menu {
     border-radius: 34px;
+    overflow: hidden;
     background: var(--airqr-card-surface);
     color: var(--airqr-text-primary);
-    padding: 18px 0;
+    padding: 12px;
     box-shadow: var(--airqr-shadow-strong);
     backdrop-filter: blur(22px) saturate(132%);
     -webkit-backdrop-filter: blur(22px) saturate(132%);
@@ -515,7 +522,8 @@ html, body, #root {
     width: 100%;
     align-items: center;
     gap: 18px;
-    padding: 10px 24px;
+    padding: 10px 12px;
+    border-radius: 22px;
     text-align: left;
     color: var(--airqr-text-primary);
     transition:
@@ -523,8 +531,15 @@ html, body, #root {
       transform 150ms ease;
   }
 
-  .airqr-settings-menu-row:hover {
+  .airqr-settings-menu-row:hover,
+  .airqr-settings-menu-row:focus-visible,
+  .airqr-settings-menu-row:active {
     background: var(--airqr-control-surface);
+  }
+
+  .airqr-settings-menu-row:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: -2px;
   }
 
   .airqr-settings-menu-row:active {
@@ -760,6 +775,53 @@ html, body, #root {
 
   .image-pixelated {
     image-rendering: pixelated;
+  }
+
+  [data-live="inline"] {
+    scroll-margin-bottom: 96px;
+  }
+
+  .airqr-live-controls {
+    container-type: inline-size;
+  }
+
+  @container (max-width: 490px) {
+    .airqr-live-controls .airqr-steppers {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  @media (max-width: 639px) {
+    [data-live="inline"]:has(.airqr-live-controls) .airqr-live-preview {
+      height: clamp(300px, min(100vw, 100dvh - 462px), 600px);
+    }
+  }
+
+  /* Keep the QR and the controls clear of the bottom navigation in landscape. */
+  @media (min-width: 640px) and (max-height: 500px) {
+    [data-live]:has(.airqr-live-controls) {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 356px;
+      align-items: center;
+    }
+
+    [data-live="inline"] .airqr-live-preview {
+      height: max(232px, 100dvh - 112px);
+    }
+
+    [data-live="fullscreen"] .airqr-live-preview {
+      height: 100dvh;
+    }
+
+    [data-live] .airqr-live-preview {
+      padding-block: 52px 8px;
+    }
+
+    [data-live] .airqr-live-controls {
+      max-height: none;
+      margin-top: 36px;
+      padding-block: 4px;
+    }
   }
 
   .animate-fade-in {

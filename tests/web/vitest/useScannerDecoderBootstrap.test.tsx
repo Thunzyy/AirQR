@@ -117,6 +117,20 @@ describe("useScannerDecoderBootstrap", () => {
     initScanWorkerMock.mockResolvedValue(workerRef.current);
   });
 
+  it("shows a decoder error instead of starting the camera loop with a failed worker", async () => {
+    initScanWorkerMock.mockRejectedValueOnce(new Error("worker unavailable"));
+    const { args, mocks } = createArgs();
+    const { result } = renderHook(() => useScannerDecoderBootstrap(args));
+    await waitFor(() => expect(mocks.setStatus).toHaveBeenLastCalledWith("scanner.decoderError"));
+    expect(mocks.setDecoderInitialized).toHaveBeenLastCalledWith(false);
+    expect(args.scanWorkerRef.current).toBeNull();
+    expect(result.current).toBeTypeOf("function");
+    act(() => result.current?.());
+    await waitFor(() => expect(args.scanWorkerRef.current).toBe(workerRef.current));
+    expect(result.current).toBeUndefined();
+    expect(mocks.setDecoderInitialized).toHaveBeenLastCalledWith(true);
+  });
+
   it("restores stored resume packets into the decoders and marks the decoder ready", async () => {
     const streamingPacket = new Uint8Array(31);
     streamingPacket[0] = 1;

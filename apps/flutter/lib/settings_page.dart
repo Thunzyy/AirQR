@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:io';
 import 'dart:math' as math;
 
@@ -8,6 +9,7 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'app/app_preferences.dart';
+import 'app/tab_back.dart';
 import 'airqr_icon.dart';
 import 'airqr_theme.dart';
 import 'camera_preferences.dart';
@@ -137,6 +139,7 @@ class _SettingsPageState extends State<SettingsPage> {
 
   List<String> _desktopCameraDevices = const [];
   String? _selectedDesktopCameraName;
+  bool _readColor = false;
   MobileCameraFacingPreference _mobileCameraFacing =
       MobileCameraFacingPreference.back;
 
@@ -248,6 +251,9 @@ class _SettingsPageState extends State<SettingsPage> {
   Future<void> _loadSettings() async {
     final snapshot = await _pageController.load();
 
+    _readColor =
+        (await SharedPreferences.getInstance()).getBool('scanner_color') ??
+        false;
     _selectedPreset = snapshot.selectedPreset;
     _settings = snapshot.scannerSettings;
     _fps = snapshot.encoderSettings.fps;
@@ -790,9 +796,7 @@ class _SettingsPageState extends State<SettingsPage> {
       canPop: !widget.isActive || _selectedSettingsSection == null,
       onPopInvokedWithResult: (didPop, result) {
         if (!didPop && widget.isActive && _selectedSettingsSection != null) {
-          setState(() {
-            _selectedSettingsSection = null;
-          });
+          _backToMenu();
         }
       },
       child: Scaffold(
@@ -801,7 +805,10 @@ class _SettingsPageState extends State<SettingsPage> {
         body: SafeArea(
           child: _selectedSettingsSection == null
               ? _buildSettingsMenu(context)
-              : _buildSettingsDetail(context),
+              : TabBackAction(
+                  onBack: _backToMenu,
+                  child: _buildSettingsDetail(context),
+                ),
         ),
       ),
     );
@@ -846,6 +853,12 @@ class _SettingsPageState extends State<SettingsPage> {
     );
   }
 
+  void _backToMenu() {
+    setState(() {
+      _selectedSettingsSection = null;
+    });
+  }
+
   Widget _buildSettingsDetail(BuildContext context) {
     final selectedSection = _selectedSettingsSection;
     final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
@@ -853,16 +866,10 @@ class _SettingsPageState extends State<SettingsPage> {
       context,
     ).firstWhere((entry) => entry.section == selectedSection);
 
-    void backToMenu() {
-      setState(() {
-        _selectedSettingsSection = null;
-      });
-    }
-
     // The back button and title stay pinned while the section scrolls, and
     // a swipe from the left edge goes back, like an iOS navigation stack.
     return _SettingsEdgeSwipeBack(
-      onBack: backToMenu,
+      onBack: _backToMenu,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -873,7 +880,7 @@ class _SettingsPageState extends State<SettingsPage> {
               textColor: _primaryTextColor,
               buttonColor: _fieldBackgroundColor,
               borderColor: _subtleBorderColor,
-              onBack: backToMenu,
+              onBack: _backToMenu,
             ),
           ),
           Expanded(
@@ -906,6 +913,19 @@ class _SettingsPageState extends State<SettingsPage> {
         return [
           _buildScannerPresetSection(),
           const SizedBox(height: 16),
+          if (Platform.isAndroid || Platform.isIOS)
+            SwitchListTile.adaptive(
+              title: Text(AppLocalizations.of(context)!.live_scan),
+              value: _readColor,
+              onChanged: (value) async {
+                setState(() => _readColor = value);
+                await (await SharedPreferences.getInstance()).setBool(
+                  'scanner_color',
+                  value,
+                );
+                if (mounted) widget.settingsChangedNotifier.value++;
+              },
+            ),
           _buildScannerAdvancedSection(context),
         ];
       case _SettingsSection.sync:
