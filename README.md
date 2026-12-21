@@ -38,8 +38,6 @@
 
 **AirQR** is an open-source, air-gapped file-transfer tool. It encodes a file into a looping **animated QR-code GIF** using **RaptorQ fountain codes**, then rebuilds the original on another device by scanning the screen. Missing or corrupted frames are tolerated: the receiver does not need every frame, only enough unique packets. Inspired by [divan's txqr](https://github.com/divan/txqr).
 
-**[Color QR codes (beta)](#color-qr-codes-beta)** carry up to four packets per frame. With 16 colors at 10 FPS, Safari on an iPhone read **51.2 kB/s** of useful packet data from a test pattern.
-
 AirQR is not a Wi-Fi replacement. It is for cases where pairing, network, or cables are unavailable or undesirable: secrets, configs, air-gapped machines, two devices that should not share a LAN.
 
 
@@ -52,10 +50,11 @@ AirQR is not a Wi-Fi replacement. It is for cases where pairing, network, or cab
 
 - [What AirQR is](#what-airqr-is)
 - [How it works](#how-it-works)
+- [Performance](#performance)
+  - [Compared to other transports](#compared-to-other-transports)
 - [Features](#features)
-- [Color QR codes (beta)](#color-qr-codes-beta)
+  - [Color QR codes (beta)](#color-qr-codes-beta)
 - [Quick start](#quick-start)
-- [Compared to other transports](#compared-to-other-transports)
 - [Documentation](#documentation)
 - [Repository layout](#repository-layout)
 - [License](#license)
@@ -95,21 +94,9 @@ AirQR turns a file, folder, or note into an animated QR GIF on one screen. A pho
 
 [Fountain codes](https://en.wikipedia.org/wiki/Fountain_code) make this practical. A naive QR slideshow fails if you miss one frame. RaptorQ is rateless: any *K + ε* unique packets rebuild the file, in any order. With 20% overhead, scanning about 83% of the generated frames is enough. The GIF loops until the decoder is done.
 
+## Performance
 
-
-## Features
-
-- **Air-gapped by default** — no internet, Bluetooth, Wi-Fi, or USB required for a one-screen to one-camera transfer
-- **No pairing, no account, no upload** — data stays on the devices; the GIF is the transport
-- **Fountain-code resilience** — missed frames do not block the transfer
-- **Same engine everywhere** — Rust core for WASM (web) and native (Flutter)
-- **Optional multi-device resume** — a Python sync server can fill packet gaps across scanners
-- **Portable HTML** — encode and decode from one file, including on a locked-down machine
-- **Smart benchmark** — finds FPS / packet size / ECC for your hardware
-
-## Color QR codes (beta)
-
-In AirQR Web, enable **Advanced Settings → QR color** and choose a palette for a GIF or live display. Keep the calibration strip above the QR code in view. Each layer carries one packet. If the camera struggles to distinguish the colors, try a smaller palette or switch back to black and white.
+### Color decoding at 10 FPS
 
 | Palette | Layers | iPhone test pattern at 10 FPS | Simulated file transfer at 10 FPS | Speedup in simulation |
 | --- | ---: | ---: | ---: | ---: |
@@ -124,7 +111,36 @@ In AirQR Web, enable **Advanced Settings → QR color** and choose a palette for
 
 **Other hardware.** A Xiaomi phone scanning a four-color live display at 20 FPS reconstructed 256 KiB in 4.68 seconds from the first packet (**56.05 kB/s**, excluding startup), with 61 unique color packets and matching SHA-256 hashes.
 
-**Flutter.** On iOS and Android, enable **Read color QR codes** in scanner settings. Native live display and GIF/ZIP import support 4, 8 and 16 colors. Native GIF export remains monochrome. Use the Web encoder to create a color GIF.
+### Compared to other transports
+
+In a quick test on an iPhone 17 Pro, AirQR reached **53.02 kB/s** with 4 colors, about the same as the NFC estimate below. At 30 FPS, color increased throughput by **44%** over black and white on the same phone.
+
+| Transport | Throughput | 13 kB at this rate | Needs |
+| --- | ---: | ---: | --- |
+| **AirQR** (iPhone 12, black and white) | ~8 kB/s | ~1.6 s | Camera + screen |
+| **AirQR** (iPhone 17 Pro, black and white, 30 FPS) | 36.93 kB/s | ~352 ms | Camera + screen |
+| **AirQR** (iPhone 17 Pro, 4 colors, 30 FPS) | **53.02 kB/s** | **~245 ms** | Camera + screen |
+| NFC | ~50 kB/s | ~260 ms | NFC radios, tap |
+| Bluetooth 5 | ~250 kB/s | ~52 ms | Pairing / discovery |
+| AirDrop | ~40 MB/s | ~0.33 ms | Apple devices |
+| Wi-Fi 6 | ~150 MB/s | ~0.09 ms | Same network |
+| **[HDMI Transfer](https://github.com/Thunzyy/HDMI-transfer)** (1080p60) | **185.28 MB/s** | ~0.07 ms | HDMI cable + capture card |
+
+The 13 kB column estimates payload time by dividing 13,000 bytes by each rate. Actual transfers also take time to start. The iPhone 17 Pro rates come from two 48 KiB transfers per setting. The [fastest verified HDMI Transfer run](https://github.com/Thunzyy/HDMI-transfer/blob/main/docs/benchmarks.md) took 23.18 s for 4 GiB, plus 1.80 s for setup and calibration.
+
+## Features
+
+- **Air-gapped by default** — no internet, Bluetooth, Wi-Fi, or USB required for a one-screen to one-camera transfer
+- **No pairing, no account, no upload** — data stays on the devices; the GIF is the transport
+- **Fountain-code resilience** — missed frames do not block the transfer
+- **Same engine everywhere** — Rust core for WASM (web) and native (Flutter)
+- **Optional multi-device resume** — a Python sync server can fill packet gaps across scanners
+- **Portable HTML** — encode and decode from one file, including on a locked-down machine
+- **Smart benchmark** — finds FPS / packet size / ECC for your hardware
+- <a id="color-qr-codes-beta"></a>**Color QR codes (beta)** — send up to four packets per frame using 4, 8 or 16 colors.
+  - **Web** — choose **Advanced Settings → QR color** for a GIF or live display.
+  - **iOS and Android** — enable **Read color QR codes** in scanner settings. The apps support color in live display and GIF/ZIP imports. Use the web encoder to export a color GIF.
+  - Keep the calibration strip above the QR code in view. If scanning is unreliable, try fewer colors or switch to black and white.
 
 ## Quick start
 
@@ -178,23 +194,6 @@ This launches the Vite frontend and the optional Python sync server. API and Web
 git clone https://github.com/Thunzyy/AirQR.git
 cd AirQR
 ```
-
-## Compared to other transports
-
-In a quick test on an iPhone 17 Pro, AirQR reached **53.02 kB/s** with 4 colors, about the same as the NFC estimate below. At 30 FPS, color increased throughput by **44%** over black and white on the same phone.
-
-| Transport | Throughput | 13 kB at this rate | Needs |
-| --- | ---: | ---: | --- |
-| **AirQR** (iPhone 12, black and white) | ~8 kB/s | ~1.6 s | Camera + screen |
-| **AirQR** (iPhone 17 Pro, black and white, 30 FPS) | 36.93 kB/s | ~352 ms | Camera + screen |
-| **AirQR** (iPhone 17 Pro, 4 colors, 30 FPS) | **53.02 kB/s** | **~245 ms** | Camera + screen |
-| NFC | ~50 kB/s | ~260 ms | NFC radios, tap |
-| Bluetooth 5 | ~250 kB/s | ~52 ms | Pairing / discovery |
-| AirDrop | ~40 MB/s | ~0.33 ms | Apple devices |
-| Wi-Fi 6 | ~150 MB/s | ~0.09 ms | Same network |
-| **[HDMI Transfer](https://github.com/Thunzyy/HDMI-transfer)** (1080p60) | **185.28 MB/s** | ~0.07 ms | HDMI cable + capture card |
-
-The 13 kB column estimates payload time by dividing 13,000 bytes by each rate. Actual transfers also take time to start. The iPhone 17 Pro rates come from two 48 KiB transfers per setting. The [fastest verified HDMI Transfer run](https://github.com/Thunzyy/HDMI-transfer/blob/main/docs/benchmarks.md) took 23.18 s for 4 GiB, plus 1.80 s for setup and calibration.
 
 ## Documentation
 
