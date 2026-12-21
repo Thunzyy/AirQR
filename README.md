@@ -96,20 +96,24 @@ AirQR turns a file, folder, or note into an animated QR GIF on one screen. A pho
 
 ## Performance
 
-### Color decoding at 10 FPS
+### Quick test on iPhone 17 Pro
 
-| Palette | Layers | iPhone test pattern at 10 FPS | Simulated file transfer at 10 FPS | Speedup in simulation |
-| --- | ---: | ---: | ---: | ---: |
-| Black and white | 1 | Not measured | 11.74 s | 1× |
-| 4 colors | 2 | 29.2 kB/s | 5.90 s | 1.99× |
-| 8 colors | 3 | 36.8 kB/s | 4.00 s | 2.94× |
-| 16 colors | 4 | **51.2 kB/s** | **2.99 s** | **3.93×** |
+We ran **48 transfers** with AirQR Web. See the [full benchmark on the blog](docs/blog/airqr-animated-qr-transfer.mdx#quick-test-on-iphone-17-pro).
 
-**iPhone camera.** We counted distinct packets in each roughly three-second window in Safari, at 1,448 payload bytes per packet and 1,000 bytes per kB. The 4- and 8-color runs used an earlier decoder. Over 131.8 seconds, the 16-color decoder (V110) recovered all four layers on 1,441 of 1,496 grids comparable with the sender (96.3%), or 79.8% of all 1,805 frames analyzed. Partial reads also contribute packets. An older black-and-white test on an iPhone 12 scanning a laptop averaged about **8 KB/s** under different conditions.
+| Palette | Best FPS | Throughput | Gain vs. black and white |
+| --- | ---: | ---: | ---: |
+| Black and white | 30 | 36.93 kB/s | Baseline |
+| **4 colors** | **30** | **53.02 kB/s** | **+44%** |
+| 8 colors | 30 | 50.75 kB/s | +37% |
+| 16 colors | 15 | 47.65 kB/s | +29% |
 
-**Black-and-white comparison.** In Chromium with a simulated camera, we timed the same 176,000-byte GIF payload twice per palette from the first QR displayed until download was ready. The table shows mean times. All eight downloads matched the source byte for byte. The **3.93×** gain applies to that controlled comparison.
+Depending on your hardware, using the [Flutter app](#downloads) on **both the sender and receiver** can significantly improve throughput.
 
-**Other hardware.** A Xiaomi phone scanning a four-color live display at 20 FPS reconstructed 256 KiB in 4.68 seconds from the first packet (**56.05 kB/s**, excluding startup), with 61 unique color packets and matching SHA-256 hashes.
+### Earlier benchmarks
+
+The [iPhone 12 benchmark](docs/blog/assets/benchmark-5560/benchmark-5560.csv) measured a median of **4.16 kB/s** for a 13 KiB black-and-white transfer across 260 configurations at 10 FPS. A separate 16-color test pattern at 10 FPS delivered **51.2 kB/s** of continuous packet data. In a [simulated camera test](docs/blog/airqr-animated-qr-transfer.mdx), 16 colors transferred a 176,000-byte file **3.93×** as fast as black and white. Each experiment used a different timing method.
+
+**Separate peak measurement.** A Xiaomi phone scanning a four-color live display at 20 FPS reconstructed 256 KiB in 4.68 seconds from the first packet (**56.05 kB/s**, excluding startup), with 61 unique color packets and matching SHA-256 hashes.
 
 ### Compared to other transports
 
@@ -139,7 +143,7 @@ The 13 kB column estimates payload time by dividing 13,000 bytes by each rate. A
 - **Smart benchmark** — finds FPS / packet size / ECC for your hardware
 - <a id="color-qr-codes-beta"></a>**Color QR codes (beta)** — send up to four packets per frame using 4, 8 or 16 colors.
   - **Web** — choose **Advanced Settings → QR color** for a GIF or live display.
-  - **iOS and Android** — enable **Read color QR codes** in scanner settings. The apps support color in live display and GIF/ZIP imports. Use the web encoder to export a color GIF.
+  - **Flutter** — choose **Settings → Encoder → QR color** for live QR, GIF and ZIP exports. Enable **Read color QR codes** in scanner settings for camera scans. GIF and ZIP imports detect the palette automatically.
   - Keep the calibration strip above the QR code in view. If scanning is unreliable, try fewer colors or switch to black and white.
 
 ## Quick start
@@ -151,19 +155,19 @@ Full install guide (local, Docker, home screen): [docs/deployment/README.md](doc
 <p align="center">
   <a href="https://airqr-demo.pgnrd.fr"><img src="https://img.shields.io/badge/Demo-live-2ea44f?style=for-the-badge&logo=googlechrome&logoColor=white" alt="Open the AirQR live demo" /></a>
   <a href="https://get-airqr.pgnrd.fr"><img src="https://img.shields.io/badge/Downloads-all_platforms-111213?style=for-the-badge" alt="All AirQR downloads" /></a>
-  <a href="https://github.com/Thunzyy/AirQR/releases/download/v1.1.2/AirQR-portable.html"><img src="https://img.shields.io/badge/HTML-portable-E34F26?style=for-the-badge&logo=html5&logoColor=white" alt="Download portable AirQR HTML" /></a>
-  <a href="https://github.com/Thunzyy/AirQR/releases/download/v1.1.2/AirQR-windows-x64-setup.exe"><img src="https://img.shields.io/badge/Windows-setup-0078D4?style=for-the-badge&logo=windows&logoColor=white" alt="Download AirQR for Windows" /></a>
-  <a href="https://github.com/Thunzyy/AirQR/releases/download/v1.1.2/AirQR-linux-x64.deb"><img src="https://img.shields.io/badge/Linux-.deb-FCC624?style=for-the-badge&logo=linux&logoColor=black" alt="Download AirQR for Linux" /></a>
+  <a href="https://github.com/Thunzyy/AirQR/releases/download/v1.2.0/AirQR-portable.html"><img src="https://img.shields.io/badge/HTML-portable-E34F26?style=for-the-badge&logo=html5&logoColor=white" alt="Download portable AirQR HTML" /></a>
+  <a href="https://github.com/Thunzyy/AirQR/releases/download/v1.2.0/AirQR-windows-x64-setup.exe"><img src="https://img.shields.io/badge/Windows-setup-0078D4?style=for-the-badge&logo=windows&logoColor=white" alt="Download AirQR for Windows" /></a>
+  <a href="https://github.com/Thunzyy/AirQR/releases/download/v1.2.0/AirQR-linux-x64.deb"><img src="https://img.shields.io/badge/Linux-.deb-FCC624?style=for-the-badge&logo=linux&logoColor=black" alt="Download AirQR for Linux" /></a>
 </p>
 
-- Windows: [Microsoft Store](https://apps.microsoft.com/detail/9P90L5TKGMD5) — recommended for automatic updates — or [installer](https://github.com/Thunzyy/AirQR/releases/download/v1.1.2/AirQR-windows-x64-setup.exe) / [portable ZIP](https://github.com/Thunzyy/AirQR/releases/download/v1.1.2/AirQR-windows-x64.zip).
-- Android: [Google Play](https://play.google.com/store/apps/details?id=com.airqr.mobile) / [Download APK](https://github.com/Thunzyy/AirQR/releases/download/v1.1.2/AirQR.apk)
-- iPhone / iPad: [App Store](https://apps.apple.com/app/airqr/id6840980709) / [Download IPA](https://github.com/Thunzyy/AirQR/releases/download/v1.1.2/AirQR.ipa). The direct IPA is unsigned: sign it before installation.
-- macOS: [Mac App Store](https://apps.apple.com/app/airqr/id6840980709?platform=mac) / [Universal ZIP for Apple silicon and Intel](https://github.com/Thunzyy/AirQR/releases/download/v1.1.2/AirQR-macos-universal.zip). The ZIP is not notarized by Apple: unzip and move AirQR to Applications.
-- Linux: [.deb for Debian and Ubuntu (amd64)](https://github.com/Thunzyy/AirQR/releases/download/v1.1.2/AirQR-linux-x64.deb)
-- Browser, offline: [portable HTML](https://github.com/Thunzyy/AirQR/releases/download/v1.1.2/AirQR-portable.html)
+- Windows: [Microsoft Store](https://apps.microsoft.com/detail/9P90L5TKGMD5) — recommended for automatic updates — or [installer](https://github.com/Thunzyy/AirQR/releases/download/v1.2.0/AirQR-windows-x64-setup.exe) / [portable ZIP](https://github.com/Thunzyy/AirQR/releases/download/v1.2.0/AirQR-windows-x64.zip).
+- Android: [Google Play](https://play.google.com/store/apps/details?id=com.airqr.mobile) / [Download APK](https://github.com/Thunzyy/AirQR/releases/download/v1.2.0/AirQR.apk)
+- iPhone / iPad: [App Store](https://apps.apple.com/app/airqr/id6840980709) / [Download IPA](https://github.com/Thunzyy/AirQR/releases/download/v1.2.0/AirQR.ipa). The direct IPA is unsigned: sign it before installation.
+- macOS: [Mac App Store](https://apps.apple.com/app/airqr/id6840980709?platform=mac) / [Universal ZIP for Apple silicon and Intel](https://github.com/Thunzyy/AirQR/releases/download/v1.2.0/AirQR-macos-universal.zip). The ZIP is not notarized by Apple: unzip and move AirQR to Applications.
+- Linux: [.deb for Debian and Ubuntu (amd64)](https://github.com/Thunzyy/AirQR/releases/download/v1.2.0/AirQR-linux-x64.deb)
+- Browser, offline: [portable HTML](https://github.com/Thunzyy/AirQR/releases/download/v1.2.0/AirQR-portable.html)
 - All builds: [get-airqr.pgnrd.fr](https://get-airqr.pgnrd.fr)
-- Releases: [AirQR v1.1.2](https://github.com/Thunzyy/AirQR/releases/tag/v1.1.2)
+- Releases: [AirQR v1.2.0](https://github.com/Thunzyy/AirQR/releases/tag/v1.2.0)
 
 
 ### Docker

@@ -9,6 +9,15 @@ class AppLocalizationsFr extends AppLocalizations {
   AppLocalizationsFr([String locale = 'fr']) : super(locale);
 
   @override
+  String get qr_color => 'Couleur du QR';
+
+  @override
+  String get qr_palette => 'Palette du QR';
+
+  @override
+  String get qr_beta => 'Bêta';
+
+  @override
   String get live_title => 'QR en direct';
 
   @override
@@ -18,7 +27,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get live_colors => 'couleurs';
 
   @override
-  String get live_start => 'Afficher le QR en direct';
+  String get live_start => 'Diffuser en direct';
 
   @override
   String get live_scan => 'Lire les QR en couleur';

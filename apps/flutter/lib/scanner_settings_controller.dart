@@ -72,7 +72,8 @@ class ScannerSettingsController {
   }) async {
     final preferences = await _loadPreferences();
     final readColor =
-        state.supportsMobileScanner && preferences['scanner_color'] == true;
+        (state.supportsMobileScanner || state.supportsDesktopCamera) &&
+        preferences['scanner_color'] == true;
     final presetName = preferences['scanner_preset'] as String? ?? 'fast';
 
     final ScannerPreset selectedPreset;

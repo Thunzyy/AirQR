@@ -27,6 +27,7 @@ void main() {
         List.generate(40000, (n) => '$n,row-$n,${n * 7919}\n').join(),
       );
       final encoded = await encodeToGif(
+        layers: 1,
         filename: 'csv.csv',
         data: data,
         fps: EncoderDefaults.fps,

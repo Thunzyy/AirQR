@@ -30,7 +30,7 @@ def test_download_platform_order_and_release_links() -> None:
     ]
     for asset in expected_assets:
         assert (
-            f"https://github.com/Thunzyy/AirQR/releases/download/v1.1.2/{asset}"
+            f"https://github.com/Thunzyy/AirQR/releases/download/v1.2.0/{asset}"
             in html
         )
 

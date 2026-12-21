@@ -1321,7 +1321,14 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
     // Keep the accepted luminance packet even if calibration or JPEG decoding fails.
     final List<Uint8List> extras;
     try {
-      extras = await decodeLiveColor(jpeg: capture.image!, base: base);
+      extras = _supportsDesktopCamera
+          ? await decodeLiveRgb(
+              rgb: capture.image!,
+              width: capture.size.width.toInt(),
+              height: capture.size.height.toInt(),
+              base: base,
+            )
+          : await decodeLiveColor(jpeg: capture.image!, base: base);
     } catch (error) {
       debugPrint('Color decode skipped: $error');
       return;
@@ -1824,7 +1831,7 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
                                     _currentSettings.resolutionSize,
                                 preferredDeviceName:
                                     _preferredDesktopCameraName,
-                                onDetect: (bytes, corners, imageSize) {
+                                onDetect: (bytes, corners, imageSize, rgb) {
                                   _onDetect(
                                     BarcodeCapture(
                                       barcodes: [
@@ -1834,6 +1841,7 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
                                         ),
                                       ],
                                       size: imageSize,
+                                      image: _readColor ? rgb : null,
                                     ),
                                   );
                                 },

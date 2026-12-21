@@ -43,3 +43,17 @@ impl LiveEncoder {
 pub fn decode_live_color(jpeg: Vec<u8>, base: Vec<u8>) -> Vec<Vec<u8>> {
     crate::color::decode(&jpeg, &base)
 }
+
+// Desktop camera frames are already RGB888. Avoid a lossy JPEG round trip.
+pub fn decode_live_rgb(rgb: Vec<u8>, width: u32, height: u32, base: Vec<u8>) -> Vec<Vec<u8>> {
+    if !(1..=4096).contains(&width)
+        || !(1..=4096).contains(&height)
+        || rgb.len() != (width * height * 3) as usize
+    {
+        return vec![];
+    }
+    match image::RgbImage::from_raw(width, height, rgb) {
+        Some(frame) => crate::color::decode_image(frame, &base),
+        None => vec![],
+    }
+}

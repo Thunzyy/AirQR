@@ -6,7 +6,7 @@ use std::io::Cursor;
 type Color = [u8; 3];
 
 // Same palette and top reference strip as the web encoder. Bit zero is luminance.
-fn palette(count: usize) -> Vec<Color> {
+pub(crate) fn palette(count: usize) -> Vec<Color> {
     if count == 8 {
         return vec![
             [0, 0, 0],
@@ -175,6 +175,7 @@ fn median(a: Color, b: Color, c: Color) -> Color {
 fn id_offset(packet: &[u8]) -> Option<usize> {
     let (id, size) = match packet.first()? {
         0 => (6, 4),
+        1 => (27, 25),
         2 => (31, 25),
         _ => return None,
     };
@@ -249,7 +250,13 @@ pub fn decode(jpeg: &[u8], base: &[u8]) -> Vec<Vec<u8>> {
     let Ok(frame) = reader.decode() else {
         return vec![];
     };
-    let image = frame.into_rgb8();
+    decode_image(frame.into_rgb8(), base)
+}
+
+pub(crate) fn decode_image(image: RgbImage, base: &[u8]) -> Vec<Vec<u8>> {
+    if id_offset(base).is_none() {
+        return vec![];
+    }
     let mut prepared = PreparedImage::prepare_from_greyscale(
         image.width() as usize,
         image.height() as usize,

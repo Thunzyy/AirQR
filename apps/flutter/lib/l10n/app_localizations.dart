@@ -98,6 +98,24 @@ abstract class AppLocalizations {
     Locale('fr'),
   ];
 
+  /// No description provided for @qr_color.
+  ///
+  /// In en, this message translates to:
+  /// **'QR color'**
+  String get qr_color;
+
+  /// No description provided for @qr_palette.
+  ///
+  /// In en, this message translates to:
+  /// **'QR palette'**
+  String get qr_palette;
+
+  /// No description provided for @qr_beta.
+  ///
+  /// In en, this message translates to:
+  /// **'Beta'**
+  String get qr_beta;
+
   /// No description provided for @live_title.
   ///
   /// In en, this message translates to:

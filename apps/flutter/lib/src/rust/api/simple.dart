@@ -6,7 +6,7 @@
 import '../frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `build_streaming_packet`, `decode_gif_internal`, `encode_packet_gif`, `prepare_payload`, `render_qr_1bit`, `render_streaming_qr`
+// These functions are ignored because they are not marked as `pub`: `build_streaming_packet`, `decode_gif_internal`, `encode_packet_gif`, `prepare_payload`, `render_qr_1bit`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `EncodeProgress`, `StreamingPacketHeader`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`
 
@@ -24,6 +24,7 @@ Future<EncodeResult> encodeToGif({
   required int packetSize,
   required double raptorqOverhead,
   required bool compress,
+  required int layers,
 }) => RustLib.instance.api.crateApiSimpleEncodeToGif(
   filename: filename,
   data: data,
@@ -32,6 +33,7 @@ Future<EncodeResult> encodeToGif({
   packetSize: packetSize,
   raptorqOverhead: raptorqOverhead,
   compress: compress,
+  layers: layers,
 );
 
 Future<ChunkedEncodeResult> encodeChunkedToZip({
@@ -43,6 +45,7 @@ Future<ChunkedEncodeResult> encodeChunkedToZip({
   required int packetSize,
   required double raptorqOverhead,
   required bool compress,
+  required int layers,
 }) => RustLib.instance.api.crateApiSimpleEncodeChunkedToZip(
   filename: filename,
   data: data,
@@ -52,6 +55,7 @@ Future<ChunkedEncodeResult> encodeChunkedToZip({
   packetSize: packetSize,
   raptorqOverhead: raptorqOverhead,
   compress: compress,
+  layers: layers,
 );
 
 Future<GifDecodeResult> decodeGifFile({required List<int> gifData}) =>

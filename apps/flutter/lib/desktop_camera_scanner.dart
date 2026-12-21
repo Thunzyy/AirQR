@@ -15,7 +15,12 @@ import 'camera_preferences.dart';
 import 'l10n/app_localizations.dart';
 
 typedef DesktopQrDetectCallback =
-    void Function(Uint8List bytes, List<Offset> corners, Size imageSize);
+    void Function(
+      Uint8List bytes,
+      List<Offset> corners,
+      Size imageSize,
+      Uint8List rgb,
+    );
 
 /// Simple Windows desktop camera preview + QR decoder.
 ///
@@ -457,6 +462,7 @@ class DesktopCameraScannerState extends State<DesktopCameraScanner> {
               bytes,
               corners,
               Size(width.toDouble(), height.toDouble()),
+              rgb,
             );
           }
         })

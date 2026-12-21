@@ -351,6 +351,9 @@ void main() {
 
       for (final width in [390.0, 1600.0]) {
         await pumpAt(width);
+        final pages = tester.getRect(find.byKey(const Key('airqr-page-stack')));
+        expect(pages.width, width.clamp(0, 850));
+        expect(pages.center.dx, width / 2);
         expect(find.byType(AirQrBottomNav), findsOneWidget);
         expect(find.byType(NavigationRail), findsNothing);
         for (var index = 0; index < 5; index++) {

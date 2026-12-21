@@ -1017,6 +1017,11 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(SettingsEncoderSection), findsOneWidget);
+    expect(find.text('QR color'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('encoder-color-switch')));
+    await tester.pumpAndSettle();
+    expect(find.text('8 colors'), findsOneWidget);
+    expect((await SharedPreferences.getInstance()).getInt('live_layers'), 3);
     expect(find.bySemanticsLabel('Back to settings'), findsOneWidget);
     expect(
       tester

@@ -1,6 +1,9 @@
 {
   "@@locale": "en",
 
+  "qr_color": "QR color",
+  "qr_palette": "QR palette",
+  "qr_beta": "Beta",
   "live_title": "Live QR",
   "live_mono": "Black and white",
   "live_colors": "colors",

@@ -5,6 +5,7 @@ import 'airqr_theme.dart';
 import 'camera_preferences.dart';
 import 'l10n/app_localizations.dart';
 import 'scanner_config.dart';
+import 'qr_color_settings.dart';
 import 'settings_page_widgets.dart';
 import 'settings_sync_controller.dart';
 import 'settings_export_config_controller.dart';
@@ -47,6 +48,8 @@ class SettingsSectionPalette {
 }
 
 class SettingsEncoderSection extends StatelessWidget {
+  final QrColorMode colorMode;
+  final ValueChanged<QrColorMode>? onColorChanged;
   final SettingsSectionPalette palette;
   final int fps;
   final String ecc;
@@ -67,6 +70,8 @@ class SettingsEncoderSection extends StatelessWidget {
   final ValueChanged<double> onCustomChunkSizeChanged;
 
   const SettingsEncoderSection({
+    this.colorMode = const QrColorMode(),
+    this.onColorChanged,
     super.key,
     required this.palette,
     required this.fps,
@@ -98,6 +103,19 @@ class SettingsEncoderSection extends StatelessWidget {
           backgroundColor: palette.cardBackgroundColor,
           borderColor: palette.subtleBorderColor,
           children: [
+            if (onColorChanged != null) ...[
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 12,
+                ),
+                child: QrColorSettings(
+                  mode: colorMode,
+                  onChanged: onColorChanged!,
+                ),
+              ),
+              SettingsCardDivider(color: palette.subtleBorderColor),
+            ],
             SettingsSliderTile(
               label: l10n.settings_frameRate,
               value: fps.toDouble(),

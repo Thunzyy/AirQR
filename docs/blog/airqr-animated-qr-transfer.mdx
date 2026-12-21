@@ -34,7 +34,7 @@
   <a href="https://github.com/Thunzyy/AirQR/stargazers"><img src="https://img.shields.io/github/stars/Thunzyy/AirQR?style=social" alt="GitHub Stars" /></a>
 </p>
 
-> **TL;DR**: AirQR transfers files via animated QR codes encoded with RaptorQ fountain codes. It runs in the browser (Rust compiled to WebAssembly) and on mobile (Flutter + Rust FFI). A built-in benchmark finds the best settings for *your* screen/camera pair. I scanned 13 KiB in **1.59 seconds** on an iPhone 12 — the point is not speed, it is the lack of network, cable, and pairing. Inspired by [divan's txqr project](https://github.com/divan/txqr).
+> **TL;DR**: AirQR transfers files via animated QR codes encoded with RaptorQ fountain codes. It runs in the browser (Rust compiled to WebAssembly) and on mobile (Flutter + Rust FFI). A built-in benchmark finds the best settings for *your* screen/camera pair. In a quick test on my iPhone 17 Pro, **4 colors at 30 FPS** reached **53.02 kB/s**, 44% faster than black and white at the same frame rate. Inspired by [divan's txqr project](https://github.com/divan/txqr).
 
 AirQR encodes a file into an animated QR GIF. The other device scans until it has enough unique packets, then rebuilds the original. Missing or corrupted frames are tolerated: it does not matter *which* packets arrive, only that *enough* of them do.
 
@@ -385,18 +385,51 @@ In black and white, each data square in the QR code represents one bit. With 16 
 
 To try the beta in AirQR Web, I open **Advanced Settings**, enable **QR color** and choose a palette before I generate the GIF or start the live QR. I keep the strip above the QR code in view so the scanner can calibrate against the colors the camera sees.
 
-I kept the display at **10 FPS** for both tests.
+#### Quick test on iPhone 17 Pro
 
-| Palette | iPhone payload rate | Mean simulated time | Simulated speedup |
-| --- | ---: | ---: | ---: |
-| Black and white | Not measured | 11.74 s | 1× |
-| 4 colors | 29.2 kB/s | 5.90 s | 1.99× |
-| 8 colors | 36.8 kB/s | 4.00 s | 2.94× |
-| 16 colors | **51.2 kB/s** | **2.99 s** | **3.93×** |
+On my iPhone 17 Pro, **4 colors at 30 FPS** gave the highest throughput. The same 48 KiB file took **0.927 seconds** on average, down from **1.331 seconds** in black and white at 30 FPS. Throughput rose from **36.93 to 53.02 kB/s**, a **44% gain**.
 
-**On the iPhone**, I counted distinct packets from the Web test pattern in Safari in roughly three-second windows, with 1,448 payload bytes per packet and 1,000 bytes per kB. I tested 4 and 8 colors with an earlier decoder. In 131.8 seconds with 16 colors, V110 decoded all four layers on 1,441 of the 1,496 grids it could compare with the sender (96.3%). That’s 79.8% of all 1,805 camera frames analyzed.
+I tested four palettes at six frame rates, then repeated the sequence in reverse. All **48 files** passed SHA-256 verification. The table shows kB/s, with the highest rate in each column in bold.
 
-**With a simulated camera**, I timed two transfers per palette using the same 176,000-byte file, from the first QR on screen until the file was ready to download. All eight copies matched the original byte for byte. The 3.93× speedup over black and white applies to this simulation.
+| FPS | Black and white | 4 colors | 8 colors | 16 colors |
+| ---: | ---: | ---: | ---: | ---: |
+| 10 | 14.44 | 27.95 | 15.88 | 36.42 |
+| 14 | 19.32 | 35.92 | 40.27 | 40.74 |
+| 15 | 20.92 | 41.08 | 40.93 | **47.65** |
+| 20 | 23.32 | 41.22 | 44.46 | 37.42 |
+| 22 | 24.98 | 36.34 | 30.95 | 24.71 |
+| 30 | **36.93** | **53.02** | **50.75** | 15.50 |
+
+Black and white, 4 colors and 8 colors all peaked at **30 FPS**. At **50.75 kB/s**, 8 colors finished close behind 4 colors. With only two runs per setting, the gap is small compared with the variation between runs.
+
+**16 colors** peaked at **15 FPS** with **47.65 kB/s**. At 30 FPS, the first transfer took 1.003 seconds and the second took 5.339 seconds. The extra color layers delivered only 5 of the 34 distinct packets on the second run, down from 20 on the first. Both files arrived intact, but throughput across the pair fell to **15.50 kB/s**.
+
+I kept the same 49,152-byte random file, 1,448-byte symbols, LOW error correction and 1.30× RaptorQ redundancy throughout. The server timed the first QR display notification through receipt of the phone’s verification. That includes local network latency. The file itself traveled through the QR codes. I divided 49,152 by the mean duration of the two runs in milliseconds to get kB/s.
+
+[Download all 48 measurements as CSV](./assets/benchmark-iphone-17-pro.csv)
+
+I ran these 48 tests with AirQR Web on both devices. Depending on your hardware, using **the Flutter app on both the sender and receiver** can significantly improve throughput. I didn’t test that setup in this series.
+
+#### Throughput by palette and comparison with simulation
+
+For the **10 FPS** simulation, I used a larger, 176,000-byte file. It took **11.74 seconds in black and white** and **2.99 seconds in 16 colors** in my camera simulation. That’s **3.93×** faster. I ran each palette twice in Chromium, timing from the first QR on screen until the download was ready. All eight copies matched the source byte for byte.
+
+| Palette | iPhone 17 Pro at 10 FPS | Best rate on iPhone 17 Pro | Earlier tests at 10 FPS | Simulation at 10 FPS (time and speedup) |
+| --- | ---: | ---: | ---: | ---: |
+| Black and white | 14.44 kB/s | 36.93 kB/s at 30 FPS | 4.16 kB/s (file) | 11.74 s (1×) |
+| 4 colors | 27.95 kB/s | **53.02 kB/s at 30 FPS** | 29.2 kB/s (test pattern) | 5.90 s (1.99×) |
+| 8 colors | 15.88 kB/s | 50.75 kB/s at 30 FPS | 36.8 kB/s (test pattern) | 4.00 s (2.94×) |
+| 16 colors | **36.42 kB/s** | 47.65 kB/s at 15 FPS | **51.2 kB/s** (test pattern) | **2.99 s (3.93×)** |
+
+On the iPhone 17 Pro, the best throughput for each color palette beat the best black-and-white result by **44% with 4 colors**, **37% with 8 colors** and **29% with 16 colors**.
+
+**Black and white on iPhone 12.** I used the 260 phase 1 runs at 10 FPS from the 5,560-run benchmark. Across all packet sizes and error correction levels, the median for a 13 KiB file was **4.06 KiB/s**, or **4.16 kB/s**. At 22 FPS, the faster of the two runs with 2,275-byte packets, LOW and 1.10× overhead reached **8.17 KiB/s** (8.37 kB/s).
+
+**Earlier test pattern measurements.** In Safari, I counted distinct packets from the test pattern in roughly three-second windows, with 1,448 payload bytes per packet. This measures how much data the scanner reads while running. The black-and-white test timed a file through reconstruction, so the ratio between the rates cannot isolate the effect of color.
+
+I tested 4 and 8 colors with an earlier decoder. Over 131.8 seconds in 16 colors, V110 decoded all four layers on 1,441 of the 1,496 grids it could compare with the sender (96.3%). That’s 79.8% of all 1,805 camera frames analyzed.
+
+**What about Android?** In a [side-by-side Xiaomi test](https://github.com/Thunzyy/AirQR/issues/45#issuecomment-7663343891), I kept the display at 20 FPS, the packet size at 400 bytes and the QR modules the same size. With three transfers of about 32 KiB per mode, the median rose from **3.73 kB/s in black and white to 5.80 kB/s in 4 colors**, a **55% gain** on that setup.
 
 ### What if I replaced the camera with a capture card?
 
@@ -420,13 +453,20 @@ For a file I want on my phone, I open AirQR and point the camera at the screen. 
 
 ### Compared to other transports
 
-| Transport | Effective throughput | 13 KB | 100 MB |
-|-----------|----------------:|------:|-------:|
-| **AirQR** (black and white) | ~8 KB/s | ~2 s | ~3 h 30 |
-| **NFC** | ~50 KB/s | ~260 ms | ~35 min |
-| **Bluetooth 5 classic** | ~250 KB/s | ~50 ms | ~7 min |
-| **AirDrop** (iPhone 12 ↔ Mac, realistic) | ~40 MB/s | < 1 ms | ~2.5 s |
-| **Wi-Fi 6** | ~150 MB/s | negligible | < 1 s |
+I estimated the times for 13 kB and 100 MB at a constant rate, excluding setup and calibration. I measured the iPhone 17 Pro rates with a 48 KiB file.
+
+| Transport | Throughput | 13 kB (estimate) | 100 MB (estimate) |
+| --- | ---: | ---: | ---: |
+| **AirQR** (iPhone 12, black and white) | ~8 kB/s | 1.6 s | 3 h 28 min |
+| **AirQR** (iPhone 17 Pro, black and white, 30 FPS) | 36.93 kB/s | 352 ms | 45 min |
+| **AirQR** (iPhone 17 Pro, 4 colors, 30 FPS) | **53.02 kB/s** | **245 ms** | **31 min** |
+| **AirQR** (iPhone 17 Pro, 8 colors, 30 FPS) | 50.75 kB/s | 256 ms | 33 min |
+| **AirQR** (iPhone 17 Pro, 16 colors, 15 FPS) | 47.65 kB/s | 273 ms | 35 min |
+| **NFC** | ~50 kB/s | 260 ms | 33 min |
+| **Bluetooth 5 classic** | ~250 kB/s | 52 ms | 6 min 40 s |
+| **AirDrop** (iPhone 12 ↔ Mac) | ~40 MB/s | 0.33 ms | 2.5 s |
+| **Wi-Fi 6** | ~150 MB/s | 0.09 ms | 0.67 s |
+| **[HDMI Transfer](https://github.com/Thunzyy/HDMI-transfer)** (1080p60, 4 GiB) | 185.28 MB/s | 0.07 ms | 0.54 s |
 
 So why would I use AirQR?
 
@@ -559,10 +599,10 @@ Rules that held across the whole sweep:
 <p align="center">
   <a href="https://airqr-demo.pgnrd.fr"><img src="https://img.shields.io/badge/Demo-live-2ea44f?style=for-the-badge&logo=googlechrome&logoColor=white" alt="Live demo" /></a>
   <a href="https://get-airqr.pgnrd.fr"><img src="https://img.shields.io/badge/Downloads-all_platforms-111213?style=for-the-badge" alt="Downloads" /></a>
-  <a href="https://github.com/Thunzyy/AirQR/releases/download/v1.1.2/AirQR-portable.html"><img src="https://img.shields.io/badge/HTML-portable-E34F26?style=for-the-badge&logo=html5&logoColor=white" alt="Portable HTML" /></a>
-  <a href="https://github.com/Thunzyy/AirQR/releases/download/v1.1.2/AirQR-windows-x64-setup.exe"><img src="https://img.shields.io/badge/Windows-setup-0078D4?style=for-the-badge&logo=windows&logoColor=white" alt="Windows" /></a>
-  <a href="https://github.com/Thunzyy/AirQR/releases/download/v1.1.2/AirQR-linux-x64.deb"><img src="https://img.shields.io/badge/Linux-.deb-FCC624?style=for-the-badge&logo=linux&logoColor=black" alt="Linux" /></a>
-  <a href="https://github.com/Thunzyy/AirQR/releases/tag/v1.1.2"><img src="https://img.shields.io/badge/Releases-v1.1.2-181717?style=for-the-badge&logo=github" alt="Binary releases" /></a>
+  <a href="https://github.com/Thunzyy/AirQR/releases/download/v1.2.0/AirQR-portable.html"><img src="https://img.shields.io/badge/HTML-portable-E34F26?style=for-the-badge&logo=html5&logoColor=white" alt="Portable HTML" /></a>
+  <a href="https://github.com/Thunzyy/AirQR/releases/download/v1.2.0/AirQR-windows-x64-setup.exe"><img src="https://img.shields.io/badge/Windows-setup-0078D4?style=for-the-badge&logo=windows&logoColor=white" alt="Windows" /></a>
+  <a href="https://github.com/Thunzyy/AirQR/releases/download/v1.2.0/AirQR-linux-x64.deb"><img src="https://img.shields.io/badge/Linux-.deb-FCC624?style=for-the-badge&logo=linux&logoColor=black" alt="Linux" /></a>
+  <a href="https://github.com/Thunzyy/AirQR/releases/tag/v1.2.0"><img src="https://img.shields.io/badge/Releases-v1.2.0-181717?style=for-the-badge&logo=github" alt="Binary releases" /></a>
   <a href="https://github.com/Thunzyy/AirQR/blob/main/docs/deployment/README.md"><img src="https://img.shields.io/badge/Guide-install-0A66C2?style=for-the-badge" alt="Install guide" /></a>
 </p>
 
@@ -575,13 +615,13 @@ cd AirQR
 
 - **Live demo**: [airqr-demo.pgnrd.fr](https://airqr-demo.pgnrd.fr)
 - **Downloads** (iPhone, macOS, Android, Windows, Linux and portable HTML): [get-airqr.pgnrd.fr](https://get-airqr.pgnrd.fr)
-- **Windows**: [Microsoft Store](https://apps.microsoft.com/detail/9P90L5TKGMD5), or [the installer](https://github.com/Thunzyy/AirQR/releases/download/v1.1.2/AirQR-windows-x64-setup.exe) / [portable ZIP](https://github.com/Thunzyy/AirQR/releases/download/v1.1.2/AirQR-windows-x64.zip)
-- **Android**: [Google Play](https://play.google.com/store/apps/details?id=com.airqr.mobile), or [download the APK](https://github.com/Thunzyy/AirQR/releases/download/v1.1.2/AirQR.apk)
-- **iPhone / iPad**: [App Store](https://apps.apple.com/app/airqr/id6840980709), or [download the IPA](https://github.com/Thunzyy/AirQR/releases/download/v1.1.2/AirQR.ipa) and sign it before installation.
-- **Mac**: [Mac App Store](https://apps.apple.com/app/airqr/id6840980709?platform=mac), or [the universal app as a ZIP](https://github.com/Thunzyy/AirQR/releases/download/v1.1.2/AirQR-macos-universal.zip) (not notarized by Apple)
-- **Linux**: [.deb for Debian and Ubuntu (amd64)](https://github.com/Thunzyy/AirQR/releases/download/v1.1.2/AirQR-linux-x64.deb)
-- **Portable HTML (prebuilt)**: [AirQR-portable.html](https://github.com/Thunzyy/AirQR/releases/download/v1.1.2/AirQR-portable.html)
-- **Binary releases**: [AirQR v1.1.2](https://github.com/Thunzyy/AirQR/releases/tag/v1.1.2)
+- **Windows**: [Microsoft Store](https://apps.microsoft.com/detail/9P90L5TKGMD5), or [the installer](https://github.com/Thunzyy/AirQR/releases/download/v1.2.0/AirQR-windows-x64-setup.exe) / [portable ZIP](https://github.com/Thunzyy/AirQR/releases/download/v1.2.0/AirQR-windows-x64.zip)
+- **Android**: [Google Play](https://play.google.com/store/apps/details?id=com.airqr.mobile), or [download the APK](https://github.com/Thunzyy/AirQR/releases/download/v1.2.0/AirQR.apk)
+- **iPhone / iPad**: [App Store](https://apps.apple.com/app/airqr/id6840980709), or [download the IPA](https://github.com/Thunzyy/AirQR/releases/download/v1.2.0/AirQR.ipa) and sign it before installation.
+- **Mac**: [Mac App Store](https://apps.apple.com/app/airqr/id6840980709?platform=mac), or [the universal app as a ZIP](https://github.com/Thunzyy/AirQR/releases/download/v1.2.0/AirQR-macos-universal.zip) (not notarized by Apple)
+- **Linux**: [.deb for Debian and Ubuntu (amd64)](https://github.com/Thunzyy/AirQR/releases/download/v1.2.0/AirQR-linux-x64.deb)
+- **Portable HTML (prebuilt)**: [AirQR-portable.html](https://github.com/Thunzyy/AirQR/releases/download/v1.2.0/AirQR-portable.html)
+- **Binary releases**: [AirQR v1.2.0](https://github.com/Thunzyy/AirQR/releases/tag/v1.2.0)
 - **Install guide**: [`docs/deployment/README.md`](https://github.com/Thunzyy/AirQR/blob/main/docs/deployment/README.md)
 
 ### Web

@@ -38,7 +38,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.11.1";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 285889483;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 274604444;
 
 // Section: executor
 
@@ -211,6 +211,44 @@ fn wire__crate__api__live__decode_live_color_impl(
         },
     )
 }
+fn wire__crate__api__live__decode_live_rgb_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "decode_live_rgb",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_rgb = <Vec<u8>>::sse_decode(&mut deserializer);
+            let api_width = <u32>::sse_decode(&mut deserializer);
+            let api_height = <u32>::sse_decode(&mut deserializer);
+            let api_base = <Vec<u8>>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, ()>((move || {
+                    let output_ok = Result::<_, ()>::Ok(crate::api::live::decode_live_rgb(
+                        api_rgb, api_width, api_height, api_base,
+                    ))?;
+                    Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
 fn wire__crate__api__simple__decode_zip_file_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -275,6 +313,7 @@ fn wire__crate__api__simple__encode_chunked_to_zip_impl(
             let api_packet_size = <u16>::sse_decode(&mut deserializer);
             let api_raptorq_overhead = <f32>::sse_decode(&mut deserializer);
             let api_compress = <bool>::sse_decode(&mut deserializer);
+            let api_layers = <u8>::sse_decode(&mut deserializer);
             deserializer.end();
             move |context| {
                 transform_result_sse::<_, ()>((move || {
@@ -288,6 +327,7 @@ fn wire__crate__api__simple__encode_chunked_to_zip_impl(
                             api_packet_size,
                             api_raptorq_overhead,
                             api_compress,
+                            api_layers,
                         ))?;
                     Ok(output_ok)
                 })())
@@ -324,6 +364,7 @@ fn wire__crate__api__simple__encode_to_gif_impl(
             let api_packet_size = <u16>::sse_decode(&mut deserializer);
             let api_raptorq_overhead = <f32>::sse_decode(&mut deserializer);
             let api_compress = <bool>::sse_decode(&mut deserializer);
+            let api_layers = <u8>::sse_decode(&mut deserializer);
             deserializer.end();
             move |context| {
                 transform_result_sse::<_, ()>((move || {
@@ -335,6 +376,7 @@ fn wire__crate__api__simple__encode_to_gif_impl(
                         api_packet_size,
                         api_raptorq_overhead,
                         api_compress,
+                        api_layers,
                     ))?;
                     Ok(output_ok)
                 })())
@@ -716,14 +758,15 @@ fn pde_ffi_dispatcher_primary_impl(
         2 => wire__crate__api__live__LiveEncoder_next_frame_impl(port, ptr, rust_vec_len, data_len),
         3 => wire__crate__api__simple__decode_gif_file_impl(port, ptr, rust_vec_len, data_len),
         4 => wire__crate__api__live__decode_live_color_impl(port, ptr, rust_vec_len, data_len),
-        5 => wire__crate__api__simple__decode_zip_file_impl(port, ptr, rust_vec_len, data_len),
-        6 => {
+        5 => wire__crate__api__live__decode_live_rgb_impl(port, ptr, rust_vec_len, data_len),
+        6 => wire__crate__api__simple__decode_zip_file_impl(port, ptr, rust_vec_len, data_len),
+        7 => {
             wire__crate__api__simple__encode_chunked_to_zip_impl(port, ptr, rust_vec_len, data_len)
         }
-        7 => wire__crate__api__simple__encode_to_gif_impl(port, ptr, rust_vec_len, data_len),
-        8 => wire__crate__api__simple__init_app_impl(port, ptr, rust_vec_len, data_len),
-        9 => wire__crate__api__simple__process_chunk_impl(port, ptr, rust_vec_len, data_len),
-        10 => wire__crate__api__simple__reset_decoder_impl(port, ptr, rust_vec_len, data_len),
+        8 => wire__crate__api__simple__encode_to_gif_impl(port, ptr, rust_vec_len, data_len),
+        9 => wire__crate__api__simple__init_app_impl(port, ptr, rust_vec_len, data_len),
+        10 => wire__crate__api__simple__process_chunk_impl(port, ptr, rust_vec_len, data_len),
+        11 => wire__crate__api__simple__reset_decoder_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }

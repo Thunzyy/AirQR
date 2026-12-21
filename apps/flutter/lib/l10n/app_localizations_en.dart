@@ -9,6 +9,15 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get qr_color => 'QR color';
+
+  @override
+  String get qr_palette => 'QR palette';
+
+  @override
+  String get qr_beta => 'Beta';
+
+  @override
   String get live_title => 'Live QR';
 
   @override

@@ -122,7 +122,8 @@ class ScannerFrameController {
     if (bytes == null || bytes.isEmpty) return false;
     final (headerSize, sizeOffset) = switch (bytes.first) {
       0 => (10, 4), // Live QR
-      2 => (35, 25), // Streaming GIF
+      1 => (31, 25), // Native chunked GIF
+      2 => (35, 25), // Web streaming GIF
       _ => (0, 0),
     };
     if (headerSize == 0 || bytes.length <= headerSize) return false;

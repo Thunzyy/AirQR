@@ -14,6 +14,7 @@ import 'airqr_icon.dart';
 import 'airqr_theme.dart';
 import 'camera_preferences.dart';
 import 'encoder_defaults.dart';
+import 'qr_color_settings.dart';
 import 'l10n/app_localizations.dart';
 import 'local_sync_server_controller.dart';
 import 'offline_web_server_controller.dart';
@@ -128,6 +129,7 @@ class _SettingsPageState extends State<SettingsPage> {
   late CameraResolutionPreset _resolution;
   late bool _torchEnabled;
 
+  QrColorMode _colorMode = const QrColorMode();
   int _fps = EncoderDefaults.fps;
   String _ecc = EncoderDefaults.errorCorrection;
   int _packetSize = EncoderDefaults.packetSize;
@@ -162,7 +164,7 @@ class _SettingsPageState extends State<SettingsPage> {
   _SettingsSection? _selectedSettingsSection;
 
   static const primaryColor = AirQrTheme.accentBlue;
-  static const _aboutVersion = 'v1.1.2';
+  static const _aboutVersion = 'v1.2.0';
   static const _aboutAuthor = 'Thunzyy';
   static final Uri _aboutAuthorUrl = Uri.parse('https://github.com/Thunzyy');
   static final Uri _aboutRepoUrl = Uri.parse(
@@ -209,6 +211,9 @@ class _SettingsPageState extends State<SettingsPage> {
   @override
   void didUpdateWidget(covariant SettingsPage oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.isActive && !oldWidget.isActive) {
+      _refreshColorMode();
+    }
     if (widget.requestedSectionRevision != oldWidget.requestedSectionRevision) {
       final targetSection = _settingsSectionFor(widget.requestedSection);
       if (targetSection != null) {
@@ -248,12 +253,18 @@ class _SettingsPageState extends State<SettingsPage> {
     }
   }
 
+  Future<void> _refreshColorMode() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (mounted) setState(() => _colorMode = QrColorMode.read(prefs));
+  }
+
   Future<void> _loadSettings() async {
     final snapshot = await _pageController.load();
 
-    _readColor =
-        (await SharedPreferences.getInstance()).getBool('scanner_color') ??
-        false;
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    _colorMode = QrColorMode.read(prefs);
+    _readColor = prefs.getBool('scanner_color') ?? false;
     _selectedPreset = snapshot.selectedPreset;
     _settings = snapshot.scannerSettings;
     _fps = snapshot.encoderSettings.fps;
@@ -913,19 +924,18 @@ class _SettingsPageState extends State<SettingsPage> {
         return [
           _buildScannerPresetSection(),
           const SizedBox(height: 16),
-          if (Platform.isAndroid || Platform.isIOS)
-            SwitchListTile.adaptive(
-              title: Text(AppLocalizations.of(context)!.live_scan),
-              value: _readColor,
-              onChanged: (value) async {
-                setState(() => _readColor = value);
-                await (await SharedPreferences.getInstance()).setBool(
-                  'scanner_color',
-                  value,
-                );
-                if (mounted) widget.settingsChangedNotifier.value++;
-              },
-            ),
+          SwitchListTile.adaptive(
+            title: Text(AppLocalizations.of(context)!.live_scan),
+            value: _readColor,
+            onChanged: (value) async {
+              setState(() => _readColor = value);
+              await (await SharedPreferences.getInstance()).setBool(
+                'scanner_color',
+                value,
+              );
+              if (mounted) widget.settingsChangedNotifier.value++;
+            },
+          ),
           _buildScannerAdvancedSection(context),
         ];
       case _SettingsSection.sync:
@@ -945,6 +955,11 @@ class _SettingsPageState extends State<SettingsPage> {
 
   Widget _buildEncoderSection() {
     return SettingsEncoderSection(
+      colorMode: _colorMode,
+      onColorChanged: (mode) {
+        setState(() => _colorMode = mode);
+        unawaited(mode.save());
+      },
       palette: _sectionPalette(),
       fps: _fps,
       ecc: _ecc,

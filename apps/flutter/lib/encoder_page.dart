@@ -10,10 +10,11 @@ import 'package:url_launcher/url_launcher.dart';
 import 'src/rust/api/simple.dart';
 import 'encoder_download_controller.dart';
 import 'encoder_defaults.dart';
+import 'qr_color_settings.dart';
+import 'settings_page_controller.dart' show EncoderSettingsData;
 import 'encoder_fullscreen_view.dart';
 import 'encoder_source_controller.dart';
 import 'encoder_storage_service.dart';
-import 'airqr_icon.dart';
 import 'airqr_theme.dart';
 import 'encoder_page_widgets.dart';
 import 'l10n/app_localizations.dart';
@@ -199,17 +200,85 @@ Future<void> pushEncoderFullscreenRoute({
 }
 
 class EncoderPage extends StatefulWidget {
+  final bool isActive;
   final VoidCallback? onOpenOfflineWebSettings;
   final VoidCallback? onOpenGithubReleases;
 
   const EncoderPage({
     super.key,
+    this.isActive = true,
     this.onOpenOfflineWebSettings,
     this.onOpenGithubReleases,
   });
 
   @override
   State<EncoderPage> createState() => _EncoderPageState();
+}
+
+class EncoderActionButton extends StatelessWidget {
+  const EncoderActionButton({
+    super.key,
+    required this.label,
+    required this.onPressed,
+    this.busy = false,
+  });
+
+  final String label;
+  final VoidCallback? onPressed;
+  final bool busy;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = AirQrTheme.isDark(context);
+    return ElevatedButton(
+      onPressed: onPressed,
+      style:
+          ElevatedButton.styleFrom(
+            elevation: 0,
+            surfaceTintColor: Colors.transparent,
+            shadowColor: Colors.transparent,
+            backgroundColor: dark
+                ? const Color(0xFF3E4955)
+                : AirQrTheme.primaryButtonSurface(context),
+            foregroundColor: dark
+                ? const Color(0xB8FFFFFF)
+                : AirQrTheme.primaryButtonForeground(context),
+            disabledBackgroundColor: AirQrTheme.disabledSurface(context),
+            disabledForegroundColor: dark
+                ? const Color(0x70FFFFFF)
+                : const Color(0x75111820),
+            minimumSize: const Size.fromHeight(60),
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+            shape: const StadiumBorder(),
+            textStyle: const TextStyle(
+              fontFamily: 'Manrope',
+              fontSize: 18,
+              height: 28 / 18,
+              fontWeight: FontWeight.w700,
+            ),
+          ).copyWith(
+            overlayColor: WidgetStateProperty.resolveWith(
+              (states) => states.contains(WidgetState.hovered)
+                  ? (dark
+                        ? const Color(0xFF46525F)
+                        : AirQrTheme.primaryButtonHover(context))
+                  : null,
+            ),
+          ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          if (busy) ...[
+            const EncoderProgressIndicator(
+              key: Key('encoder-progress-indicator'),
+            ),
+            const SizedBox(width: 12),
+          ],
+          Flexible(child: Text(label, textAlign: TextAlign.center)),
+        ],
+      ),
+    );
+  }
 }
 
 class EncoderProgressIndicator extends StatelessWidget {
@@ -247,7 +316,8 @@ class _EncoderPageState extends State<EncoderPage> {
 
   bool _isEncoding = false;
   bool _showSettings = false;
-  int _liveLayers = 1;
+  QrColorMode _colorMode = const QrColorMode();
+  EncoderSettingsData? _savedSettings;
   bool _isNetworkAccessNoticeHidden = false;
 
   Uint8List? _gifData;
@@ -294,7 +364,13 @@ class _EncoderPageState extends State<EncoderPage> {
       pickDirectory: _pickPlatformDirectory,
       zipDirectory: _storageService.zipFolder,
     );
-    _loadNetworkAccessNoticePreference();
+    _loadPreferences();
+  }
+
+  @override
+  void didUpdateWidget(covariant EncoderPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.isActive && !oldWidget.isActive) _loadPreferences();
   }
 
   @override
@@ -325,14 +401,38 @@ class _EncoderPageState extends State<EncoderPage> {
     super.dispose();
   }
 
-  Future<void> _loadNetworkAccessNoticePreference() async {
+  Future<void> _loadPreferences() async {
     try {
       final prefs = await SharedPreferences.getInstance();
       if (!mounted) {
         return;
       }
       setState(() {
-        _liveLayers = (prefs.getInt('live_layers') ?? 1).clamp(1, 4);
+        _colorMode = QrColorMode.read(prefs);
+        // Keep per-transfer overrides unless that default changed in Settings.
+        final previous = _savedSettings;
+        final next = EncoderSettingsData.read(prefs);
+        if (previous?.fps != next.fps) _fps = next.fps;
+        if (previous?.ecc != next.ecc) _eccLevel = next.ecc;
+        if (previous?.packetSize != next.packetSize) {
+          _packetSize = next.packetSize;
+        }
+        if (previous?.targetSize != next.targetSize) {
+          _targetQrSize = next.targetSize;
+        }
+        if (previous?.raptorqOverhead != next.raptorqOverhead) {
+          _raptorqOverhead = next.raptorqOverhead;
+        }
+        if (previous?.compressionEnabled != next.compressionEnabled) {
+          _compressionEnabled = next.compressionEnabled;
+        }
+        if (previous?.forceChunkMode != next.forceChunkMode) {
+          _forceChunkMode = next.forceChunkMode;
+        }
+        if (previous?.customChunkSize != next.customChunkSize) {
+          _chunkSizeKB = next.customChunkSize * 1024;
+        }
+        _savedSettings = next;
         _isNetworkAccessNoticeHidden =
             prefs.getBool(_networkAccessNoticeHiddenKey) ?? false;
       });
@@ -625,6 +725,7 @@ class _EncoderPageState extends State<EncoderPage> {
           eccLevel: _eccLevel,
           packetSize: _packetSize,
           raptorqOverhead: _raptorqOverhead,
+          layers: _colorMode.layers,
           compress: _compressionEnabled,
         );
 
@@ -688,6 +789,7 @@ class _EncoderPageState extends State<EncoderPage> {
           eccLevel: _eccLevel,
           packetSize: _packetSize,
           raptorqOverhead: _raptorqOverhead,
+          layers: _colorMode.layers,
           compress: _compressionEnabled,
         );
 
@@ -912,6 +1014,33 @@ class _EncoderPageState extends State<EncoderPage> {
     }
   }
 
+  void _startLive() {
+    final name = _isNoteMode ? buildNoteFilename(_noteFormat) : _fileName!;
+    final data = _isNoteMode
+        ? Uint8List.fromList(utf8.encode(_noteText))
+        : _fileData!;
+    final l10n = AppLocalizations.of(context)!;
+    if (data.length + utf8.encode(name).length + 5 >= 1 << 24) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(l10n.live_limit)));
+      return;
+    }
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => LiveQrView(
+          name: name,
+          data: data,
+          layers: _colorMode.layers,
+          fps: _fps,
+          size: _packetSize,
+          ecc: _eccLevel,
+          compress: _compressionEnabled,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final hasEncoderInput = _isNoteMode
@@ -932,7 +1061,7 @@ class _EncoderPageState extends State<EncoderPage> {
                 onSelectFileMode: () => _setEncoderMode('file'),
                 onSelectNoteMode: () => _setEncoderMode('note'),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 24),
               if (!_isNetworkAccessNoticeHidden) ...[
                 EncoderNetworkAccessNotice(
                   onOpenOfflineWebSettings: widget.onOpenOfflineWebSettings,
@@ -940,7 +1069,7 @@ class _EncoderPageState extends State<EncoderPage> {
                       widget.onOpenGithubReleases ?? _openGithubReleases,
                   onDismiss: _dismissNetworkAccessNotice,
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 24),
               ],
               if (_isNoteMode)
                 EncoderNoteEditor(
@@ -960,18 +1089,14 @@ class _EncoderPageState extends State<EncoderPage> {
                   onSelectFile: _pickSingleFile,
                   onSelectFolder: _pickFolder,
                 ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 24),
 
-              // Settings Toggle
-              if (hasEncoderInput) ...[
+              if (!_isNoteMode || hasEncoderInput) ...[
                 EncoderSettingsPanel(
-                  liveLayers: _liveLayers,
-                  onLiveLayersChanged: (layers) async {
-                    setState(() => _liveLayers = layers);
-                    await (await SharedPreferences.getInstance()).setInt(
-                      'live_layers',
-                      layers,
-                    );
+                  colorMode: _colorMode,
+                  onColorChanged: (mode) {
+                    setState(() => _colorMode = mode);
+                    unawaited(mode.save());
                   },
                   expanded: _showSettings,
                   onToggleExpanded: () =>
@@ -1012,87 +1137,22 @@ class _EncoderPageState extends State<EncoderPage> {
               ],
               const SizedBox(height: 24),
 
-              if (hasEncoderInput) ...[
-                OutlinedButton(
-                  onPressed: _isEncoding
-                      ? null
-                      : () {
-                          final name = _isNoteMode
-                              ? buildNoteFilename(_noteFormat)
-                              : _fileName!;
-                          final data = _isNoteMode
-                              ? Uint8List.fromList(utf8.encode(_noteText))
-                              : _fileData!;
-                          final l10n = AppLocalizations.of(context)!;
-                          if (data.length + utf8.encode(name).length + 5 >=
-                              1 << 24) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(content: Text(l10n.live_limit)),
-                            );
-                            return;
-                          }
-                          Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                              builder: (_) => LiveQrView(
-                                name: name,
-                                data: data,
-                                layers: _liveLayers,
-                                fps: _fps,
-                                size: _packetSize,
-                                ecc: _eccLevel,
-                                compress: _compressionEnabled,
-                              ),
-                            ),
-                          );
-                        },
-                  child: Text(AppLocalizations.of(context)!.live_start),
-                ),
-                const SizedBox(height: 8),
-              ],
-              // Encode Button
-              ElevatedButton(
-                onPressed: (hasEncoderInput && !_isEncoding) ? _encode : null,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AirQrTheme.primaryButtonSurface(context),
-                  foregroundColor: AirQrTheme.primaryButtonForeground(context),
-                  disabledBackgroundColor: AirQrTheme.controlSurface(context),
-                  disabledForegroundColor: AirQrTheme.textSecondary(context),
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                ),
-                child: _isEncoding
-                    ? Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const EncoderProgressIndicator(
-                            key: Key('encoder-progress-indicator'),
-                          ),
-                          const SizedBox(width: 12),
-                          Text(
-                            AppLocalizations.of(context)!.encoder_encoding,
-                            style: AirQrTypography.of(context).primaryAction,
-                          ),
-                        ],
-                      )
-                    : Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const AirQrIcon(
-                            'qr_code_2',
-                            key: Key('encoder-generate-qr-icon'),
-                            size: 20,
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            AppLocalizations.of(context)!.encoder_generate,
-                            style: const TextStyle(fontWeight: FontWeight.bold),
-                          ),
-                        ],
-                      ),
+              EncoderActionButton(
+                key: const Key('encoder-generate'),
+                onPressed: hasEncoderInput && !_isEncoding ? _encode : null,
+                label: _isEncoding
+                    ? AppLocalizations.of(context)!.encoder_encoding
+                    : AppLocalizations.of(context)!.encoder_generate,
+                busy: _isEncoding,
               ),
+              if (!_isEncoding && (!_isNoteMode || hasEncoderInput)) ...[
+                const SizedBox(height: 12),
+                EncoderActionButton(
+                  key: const Key('encoder-live'),
+                  onPressed: hasEncoderInput ? _startLive : null,
+                  label: AppLocalizations.of(context)!.live_start,
+                ),
+              ],
 
               // Error
               if (_error != null) ...[

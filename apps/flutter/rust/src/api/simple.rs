@@ -131,47 +131,98 @@ fn prepare_payload(filename: &str, data: &[u8], compress: bool) -> Vec<u8> {
     encoded
 }
 
-// Bound intermediate images regardless of input size, and compress their GIF
-// payloads in the same Rayon jobs as QR rendering. GIF order stays deterministic.
+// Rotate each packet through the luminance plane once, just like colorGif.ts.
+// A color receiver can read all groups on the first pass. A monochrome reader
+// still sees every original packet over the full animation.
 fn encode_packet_gif<F>(
     packets: &[raptorq::EncodingPacket],
     frame_delay_ms: u32,
+    layers: u8,
     render: F,
 ) -> Result<Vec<u8>, String>
 where
-    F: Fn(&raptorq::EncodingPacket) -> Option<(Vec<u8>, u16)> + Sync,
+    F: Fn(&raptorq::EncodingPacket) -> Option<QrCode> + Sync,
 {
-    let prepare = |packet: &raptorq::EncodingPacket| -> Result<GifFrame<'static>, String> {
-        let (pixels, size) = render(packet).ok_or("QR encode failed")?;
-        let mut frame = GifFrame::from_indexed_pixels(size, size, pixels, None);
-        frame.delay = (frame_delay_ms / 10) as u16;
-        frame.make_lzw_pre_encoded();
-        Ok(frame)
+    if !(1..=4).contains(&layers) || packets.is_empty() {
+        return Err("Invalid layer or packet count".into());
+    }
+    let depth = usize::from(layers);
+    let palette = if depth == 1 {
+        vec![255, 255, 255, 0, 0, 0]
+    } else {
+        crate::color::palette(1 << depth)
+            .into_iter()
+            .flatten()
+            .collect()
     };
-    let first = prepare(packets.first().ok_or("No QR packets")?)?;
+    let prepare = |group: &[raptorq::EncodingPacket]| -> Result<Vec<GifFrame<'static>>, String> {
+        let mut frames = Vec::with_capacity(group.len());
+        let mut push = |pixels, width, height| {
+            let mut frame = GifFrame::from_indexed_pixels(width, height, pixels, None);
+            frame.delay = (frame_delay_ms / 10) as u16;
+            frame.make_lzw_pre_encoded();
+            frames.push(frame);
+        };
+        if depth == 1 {
+            let qr = render(&group[0]).ok_or("QR encode failed")?;
+            let (pixels, size) = render_qr_1bit(&qr, 177);
+            push(pixels, size, size);
+        } else {
+            let planes = group
+                .iter()
+                .map(&render)
+                .collect::<Option<Vec<_>>>()
+                .ok_or("QR encode failed")?;
+            let side = planes[0].size();
+            if planes.iter().any(|qr| qr.size() != side) {
+                return Err("QR frame dimensions changed".into());
+            }
+            let width = (side + 8) as usize;
+            let mut pixels = vec![(1u8 << layers) - 1; width * (width + 4)];
+            for (i, label) in pixels[..4 * width].iter_mut().enumerate() {
+                *label = ((i % width) * (1 << depth) / width) as u8;
+            }
+            for rotation in 0..planes.len() {
+                for y in 0..side {
+                    for x in 0..side {
+                        let mut label = 0;
+                        for bit in 0..depth {
+                            // In a short final group repeat the base in unused planes.
+                            let index = if bit < planes.len() {
+                                (rotation + bit) % planes.len()
+                            } else {
+                                rotation
+                            };
+                            label |= u8::from(!planes[index].get_module(x, y)) << bit;
+                        }
+                        pixels[(y as usize + 8) * width + x as usize + 4] = label;
+                    }
+                }
+                push(pixels.clone(), width as u16, (width + 4) as u16);
+            }
+        }
+        Ok(frames)
+    };
+    // Only keep compressed frames between groups.
+    let groups = packets
+        .par_chunks(depth)
+        .map(prepare)
+        .collect::<Result<Vec<_>, _>>()?;
+    let first = &groups[0][0];
     let mut output = Vec::new();
     {
-        let mut encoder = GifEncoder::new(
-            &mut output,
-            first.width,
-            first.height,
-            &[255, 255, 255, 0, 0, 0],
-        )
-        .map_err(|e| e.to_string())?;
+        let mut encoder = GifEncoder::new(&mut output, first.width, first.height, &palette)
+            .map_err(|e| e.to_string())?;
         encoder
             .set_repeat(Repeat::Infinite)
             .map_err(|e| e.to_string())?;
-        encoder
-            .write_lzw_pre_encoded_frame(&first)
-            .map_err(|e| e.to_string())?;
-        for batch in packets[1..].chunks(128) {
-            let frames: Result<Vec<_>, _> = batch.par_iter().map(&prepare).collect();
-            for frame in frames? {
+        for rotation in 0..depth {
+            for frame in groups.iter().filter_map(|group| group.get(rotation)) {
                 if frame.width != first.width || frame.height != first.height {
                     return Err("QR frame dimensions changed".into());
                 }
                 encoder
-                    .write_lzw_pre_encoded_frame(&frame)
+                    .write_lzw_pre_encoded_frame(frame)
                     .map_err(|e| e.to_string())?;
             }
         }
@@ -179,6 +230,7 @@ where
     Ok(output)
 }
 
+#[allow(clippy::too_many_arguments)]
 pub fn encode_to_gif(
     filename: String,
     data: Vec<u8>,
@@ -187,6 +239,7 @@ pub fn encode_to_gif(
     packet_size: u16,
     raptorq_overhead: f32,
     compress: bool,
+    layers: u8,
 ) -> EncodeResult {
     let ecc = match ecc_level.to_uppercase().as_str() {
         "LOW" => QrCodeEcc::Low,
@@ -197,7 +250,6 @@ pub fn encode_to_gif(
     };
 
     let frame_delay_ms = if fps > 0 { 1000 / fps } else { 100 };
-    let target_size: u32 = 177;
 
     // Payload contract shared with streaming chunks: mode 0 for plain bytes,
     // mode 2 for raw Deflate, followed by filename metadata and file data.
@@ -218,15 +270,14 @@ pub fn encode_to_gif(
     let min_frames = (compressed.len() as f64 / packet_size as f64).ceil() as u32;
     let total_size = compressed.len() as u32;
 
-    let gif_out = match encode_packet_gif(&packets, frame_delay_ms, |packet| {
+    let gif_out = match encode_packet_gif(&packets, frame_delay_ms, layers, |packet| {
         let payload_data = packet.data();
         let mut qr_data = Vec::with_capacity(10 + payload_data.len());
         qr_data.extend_from_slice(&total_size.to_be_bytes());
         qr_data.extend_from_slice(&packet_size.to_be_bytes());
         qr_data.extend_from_slice(&packet.payload_id().serialize());
         qr_data.extend_from_slice(payload_data);
-        let qr = QrCode::encode_binary(&qr_data, ecc).ok()?;
-        Some(render_qr_1bit(&qr, target_size))
+        QrCode::encode_binary(&qr_data, ecc).ok()
     }) {
         Ok(gif) => gif,
         Err(error) => {
@@ -277,18 +328,6 @@ fn build_streaming_packet(payload_data: &[u8], header: StreamingPacketHeader) ->
     qr_data
 }
 
-// Helper to render QR for streaming mode (mode=1 header)
-fn render_streaming_qr(
-    payload_data: &[u8],
-    header: StreamingPacketHeader,
-    ecc: QrCodeEcc,
-    target_size: u32,
-) -> Option<(Vec<u8>, u16)> {
-    let qr_data = build_streaming_packet(payload_data, header);
-    let qr = QrCode::encode_binary(&qr_data, ecc).ok()?;
-    Some(render_qr_1bit(&qr, target_size))
-}
-
 // flutter_rust_bridge exposes this stable API directly to Dart.
 #[allow(clippy::too_many_arguments)]
 pub fn encode_chunked_to_zip(
@@ -300,6 +339,7 @@ pub fn encode_chunked_to_zip(
     packet_size: u16,
     raptorq_overhead: f32,
     compress: bool,
+    layers: u8,
 ) -> ChunkedEncodeResult {
     let ecc = match ecc_level.to_uppercase().as_str() {
         "LOW" => QrCodeEcc::Low,
@@ -310,7 +350,6 @@ pub fn encode_chunked_to_zip(
     };
 
     let frame_delay_ms = if fps > 0 { 1000 / fps } else { 100 };
-    let target_size: u32 = 177;
     let chunk_size_bytes = (chunk_size_kb as usize) * 1024;
 
     // Calculate number of chunks
@@ -351,8 +390,8 @@ pub fn encode_chunked_to_zip(
 
         let total_size = compressed.len() as u32;
 
-        let gif_out = match encode_packet_gif(&packets, frame_delay_ms, |packet| {
-            render_streaming_qr(
+        let gif_out = match encode_packet_gif(&packets, frame_delay_ms, layers, |packet| {
+            let bytes = build_streaming_packet(
                 packet.data(),
                 StreamingPacketHeader {
                     session_id,
@@ -363,9 +402,8 @@ pub fn encode_chunked_to_zip(
                     packet_size,
                     payload_id: packet.payload_id().serialize(),
                 },
-                ecc,
-                target_size,
-            )
+            );
+            QrCode::encode_binary(&bytes, ecc).ok()
         }) {
             Ok(gif) => gif,
             Err(error) => {
@@ -756,6 +794,7 @@ mod tests {
                 500,
                 1.3,
                 compress,
+                1,
             );
 
             assert!(result.success, "encode failed: {:?}", result.error_msg);
@@ -790,6 +829,7 @@ mod tests {
                     size,
                     1.3,
                     compress,
+                    1,
                 );
                 assert!(encoded.success, "{:?}", encoded.error_msg);
                 let result = decode_gif_file(encoded.gif_data.unwrap());
@@ -809,6 +849,7 @@ mod tests {
                     size,
                     1.3,
                     compress,
+                    1,
                 );
                 assert!(encoded.success, "{:?}", encoded.error_msg);
                 let result = decode_zip_file(encoded.zip_data.unwrap());
@@ -843,6 +884,7 @@ mod tests {
                     500,
                     1.3,
                     compress,
+                    1,
                 );
                 assert!(encoded.success, "{:?}", encoded.error_msg);
                 let result = decode_gif_file(encoded.gif_data.unwrap());
@@ -858,6 +900,7 @@ mod tests {
                     500,
                     1.3,
                     compress,
+                    1,
                 );
                 assert!(encoded.success, "{:?}", encoded.error_msg);
                 let result = decode_zip_file(encoded.zip_data.unwrap());
@@ -882,12 +925,68 @@ mod tests {
             500,
             1.3,
             false,
+            1,
         );
         assert!(encoded.success, "{:?}", encoded.error_msg);
         let result = decode_gif_file(encoded.gif_data.unwrap());
         assert!(result.success, "{:?}", result.error_msg);
         assert_eq!(result.filename.as_deref(), Some("Ech\u{e9}ancier.pdf"));
         assert_eq!(result.file_data.unwrap(), data);
+    }
+
+    #[test]
+    fn native_color_gif_and_zip_keep_every_plane_and_file() {
+        use image::AnimationDecoder;
+        let _guard = DECODE_TEST_LOCK.lock().unwrap();
+        let data: Vec<u8> = (0..2210).map(|i| (i % 251) as u8).collect();
+        for layers in 2..=4 {
+            let encoded = encode_to_gif(
+                "colors.bin".into(),
+                data.clone(),
+                30,
+                "LOW".into(),
+                300,
+                1.3,
+                false,
+                layers,
+            );
+            let gif = encoded.gif_data.unwrap();
+            let frames = image::codecs::gif::GifDecoder::new(std::io::Cursor::new(&gif))
+                .unwrap()
+                .into_frames()
+                .collect_frames()
+                .unwrap();
+            assert_eq!(frames.len(), encoded.total_frames as usize);
+            let mut ids = std::collections::HashSet::new();
+            for frame in &frames {
+                let packets = crate::color::gif_packets(frame.buffer()).unwrap();
+                assert!(
+                    ids.insert(packets[0][6..10].to_vec()),
+                    "every packet must appear once in luminance"
+                );
+            }
+            assert_eq!(
+                crate::color::gif_packets(frames[0].buffer()).unwrap().len(),
+                layers as usize
+            );
+            let result = decode_gif_file(gif);
+            assert_eq!(result.file_data.as_ref(), Some(&data));
+            assert!(result.frames_processed <= encoded.min_frames.div_ceil(u32::from(layers)));
+            let chunks = encode_chunked_to_zip(
+                "colors.bin".into(),
+                data.clone(),
+                1,
+                15,
+                "LOW".into(),
+                300,
+                1.3,
+                false,
+                layers,
+            );
+            assert_eq!(chunks.total_chunks, 3);
+            let result = decode_zip_file(chunks.zip_data.unwrap());
+            assert_eq!(result.file_data.as_ref(), Some(&data));
+        }
     }
 
     #[test]
@@ -956,6 +1055,7 @@ mod tests {
             1500,
             1.3,
             true,
+            1,
         );
         assert!(encoded.success, "{:?}", encoded.error_msg);
         let decoded = decode_gif_file(encoded.gif_data.unwrap());
@@ -978,6 +1078,7 @@ mod tests {
             200,
             1.5,
             false,
+            1,
         );
 
         assert!(encoded.success, "encode failed: {:?}", encoded.error_msg);
@@ -1011,6 +1112,7 @@ mod tests {
                 1200,
                 1.2,
                 false,
+                1,
             );
             let elapsed = started.elapsed();
             assert!(result.success, "{:?}", result.error_msg);

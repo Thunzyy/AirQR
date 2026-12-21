@@ -49,6 +49,7 @@ void main() {
         List.generate(8192, (i) => (i * 71 + i ~/ 256) % 256),
       );
       final encoded = await encodeToGif(
+        layers: 1,
         filename: 'resume-fixture.bin',
         data: input,
         fps: 10,

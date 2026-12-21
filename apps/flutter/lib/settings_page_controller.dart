@@ -15,6 +15,24 @@ class EncoderSettingsData {
   final bool forceChunkMode;
   final int customChunkSize;
 
+  factory EncoderSettingsData.read(SharedPreferences prefs) =>
+      EncoderSettingsData(
+        fps: prefs.getInt('encoder_fps') ?? EncoderDefaults.fps,
+        ecc: prefs.getString('encoder_ecc') ?? EncoderDefaults.errorCorrection,
+        packetSize:
+            prefs.getInt('encoder_packet_size') ?? EncoderDefaults.packetSize,
+        raptorqOverhead:
+            prefs.getDouble('encoder_raptorq_overhead') ??
+            EncoderDefaults.raptorqOverhead,
+        targetSize:
+            prefs.getInt('encoder_target_size') ?? EncoderDefaults.targetQrSize,
+        compressionEnabled:
+            prefs.getBool('encoder_compression') ??
+            EncoderDefaults.compressionEnabled,
+        forceChunkMode: prefs.getBool('encoder_force_chunk') ?? false,
+        customChunkSize: prefs.getInt('encoder_custom_chunk_size') ?? 10,
+      );
+
   const EncoderSettingsData({
     required this.fps,
     required this.ecc,
@@ -129,22 +147,7 @@ class SettingsPageController {
     return SettingsPageSnapshot(
       selectedPreset: selectedPreset,
       scannerSettings: scannerSettings,
-      encoderSettings: EncoderSettingsData(
-        fps: prefs.getInt('encoder_fps') ?? EncoderDefaults.fps,
-        ecc: prefs.getString('encoder_ecc') ?? EncoderDefaults.errorCorrection,
-        packetSize:
-            prefs.getInt('encoder_packet_size') ?? EncoderDefaults.packetSize,
-        raptorqOverhead:
-            prefs.getDouble('encoder_raptorq_overhead') ??
-            EncoderDefaults.raptorqOverhead,
-        targetSize:
-            prefs.getInt('encoder_target_size') ?? EncoderDefaults.targetQrSize,
-        compressionEnabled:
-            prefs.getBool('encoder_compression') ??
-            EncoderDefaults.compressionEnabled,
-        forceChunkMode: prefs.getBool('encoder_force_chunk') ?? false,
-        customChunkSize: prefs.getInt('encoder_custom_chunk_size') ?? 10,
-      ),
+      encoderSettings: EncoderSettingsData.read(prefs),
       syncSettings: await SyncSettingsService.load(),
       desktopCameraSelection: desktopCameraSelection,
       mobileCameraFacing: await _loadPreferredMobileCameraFacing(),

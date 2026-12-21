@@ -11,6 +11,18 @@ Future<List<Uint8List>> decodeLiveColor({
   required List<int> base,
 }) => RustLib.instance.api.crateApiLiveDecodeLiveColor(jpeg: jpeg, base: base);
 
+Future<List<Uint8List>> decodeLiveRgb({
+  required List<int> rgb,
+  required int width,
+  required int height,
+  required List<int> base,
+}) => RustLib.instance.api.crateApiLiveDecodeLiveRgb(
+  rgb: rgb,
+  width: width,
+  height: height,
+  base: base,
+);
+
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<LiveEncoder>>
 abstract class LiveEncoder implements RustOpaqueInterface {
   static Future<LiveEncoder> create({

@@ -122,7 +122,7 @@ export const MAX_HISTORY_ITEMS = 50;
 // ========== App Info ==========
 export const APP_INFO = {
   name: 'AirQR Web App',
-  version: 'v1.1.2',
+  version: 'v1.2.0',
   description: 'Air-gapped file transfer using animated QR codes',
   author: 'Thunzyy',
   authorUrl: 'https://github.com/Thunzyy',

@@ -16,7 +16,7 @@ const recommendations = {
   },
   linux: {
     label: "Download for Debian / Ubuntu",
-    href: "https://github.com/Thunzyy/AirQR/releases/download/v1.1.2/AirQR-linux-x64.deb",
+    href: "https://github.com/Thunzyy/AirQR/releases/download/v1.2.0/AirQR-linux-x64.deb",
     device: "Linux",
   },
   macos: {

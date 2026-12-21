@@ -8,6 +8,7 @@ import 'airqr_theme.dart';
 import 'encoder_inline_preview.dart';
 import 'l10n/app_localizations.dart';
 import 'note_detection.dart';
+import 'qr_color_settings.dart';
 import 'widgets/airqr_segmented_control.dart';
 
 Duration _animationDuration(
@@ -471,7 +472,10 @@ class EncoderSourceCard extends StatelessWidget {
     final subtitle = hasSelection
         ? fileSizeLabel
         : AppLocalizations.of(context)!.encoder_dropzone;
-    final stacksSourceActions = MediaQuery.textScalerOf(context).scale(16) > 22;
+    final stacksSourceActions =
+        MediaQuery.sizeOf(context).width < 372 ||
+        MediaQuery.textScalerOf(context).scale(16) >
+            (MediaQuery.sizeOf(context).width < 480 ? 17 : 22);
     final fileAction = _EncoderSourceAction(
       iconName: 'file_text',
       label: l10n.encoder_selectFiles,
@@ -593,7 +597,7 @@ class _EncoderSourceAction extends StatelessWidget {
         splashColor: Colors.transparent,
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 16),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
@@ -606,10 +610,11 @@ class _EncoderSourceAction extends StatelessWidget {
               Flexible(
                 child: Text(
                   label,
-                  maxLines: 2,
+
                   textAlign: TextAlign.center,
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
+                    fontSize: MediaQuery.sizeOf(context).width < 450 ? 14 : 16,
+                    fontWeight: FontWeight.w600,
                     color: AirQrTheme.textPrimary(context),
                   ),
                 ),
@@ -623,8 +628,8 @@ class _EncoderSourceAction extends StatelessWidget {
 }
 
 class EncoderSettingsPanel extends StatelessWidget {
-  final int liveLayers;
-  final ValueChanged<int>? onLiveLayersChanged;
+  final QrColorMode colorMode;
+  final ValueChanged<QrColorMode>? onColorChanged;
   final bool expanded;
   final VoidCallback onToggleExpanded;
   final int fps;
@@ -647,8 +652,8 @@ class EncoderSettingsPanel extends StatelessWidget {
   final ValueChanged<String> onChunkSizeChanged;
 
   const EncoderSettingsPanel({
-    this.liveLayers = 1,
-    this.onLiveLayersChanged,
+    this.colorMode = const QrColorMode(),
+    this.onColorChanged,
     super.key,
     required this.expanded,
     required this.onToggleExpanded,
@@ -675,10 +680,6 @@ class EncoderSettingsPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final modes = [
-      l10n.live_mono,
-      for (final count in [4, 8, 16]) '$count ${l10n.live_colors}',
-    ];
     return Container(
       decoration: BoxDecoration(
         color: AirQrTheme.card(context),
@@ -710,7 +711,9 @@ class EncoderSettingsPanel extends StatelessWidget {
                       child: Text(
                         l10n.encoder_advancedSettings,
                         style: TextStyle(
-                          fontWeight: FontWeight.w700,
+                          fontSize: 14,
+                          height: 20 / 14,
+                          fontWeight: FontWeight.w600,
                           color: AirQrTheme.textPrimary(context),
                         ),
                       ),
@@ -749,14 +752,13 @@ class EncoderSettingsPanel extends StatelessWidget {
                   padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
                   child: Column(
                     children: [
-                      if (onLiveLayersChanged != null)
-                        _EncoderStringDropdown(
-                          label: l10n.live_title,
-                          value: modes[liveLayers - 1],
-                          options: modes,
-                          onChanged: (value) =>
-                              onLiveLayersChanged!(modes.indexOf(value) + 1),
+                      if (onColorChanged != null) ...[
+                        QrColorSettings(
+                          mode: colorMode,
+                          onChanged: onColorChanged!,
                         ),
+                        const SizedBox(height: 16),
+                      ],
                       _EncoderSliderRow(
                         label: l10n.encoder_frameRate,
                         valueLabel: '$fps fps',
@@ -1844,6 +1846,7 @@ class _EncoderSliderRow extends StatelessWidget {
                   label,
                   style: TextStyle(
                     color: AirQrTheme.textPrimary(context),
+                    fontSize: 14,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -1852,6 +1855,7 @@ class _EncoderSliderRow extends StatelessWidget {
                 valueLabel,
                 style: TextStyle(
                   color: AirQrTheme.textPrimary(context),
+                  fontSize: 14,
                   fontWeight: FontWeight.w800,
                 ),
               ),
@@ -1887,6 +1891,7 @@ class _EncoderSliderRow extends StatelessWidget {
                   lowLabel ?? '',
                   style: TextStyle(
                     color: AirQrTheme.textMuted(context),
+                    fontSize: 12,
                     fontWeight: FontWeight.w500,
                   ),
                 ),
@@ -1895,6 +1900,7 @@ class _EncoderSliderRow extends StatelessWidget {
                   highLabel ?? '',
                   style: TextStyle(
                     color: AirQrTheme.textMuted(context),
+                    fontSize: 12,
                     fontWeight: FontWeight.w500,
                   ),
                 ),

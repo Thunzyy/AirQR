@@ -197,7 +197,10 @@ class _MainPageState extends State<MainPage> {
 
   List<Widget> _buildPages() {
     return [
-      EncoderPage(onOpenOfflineWebSettings: _openOfflineWebSettings),
+      EncoderPage(
+        isActive: _currentIndex == 0,
+        onOpenOfflineWebSettings: _openOfflineWebSettings,
+      ),
       const DecoderPage(),
       widget.buildScannerPage(
         settingsChangedNotifier: _settingsChangedNotifier,
@@ -281,7 +284,15 @@ class _MainPageState extends State<MainPage> {
       body: MediaQuery.removePadding(
         context: context,
         removeBottom: true,
-        child: AirQrNavInsets(bottomClearance: navClearance, child: pageStack),
+        child: AirQrNavInsets(
+          bottomClearance: navClearance,
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 850),
+              child: pageStack,
+            ),
+          ),
+        ),
       ),
       // Keep the navigation mounted at the screen bottom. The system keyboard
       // covers it without an extra hide/show transition or layout change.

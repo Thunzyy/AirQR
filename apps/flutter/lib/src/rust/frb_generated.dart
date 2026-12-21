@@ -67,7 +67,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.11.1';
 
   @override
-  int get rustContentHash => 285889483;
+  int get rustContentHash => 274604444;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -100,6 +100,13 @@ abstract class RustLibApi extends BaseApi {
     required List<int> base,
   });
 
+  Future<List<Uint8List>> crateApiLiveDecodeLiveRgb({
+    required List<int> rgb,
+    required int width,
+    required int height,
+    required List<int> base,
+  });
+
   Future<GifDecodeResult> crateApiSimpleDecodeZipFile({
     required List<int> zipData,
   });
@@ -113,6 +120,7 @@ abstract class RustLibApi extends BaseApi {
     required int packetSize,
     required double raptorqOverhead,
     required bool compress,
+    required int layers,
   });
 
   Future<EncodeResult> crateApiSimpleEncodeToGif({
@@ -123,6 +131,7 @@ abstract class RustLibApi extends BaseApi {
     required int packetSize,
     required double raptorqOverhead,
     required bool compress,
+    required int layers,
   });
 
   Future<void> crateApiSimpleInitApp();
@@ -294,6 +303,44 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
+  Future<List<Uint8List>> crateApiLiveDecodeLiveRgb({
+    required List<int> rgb,
+    required int width,
+    required int height,
+    required List<int> base,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_list_prim_u_8_loose(rgb, serializer);
+          sse_encode_u_32(width, serializer);
+          sse_encode_u_32(height, serializer);
+          sse_encode_list_prim_u_8_loose(base, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 5,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_list_list_prim_u_8_strict,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiLiveDecodeLiveRgbConstMeta,
+        argValues: [rgb, width, height, base],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiLiveDecodeLiveRgbConstMeta => const TaskConstMeta(
+    debugName: "decode_live_rgb",
+    argNames: ["rgb", "width", "height", "base"],
+  );
+
+  @override
   Future<GifDecodeResult> crateApiSimpleDecodeZipFile({
     required List<int> zipData,
   }) {
@@ -305,7 +352,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 5,
+            funcId: 6,
             port: port_,
           );
         },
@@ -333,6 +380,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     required int packetSize,
     required double raptorqOverhead,
     required bool compress,
+    required int layers,
   }) {
     return handler.executeNormal(
       NormalTask(
@@ -346,10 +394,11 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           sse_encode_u_16(packetSize, serializer);
           sse_encode_f_32(raptorqOverhead, serializer);
           sse_encode_bool(compress, serializer);
+          sse_encode_u_8(layers, serializer);
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 6,
+            funcId: 7,
             port: port_,
           );
         },
@@ -367,6 +416,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           packetSize,
           raptorqOverhead,
           compress,
+          layers,
         ],
         apiImpl: this,
       ),
@@ -385,6 +435,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           "packetSize",
           "raptorqOverhead",
           "compress",
+          "layers",
         ],
       );
 
@@ -397,6 +448,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     required int packetSize,
     required double raptorqOverhead,
     required bool compress,
+    required int layers,
   }) {
     return handler.executeNormal(
       NormalTask(
@@ -409,10 +461,11 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           sse_encode_u_16(packetSize, serializer);
           sse_encode_f_32(raptorqOverhead, serializer);
           sse_encode_bool(compress, serializer);
+          sse_encode_u_8(layers, serializer);
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 7,
+            funcId: 8,
             port: port_,
           );
         },
@@ -429,6 +482,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           packetSize,
           raptorqOverhead,
           compress,
+          layers,
         ],
         apiImpl: this,
       ),
@@ -445,6 +499,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       "packetSize",
       "raptorqOverhead",
       "compress",
+      "layers",
     ],
   );
 
@@ -457,7 +512,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 8,
+            funcId: 9,
             port: port_,
           );
         },
@@ -485,7 +540,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 9,
+            funcId: 10,
             port: port_,
           );
         },
@@ -512,7 +567,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 10,
+            funcId: 11,
             port: port_,
           );
         },

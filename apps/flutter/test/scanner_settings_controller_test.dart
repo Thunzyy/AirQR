@@ -14,6 +14,23 @@ void main() {
     });
 
     test(
+      'desktop color opt-in uses RGB without reloading mobile camera',
+      () async {
+        SharedPreferences.setMockInitialValues({'scanner_color': true});
+        final result = await ScannerSettingsController().load(
+          state: const ScannerSettingsLoadState(
+            lastScannerSettingsSignature: null,
+            supportsMobileScanner: false,
+            supportsDesktopCamera: true,
+            hasController: false,
+          ),
+        );
+        expect(result.readColor, isTrue);
+        expect(result.needsControllerReload, isFalse);
+      },
+    );
+
+    test(
       'color opt-in recreates the scanner only when the mode changes',
       () async {
         final controller = ScannerSettingsController();
@@ -34,6 +51,11 @@ void main() {
         );
         final enabled = await load(initial.nextScannerSettingsSignature);
         expect(enabled.readColor, isTrue);
+        final camera = enabled.currentSettings.createController(
+          returnImage: enabled.readColor,
+        );
+        expect(camera.returnImage, isTrue);
+        await camera.dispose();
         expect(enabled.needsControllerReload, isTrue);
         expect(
           (await load(
