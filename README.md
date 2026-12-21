@@ -46,9 +46,7 @@
 
 **AirQR** is an open-source, air-gapped file-transfer tool. It encodes a file into a looping **animated QR-code GIF** using **RaptorQ fountain codes**, then rebuilds the original on another device by scanning the screen. Missing or corrupted frames are tolerated: the receiver does not need every frame, only enough unique packets. Inspired by [divan's txqr](https://github.com/divan/txqr).
 
-Typical reproducible throughput on an iPhone 12 scanning a laptop is about **8 KB/s** (~2 seconds for a 13 KB payload).
-
-**Color mode (beta)** reached a record **56.05 kB/s** in a four-color optical test with a Xiaomi phone scanning a live display set to 20 QR codes per second. The phone reconstructed a 256 KiB file in 4.68 seconds from the first packet, using 61 unique color packets. The SHA-256 hashes matched. This experimental peak measures payload throughput on that setup and excludes startup time.
+**[Color QR codes (beta)](#color-qr-codes-beta)** carry up to four packets per frame. With 16 colors at 10 FPS, Safari on an iPhone read **51.2 kB/s** of useful packet data from a test pattern.
 
 AirQR is not a Wi-Fi replacement. It is for cases where pairing, network, or cables are unavailable or undesirable: secrets, configs, air-gapped machines, two devices that should not share a LAN.
 
@@ -63,6 +61,7 @@ AirQR is not a Wi-Fi replacement. It is for cases where pairing, network, or cab
 - [What AirQR is](#what-airqr-is)
 - [How it works](#how-it-works)
 - [Features](#features)
+- [Color QR codes (beta)](#color-qr-codes-beta)
 - [Quick start](#quick-start)
 - [Compared to other transports](#compared-to-other-transports)
 - [Documentation](#documentation)
@@ -115,6 +114,25 @@ AirQR turns a file, folder, or note into an animated QR GIF on one screen. A pho
 - **Optional multi-device resume** — a Python sync server can fill packet gaps across scanners
 - **Portable HTML** — encode and decode from one file, including on a locked-down machine
 - **Smart benchmark** — finds FPS / packet size / ECC for your hardware
+
+## Color QR codes (beta)
+
+In AirQR Web, enable **Advanced Settings → QR color** and choose a palette for a GIF or live display. Keep the calibration strip above the QR code in view. Each layer carries one packet. If the camera struggles to distinguish the colors, try a smaller palette or switch back to black and white.
+
+| Palette | Layers | iPhone test pattern at 10 FPS | Simulated file transfer at 10 FPS | Speedup in simulation |
+| --- | ---: | ---: | ---: | ---: |
+| Black and white | 1 | Not measured | 11.74 s | 1× |
+| 4 colors | 2 | 29.2 kB/s | 5.90 s | 1.99× |
+| 8 colors | 3 | 36.8 kB/s | 4.00 s | 2.94× |
+| 16 colors | 4 | **51.2 kB/s** | **2.99 s** | **3.93×** |
+
+**iPhone camera.** We counted distinct packets in each roughly three-second window in Safari, at 1,448 payload bytes per packet and 1,000 bytes per kB. The 4- and 8-color runs used an earlier decoder. Over 131.8 seconds, the 16-color decoder (V110) recovered all four layers on 1,441 of 1,496 grids comparable with the sender (96.3%), or 79.8% of all 1,805 frames analyzed. Partial reads also contribute packets. An older black-and-white test on an iPhone 12 scanning a laptop averaged about **8 KB/s** under different conditions.
+
+**Black-and-white comparison.** In Chromium with a simulated camera, we timed the same 176,000-byte GIF payload twice per palette from the first QR displayed until download was ready. The table shows mean times. All eight downloads matched the source byte for byte. The **3.93×** gain applies to that controlled comparison.
+
+**Other hardware.** A Xiaomi phone scanning a four-color live display at 20 FPS reconstructed 256 KiB in 4.68 seconds from the first packet (**56.05 kB/s**, excluding startup), with 61 unique color packets and matching SHA-256 hashes.
+
+**Flutter.** On iOS and Android, enable **Read color QR codes** in scanner settings. Native live display and GIF/ZIP import support 4, 8 and 16 colors. Native GIF export remains monochrome. Use the Web encoder to create a color GIF.
 
 ## Quick start
 
@@ -173,7 +191,7 @@ AirQR is slower than NFC, Bluetooth, AirDrop, or Wi-Fi. Its value is what it doe
 
 | Transport | Typical throughput | 13 KB | Needs |
 | --- | ---: | ---: | --- |
-| **AirQR** (this project, iPhone 12 / laptop) | ~8 KB/s | ~2 s | Camera + screen |
+| **AirQR** (black and white, iPhone 12 / laptop) | ~8 KB/s | ~2 s | Camera + screen |
 | NFC | ~50 KB/s | ~260 ms | NFC radios, tap |
 | Bluetooth 5 | ~250 KB/s | ~50 ms | Pairing / discovery |
 | AirDrop | ~40 MB/s | < 1 ms | Apple IDs / handshake |

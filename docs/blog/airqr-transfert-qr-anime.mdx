@@ -182,9 +182,9 @@ En pratique, avec 20 % de surplus, l'encodeur génère **1,2 × K** paquets. Il 
 
 Un constat s'est imposé rapidement : la taille du GIF compte pour les performances. Un GIF plus léger, c'est un chargement plus rapide, moins de mémoire, et une meilleure compatibilité.
 
-#### Palette indexée 2 couleurs
+#### Palette indexée pour les GIF en noir et blanc
 
-Les QR codes sont en noir et blanc, pas en RGBA (4 octets par pixel). AirQR rend les frames dans un **buffer indexé à palette 2 couleurs**, où `0 = blanc` et `1 = noir`.
+En mode noir et blanc, AirQR rend les frames dans un **buffer indexé à palette 2 couleurs**, où `0 = blanc` et `1 = noir`.
 
 **Les économies sont massives.** Pour une frame QR de 177×177 pixels (ensuite agrandie à l'affichage, réduite à 177×177 pour le fichier) :
 
@@ -379,6 +379,25 @@ Deux précisions :
 1. **Le « scan isolé le plus rapide » est un artefact.** 0,117 s = une seule frame de caméra. Le téléphone visait déjà un GIF avec K paquets bufferisés d'une boucle précédente ; le décodeur a terminé sur la première nouvelle trame. Reproductible (78, 67, 60, 48 Ko/s sur d'autres runs isolés de la même config), inutilisable comme transport.
 2. **À 22 FPS, sur les 21 essais à 2 275 octets en LOW**, 95 % des débits sont à 8,17 Kio/s ou en dessous. Dans le CSV, la colonne `throughputKBps` compte des blocs de 1 024 octets.
 
+### Jusqu’à quatre paquets dans un seul QR avec la couleur en bêta
+
+En noir et blanc, chaque carré de données du QR représente un bit. Avec 16 couleurs, il en représente quatre. Je peux donc afficher jusqu’à quatre paquets à la fois sans accélérer l’animation.
+
+Pour essayer la bêta dans AirQR Web, j’ouvre **Paramètres avancés**, j’active **Couleur du QR** et je choisis la palette avant de générer le GIF ou de diffuser en direct. Je garde la bande colorée au-dessus du QR dans le cadre. Le scanner s’en sert pour calibrer les couleurs que voit la caméra.
+
+J’ai gardé l’écran à **10 FPS** pour les deux tests.
+
+| Palette | Débit utile sur iPhone | Temps moyen en simulation | Vitesse relative en simulation |
+| --- | ---: | ---: | ---: |
+| Noir et blanc | Non mesuré | 11,74 s | 1× |
+| 4 couleurs | 29,2 ko/s | 5,90 s | 1,99× |
+| 8 couleurs | 36,8 ko/s | 4,00 s | 2,94× |
+| 16 couleurs | **51,2 ko/s** | **2,99 s** | **3,93×** |
+
+**Sur l’iPhone**, dans Safari, j’ai compté les paquets distincts de la mire Web par fenêtre d’environ trois secondes, à raison de 1 448 octets utiles par paquet et de 1 000 octets par ko. Les essais en 4 et 8 couleurs utilisaient une version antérieure du décodeur. En 16 couleurs, sur 131,8 s, la V110 a décodé les quatre couches sur 1 441 des 1 496 grilles comparables (96,3 %), soit 79,8 % des 1 805 images analysées.
+
+**Avec la caméra simulée**, j’ai chronométré deux transferts par palette du même fichier de 176 000 octets, du premier QR affiché au fichier disponible. Les huit copies étaient identiques à l’original. Le gain de 3,93× sur le noir et blanc vaut pour cette simulation.
+
 ### Et si on remplaçait la caméra par une carte de capture ?
 
 C’est ce que j’ai fait avec [HDMI Transfer](https://lucas.pgnrd.fr/fr/blog/hdmi-transfer-fichiers-par-video). Même principe. J’affiche les données à l’écran et je les relis de l’autre côté. Sauf que cette fois-ci, je récupère directement le signal HDMI. Je peux donc utiliser chaque pixel de l’image pour encoder des données.
@@ -403,7 +422,7 @@ Pour récupérer un fichier sur mon téléphone, j’ouvre AirQR et je vise l’
 
 | Transport | Débit effectif | 13 Ko | 100 Mo |
 |-----------|----------------:|------:|-------:|
-| **AirQR** | ~8 Ko/s | ~2 s | ~3 h 30 |
+| **AirQR** (noir et blanc) | ~8 Ko/s | ~2 s | ~3 h 30 |
 | **NFC** | ~50 Ko/s | ~260 ms | ~35 min |
 | **Bluetooth 5 classique** | ~250 Ko/s | ~50 ms | ~7 min |
 | **AirDrop** (iPhone 12 ↔ Mac, réaliste) | ~40 Mo/s | < 1 ms | ~2,5 s |
@@ -600,7 +619,6 @@ Diagrammes mermaid :
 
 - **Capture haute fréquence** : mode ralenti de l'iPhone (240 fps) comme scanner
 - **FPS adaptatif** : ajuster la cadence de l'animation selon le retour de scan en temps réel
-- **QR codes couleur** : canaux de couleur pour multiplier la densité par frame
 - **Repli WebRTC** : quand les deux appareils ont du réseau, sauter le QR
 - **Meilleure compression GIF** : le plus gros levier restant — idées bienvenues
 
