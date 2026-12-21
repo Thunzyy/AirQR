@@ -32,6 +32,7 @@ class ScannerSettingsLoadResult {
   preferredMobileCameraFacing;
   final String nextScannerSettingsSignature;
   final bool needsControllerReload;
+  final bool readColor;
 
   const ScannerSettingsLoadResult({
     required this.selectedPreset,
@@ -41,6 +42,7 @@ class ScannerSettingsLoadResult {
         camera_preferences.MobileCameraFacingPreference.back,
     required this.nextScannerSettingsSignature,
     required this.needsControllerReload,
+    this.readColor = false,
   });
 }
 
@@ -69,6 +71,8 @@ class ScannerSettingsController {
     required ScannerSettingsLoadState state,
   }) async {
     final preferences = await _loadPreferences();
+    final readColor =
+        state.supportsMobileScanner && preferences['scanner_color'] == true;
     final presetName = preferences['scanner_preset'] as String? ?? 'fast';
 
     final ScannerPreset selectedPreset;
@@ -76,6 +80,7 @@ class ScannerSettingsController {
       selectedPreset = ScannerPreset.values.byName(presetName);
     } catch (_) {
       return _buildResult(
+        readColor: readColor,
         selectedPreset: ScannerPreset.fast,
         currentSettings: ScannerSettings.fast(),
         state: state,
@@ -87,12 +92,14 @@ class ScannerSettingsController {
       if (jsonString != null) {
         try {
           return _buildResult(
+            readColor: readColor,
             selectedPreset: selectedPreset,
             currentSettings: ScannerSettings.fromJsonString(jsonString),
             state: state,
           );
         } catch (_) {
           return _buildResult(
+            readColor: readColor,
             selectedPreset: ScannerPreset.fast,
             currentSettings: ScannerSettings.fast(),
             state: state,
@@ -100,6 +107,7 @@ class ScannerSettingsController {
         }
       }
       return _buildResult(
+        readColor: readColor,
         selectedPreset: ScannerPreset.fast,
         currentSettings: ScannerSettings.fast(),
         state: state,
@@ -107,6 +115,7 @@ class ScannerSettingsController {
     }
 
     return _buildResult(
+      readColor: readColor,
       selectedPreset: selectedPreset,
       currentSettings: ScannerSettings.fromPreset(selectedPreset),
       state: state,
@@ -114,6 +123,7 @@ class ScannerSettingsController {
   }
 
   Future<ScannerSettingsLoadResult> _buildResult({
+    required bool readColor,
     required ScannerPreset selectedPreset,
     required ScannerSettings currentSettings,
     required ScannerSettingsLoadState state,
@@ -124,11 +134,12 @@ class ScannerSettingsController {
     final preferredMobileCameraFacing = state.supportsMobileScanner
         ? await _loadPreferredMobileCameraFacing()
         : camera_preferences.MobileCameraFacingPreference.back;
-    final nextSignature = computeSignature(
+    final signature = computeSignature(
       selectedPreset,
       currentSettings,
       preferredMobileCameraFacing,
     );
+    final nextSignature = readColor ? '$signature|color' : signature;
     final scannerSettingsChanged =
         state.lastScannerSettingsSignature != nextSignature;
     final needsControllerReload =
@@ -141,6 +152,7 @@ class ScannerSettingsController {
       preferredDesktopCameraName: preferredDesktopCameraName,
       preferredMobileCameraFacing: preferredMobileCameraFacing,
       nextScannerSettingsSignature: nextSignature,
+      readColor: readColor,
       needsControllerReload: needsControllerReload,
     );
   }
@@ -166,6 +178,7 @@ class ScannerSettingsController {
   static Future<Map<String, Object?>> _defaultLoadPreferences() async {
     final prefs = await SharedPreferences.getInstance();
     return <String, Object?>{
+      'scanner_color': prefs.getBool('scanner_color'),
       'scanner_preset': prefs.getString('scanner_preset'),
       'scanner_custom_settings': prefs.getString('scanner_custom_settings'),
     };

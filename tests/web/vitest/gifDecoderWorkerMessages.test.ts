@@ -7,6 +7,26 @@ import {
 } from "@web/workers/gifDecoderWorkerMessages";
 
 describe("gifDecoderWorkerMessages", () => {
+  it("only keeps color planes for the same session, chunk and packet size", () => {
+    const packet = new Uint8Array(39);
+    packet[0] = 2;
+    packet[26] = 4;
+    const next = packet.slice();
+    next[34] = 1;
+    const otherChunk = packet.slice();
+    otherChunk[8] = 1;
+    const malformed = packet.slice();
+    malformed[26] = 5;
+    const result = normalizeGifDecoderWorkerMessage({
+      type: "DECODE_FRAME_RESULT",
+      payload: {
+        frameId: 1, found: true, decodeTimeMs: 1, binaryData: packet,
+        extraPackets: [otherChunk, next, malformed],
+      },
+    });
+    expect(result?.payload.extraPackets).toEqual([next]);
+  });
+
   it("accepts the runtime worker messages consumed by the GIF decoder pool", () => {
     const successMessage = {
       type: "DECODE_FRAME_RESULT",

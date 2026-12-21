@@ -38,16 +38,24 @@ export class LiveQr {
         return this;
     }
     /**
+     * @param {number} depth
      * @returns {Uint8Array}
      */
-    next_matrix() {
-        const ret = wasm.liveqr_next_matrix(this.__wbg_ptr);
+    next_layers(depth) {
+        const ret = wasm.liveqr_next_layers(this.__wbg_ptr, depth);
         if (ret[3]) {
             throw takeFromExternrefTable0(ret[2]);
         }
         var v1 = getArrayU8FromWasm0(ret[0], ret[1]).slice();
         wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
         return v1;
+    }
+    /**
+     * @returns {number}
+     */
+    source_symbols() {
+        const ret = wasm.liveqr_source_symbols(this.__wbg_ptr);
+        return ret >>> 0;
     }
 }
 if (Symbol.dispose) LiveQr.prototype[Symbol.dispose] = LiveQr.prototype.free;

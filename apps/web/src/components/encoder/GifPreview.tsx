@@ -6,6 +6,7 @@ import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import QrGifViewer from "../media/QrGifViewer";
+import type { LiveSession } from "../media/LivePlayer";
 import { Card } from "../ui";
 import Icon from "../ui/Icon";
 import { formatSize } from "../../utils/format";
@@ -15,8 +16,7 @@ import {
   saveMultiviewSession,
 } from "../../utils/multiviewStorage";
 
-interface GifPreviewProps {
-  gifUrls: string[];
+type GifPreviewProps = {
   stats?: {
     originalSize: number;
     outputSize: number;
@@ -31,11 +31,15 @@ interface GifPreviewProps {
   chunkMinFrames?: number[];
   isStreamingMode?: boolean;
   encodedFps?: number;
-  onDownload: () => void;
-}
+} & (
+  | { gifUrls: string[]; onDownload: () => void; live?: never; onStop?: never }
+  | { live: LiveSession; onStop: () => void; gifUrls?: never; onDownload?: never }
+);
 
 const GifPreview: React.FC<GifPreviewProps> = ({
-  gifUrls,
+  gifUrls = [],
+  live,
+  onStop,
   stats,
   metadata,
   chunkMinFrames,
@@ -73,7 +77,7 @@ const GifPreview: React.FC<GifPreviewProps> = ({
     }
   };
 
-  if (gifUrls.length === 0) {
+  if (!live && gifUrls.length === 0) {
     return null;
   }
 
@@ -87,6 +91,11 @@ const GifPreview: React.FC<GifPreviewProps> = ({
           <h2 className="airqr-section-title">
             {t("encoder.result")}
           </h2>
+          {live && (
+            <div className="mt-1 truncate text-sm text-[var(--airqr-text-muted)]">
+              {live.file.name} · {formatSize(live.file.size)}
+            </div>
+          )}
           {stats && (
             <div className="mt-1 text-sm text-[var(--airqr-text-muted)]">
               {formatSize(stats.outputSize)} - {stats.duration.toFixed(1)}s
@@ -99,7 +108,13 @@ const GifPreview: React.FC<GifPreviewProps> = ({
             </div>
           )}
         </div>
-        <button
+        {live ? (
+          <button type="button" aria-label={t("encoder.liveStop")} title={t("encoder.liveStop")}
+            className="airqr-action-button flex size-10 shrink-0 items-center justify-center rounded-full"
+            onClick={onStop}>
+            <Icon name="stop" className="text-[18px]" />
+          </button>
+        ) : <button
           type="button"
           onClick={onDownload}
           aria-label={isStreamingMode ? t("encoder.downloadZip") : t("encoder.downloadGif")}
@@ -110,15 +125,17 @@ const GifPreview: React.FC<GifPreviewProps> = ({
             name="download"
             className="airqr-result-download-icon text-[18px]"
           />
-        </button>
+        </button>}
       </div>
 
       <QrGifViewer
+        live={live}
+        onStop={onStop}
         gifUrls={gifUrls}
         metadata={metadata}
         chunkMinFrames={chunkMinFrames}
         isStreamingMode={isStreamingMode}
-        encodedFps={encodedFps}
+        encodedFps={live?.config.fps ?? encodedFps}
         onOpenMultiView={gifUrls.length > 1 ? openMultiChunkView : undefined}
         isOpeningMultiView={isOpeningMultiView}
       />

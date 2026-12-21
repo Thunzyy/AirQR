@@ -118,7 +118,9 @@ void main() {
       for (final query in <String>[
         'QUARTERLY REPORT',
         'alpha-42',
-        'JUL 3, 2026',
+        DateFormat('MMM d, y')
+            .format(DateTime.fromMillisecondsSinceEpoch(timestamp))
+            .toUpperCase(),
         '2026-07-02',
       ]) {
         await searchFor(query);
