@@ -137,6 +137,7 @@ class ScannerSettings {
   MobileScannerController createController({
     CameraFacing facing = CameraFacing.back,
     IosLensState? iosLens,
+    bool returnImage = false,
   }) {
     // Animated fountain QR streams can legitimately repeat symbols.
     // MobileScanner's noDuplicates mode suppresses repeated detections at source,
@@ -157,7 +158,7 @@ class ScannerSettings {
         detectionTimeoutMs: effectiveDetectionTimeoutMs,
         cameraResolution: resolutionSize,
         formats: formats,
-        returnImage: false,
+        returnImage: returnImage,
         torchEnabled: torchEnabled,
         facing: facing,
         autoStart: true,

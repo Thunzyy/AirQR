@@ -1,6 +1,17 @@
 /* tslint:disable */
 /* eslint-disable */
 
+/**
+ * A worker owns one session. Only the next matrix crosses the WASM boundary.
+ */
+export class LiveQr {
+    free(): void;
+    [Symbol.dispose](): void;
+    constructor(name: string, data: Uint8Array, size: number, ecc: string, compress: boolean);
+    next_layers(depth: number): Uint8Array;
+    source_symbols(): number;
+}
+
 export function decode_normal_packet(data: Uint8Array): any;
 
 export function decode_streaming_packet(data: Uint8Array): any;
@@ -46,6 +57,7 @@ export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembl
 
 export interface InitOutput {
     readonly memory: WebAssembly.Memory;
+    readonly __wbg_liveqr_free: (a: number, b: number) => void;
     readonly decode_normal_packet: (a: number, b: number) => [number, number, number];
     readonly decode_streaming_packet: (a: number, b: number) => [number, number, number];
     readonly encode_qr_packet: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number) => [number, number, number, number];
@@ -56,6 +68,9 @@ export interface InitOutput {
     readonly generate_raptorq_packets_raw_packed: (a: number, b: number, c: number, d: number) => [number, number, number];
     readonly init_normal_decoder: () => void;
     readonly init_streaming_decoder: () => void;
+    readonly liveqr_new: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => [number, number, number];
+    readonly liveqr_next_layers: (a: number, b: number) => [number, number, number, number];
+    readonly liveqr_source_symbols: (a: number) => number;
     readonly measure_qr_packet_frame_size: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number) => [number, number, number];
     readonly measure_streaming_qr_packet_frame_size: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number, m: number, n: number, o: number) => [number, number, number];
     readonly reset_normal_decoder: () => void;

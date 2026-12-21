@@ -15,7 +15,7 @@ export class GifDecoderPool {
   private availableWorkers: Set<number> = new Set();
   private workerCount: number;
 
-  constructor(workerCount: number = navigator.hardwareConcurrency || 4) {
+  constructor(workerCount: number = Math.min(8, navigator.hardwareConcurrency || 4)) {
     this.workerCount = workerCount;
     this.initializeWorkers();
   }
@@ -93,19 +93,10 @@ export class GifDecoderPool {
         break;
       }
 
-      // Clone the ImageData to avoid detaching the original buffer
-      const clonedImageData = new ImageData(
-        new Uint8ClampedArray(task.imageData.data),
-        task.imageData.width,
-        task.imageData.height
-      );
       this.inFlightTasks.set(workerId, task);
       const message: GifDecoderWorkerRequest = {
         type: "DECODE_FRAME",
-        payload: {
-          ...task,
-          imageData: clonedImageData,
-        },
+        payload: task,
       };
       this.workers[workerId].postMessage(message);
     }

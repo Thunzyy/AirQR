@@ -48,6 +48,19 @@ describe("scanWorkerMessages", () => {
     expect(normalized.location?.topLeftCorner).toEqual({ x: 1, y: 2 });
   });
 
+  it("keeps at most three extra packets sharing the base header", () => {
+    const packet = new Uint8Array([0, 0, 0, 20, 0, 1, 0, 0, 0, 0, 42]);
+    const second = packet.slice();
+    second[9] = 1;
+    const foreign = second.slice();
+    foreign[3] = 21;
+    const parsed = normalizeScanWorkerMessage({
+      type: "SCAN_RESULT", found: true, binaryData: packet,
+      extraPackets: [second, foreign, "invalid", second],
+    });
+    expect(parsed).toMatchObject({ binaryData: packet, extraPackets: [second] });
+  });
+
   it("rejects malformed scan worker messages", () => {
     expect(
       isScanWorkerResponse({

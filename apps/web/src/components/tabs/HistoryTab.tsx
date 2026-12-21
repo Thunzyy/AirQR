@@ -4,6 +4,7 @@
 
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useLocation } from 'wouter';
+import { useTabBack } from '../../hooks/useTabBack';
 import { useTranslation } from 'react-i18next';
 import History, { type HistoryServerTotals } from '../../features/history/History';
 import QrGifViewer from '../media/QrGifViewer';
@@ -1201,6 +1202,8 @@ const HistoryTab: React.FC = () => {
     setHistoryPreview(null);
     setIsOpeningMultiView(false);
   }, [releasePreview]);
+
+  useTabBack(historyPreview?.noteContent ? cleanupPreview : null);
 
   useEffect(() => {
     previewCache.retainKeys(new Set([...items, ...remoteItems].map(historyPreviewKey)));

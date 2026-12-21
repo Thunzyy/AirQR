@@ -256,6 +256,14 @@ def patch_js_module(
         code,
     )
 
+    # Vite's ?url imports can also become plain string literals. A data:
+    # worker cannot resolve a root-relative WASM URL against its own origin.
+    code = re.sub(
+        r"""(?<!__airqr_asset_url\()(?P<quote>["'])(?P<spec>/assets/[\w.-]+\.wasm)(?P=quote)""",
+        repl_new_url,
+        code,
+    )
+
     def repl_preload_url(match: re.Match[str]) -> str:
         arg = match.group("arg")
         return (
@@ -646,7 +654,13 @@ def create_output_html(
             ? moduleSubset[resolvedPath]
             : (resolvedPath && moduleMap[resolvedPath] ? moduleMap[resolvedPath] : resolved);
           const installSource = `(${{__airqr_install_runtime.toString()}})`;
-          const wrappedCode = `${{installSource}}(${{JSON.stringify(blobMap)}}, ${{JSON.stringify(moduleSubset)}}, ${{JSON.stringify(wasmSubset)}}, ${{JSON.stringify(workerChildMap)}}, ${{JSON.stringify(workerWasmMap)}});\\n(async () => {{\\n  try {{\\n    await import(${{JSON.stringify(moduleEntry)}});\\n  }} catch (err) {{\\n    const msg = err && typeof err === "object" && "message" in err ? err.message : String(err);\\n    try {{\\n      self.postMessage({{ type: "ERROR", payload: "Worker bootstrap import failed: " + msg }});\\n    }} catch (_postErr) {{}}\\n    throw err;\\n  }}\\n}})();`;
+          // ZXing can be referenced by both its Vite hash and its original name.
+          // Duplicating the binary can make the worker data URL too long to load.
+          const binaries = [...new Set(Object.values(wasmSubset))];
+          const aliases = Object.entries(wasmSubset).map(([path, value]) => [path, binaries.indexOf(value)]);
+          const wasmArg = '((data) => Object.fromEntries(' + JSON.stringify(aliases)
+            + '.map(([path, i]) => [path, data[i]])))(' + JSON.stringify(binaries) + ')';
+          const wrappedCode = `${{installSource}}(${{JSON.stringify(blobMap)}}, ${{JSON.stringify(moduleSubset)}}, ${{wasmArg}}, ${{JSON.stringify(workerChildMap)}}, ${{JSON.stringify(workerWasmMap)}});\\n(async () => {{\\n  try {{\\n    await import(${{JSON.stringify(moduleEntry)}});\\n  }} catch (err) {{\\n    const msg = err && typeof err === "object" && "message" in err ? err.message : String(err);\\n    try {{\\n      self.postMessage({{ type: "ERROR", payload: "Worker bootstrap import failed: " + msg }});\\n    }} catch (_postErr) {{}}\\n    throw err;\\n  }}\\n}})();`;
           const wrappedUrl = encodeScriptToDataUrl(wrappedCode);
           return new NativeWorker(wrappedUrl, opts);
         }}

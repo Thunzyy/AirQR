@@ -17,7 +17,8 @@ zip = { version = "0.6", default-features = false, features = ["deflate"] }
 rand = "0.8"
 flate2 = "1.0"
 rxing = { version = "0.6", default-features = false }
-image = { version = "0.25", default-features = false, features = ["gif"] }
+image = { version = "0.25", default-features = false, features = ["gif", "jpeg"] }
+rqrr = { version = "0.7", default-features = false }
 
 [lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(frb_expand)'] }

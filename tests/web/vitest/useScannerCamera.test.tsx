@@ -96,6 +96,21 @@ describe('useScannerCamera', () => {
     vi.restoreAllMocks();
   });
 
+  it('retries blocked playback on a gesture without reopening the camera', async () => {
+    const { args, getUserMediaMock } = createArgs();
+    const play = vi.mocked(args.videoRef.current.play);
+    play.mockRejectedValueOnce(new DOMException('Gesture required', 'NotAllowedError'));
+    const { result, unmount } = renderHook(() => useScannerCamera(args));
+    await waitFor(() => expect(result.current.hasCamera).toBe(true));
+    expect(play).toHaveBeenCalledTimes(1);
+    document.body.click();
+    expect(play).toHaveBeenCalledTimes(2);
+    expect(getUserMediaMock).toHaveBeenCalledTimes(1);
+    unmount();
+    document.body.click();
+    expect(play).toHaveBeenCalledTimes(2);
+  });
+
   it('starts the camera once on mount, enumerates devices, and prefers the rear camera by default', async () => {
     const { args, enumerateDevicesMock, getUserMediaMock, setStatus } = createArgs();
 

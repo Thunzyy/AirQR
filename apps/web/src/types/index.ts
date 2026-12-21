@@ -80,6 +80,8 @@ export type NoteFormat =
 export type EncoderMode = 'file' | 'note';
 
 export interface EncoderConfig {
+  liveColor?: boolean;
+  liveLayers?: 2 | 3 | 4;
   fps: number;
   packetSize: number;
   ecc: ECCLevel;

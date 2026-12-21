@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import type { PreviewStats } from './previewStats';
+import { useTabBack } from '../../hooks/useTabBack';
 
 import Icon from '../../components/ui/Icon';
 import NoteCodeViewer from '../../components/note/NoteCodeViewer';
@@ -13,6 +15,7 @@ import {
 interface ScanResultProps {
   filename: string;
   fileSize: number;
+  stats?: PreviewStats;
   duration: number;
   fileData?: BinaryData;
   mimeType?: string;
@@ -27,6 +30,7 @@ interface ScanResultProps {
 const ScanResult: React.FC<ScanResultProps> = ({
   filename,
   fileSize,
+  stats,
   duration,
   fileData,
   mimeType,
@@ -38,7 +42,12 @@ const ScanResult: React.FC<ScanResultProps> = ({
   onClose,
 }) => {
   const { t } = useTranslation();
+  useTabBack(onScanAgain);
   const [copied, setCopied] = useState(false);
+  const [sent, setSent] = useState<boolean>();
+  useEffect(() => {
+    if (stats) void stats.send(fileSize, duration, filename, fileData).then(setSent);
+  }, [stats, fileSize, duration, filename, fileData]);
   const previewMimeType =
     mimeType || inferMimeTypeFromFilename(filename) || 'application/octet-stream';
   const resolvedPreviewKind = resolveHistoryPreviewKind({
@@ -218,6 +227,23 @@ const ScanResult: React.FC<ScanResultProps> = ({
             <span className="size-1 rounded-full bg-[var(--airqr-divider)]"></span>
             <span>{t('scanner.scannedIn', { seconds: duration.toFixed(1) })}</span>
           </div>
+          {stats && (
+            <p role="status" className="text-sm text-[var(--airqr-text-muted)]">
+              {t('scanner.colorPackets', { count: stats.summary().extra })}
+              {duration > 0 && ' · ' + formatSize(fileSize / duration) + '/s'}
+              <br />
+              {sent === undefined && stats.compareGrids
+                ? t('scanner.gridComparing')
+                : t(sent === undefined ? 'scanner.statsSending' : sent ? 'scanner.statsSent' : 'scanner.statsFailed')}
+              {sent !== undefined && stats.report && (
+                <span className="block">
+                  {stats.report.compared
+                    ? t('scanner.gridsCompared', { total: stats.report.compared, sampled: stats.report.sampled })
+                    : t('scanner.gridUnavailable')}
+                </span>
+              )}
+            </p>
+          )}
         </div>
 
         <div className="w-full space-y-4 mt-8 mb-auto pb-8">

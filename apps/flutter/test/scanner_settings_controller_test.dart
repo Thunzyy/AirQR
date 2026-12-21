@@ -14,6 +14,37 @@ void main() {
     });
 
     test(
+      'color opt-in recreates the scanner only when the mode changes',
+      () async {
+        final controller = ScannerSettingsController();
+        Future<ScannerSettingsLoadResult> load(String? signature) =>
+            controller.load(
+              state: ScannerSettingsLoadState(
+                lastScannerSettingsSignature: signature,
+                supportsMobileScanner: true,
+                supportsDesktopCamera: false,
+                hasController: true,
+              ),
+            );
+        final initial = await load(null);
+        expect(initial.readColor, isFalse);
+        await (await SharedPreferences.getInstance()).setBool(
+          'scanner_color',
+          true,
+        );
+        final enabled = await load(initial.nextScannerSettingsSignature);
+        expect(enabled.readColor, isTrue);
+        expect(enabled.needsControllerReload, isTrue);
+        expect(
+          (await load(
+            enabled.nextScannerSettingsSignature,
+          )).needsControllerReload,
+          isFalse,
+        );
+      },
+    );
+
+    test(
       'load selects custom scanner settings and requests reload when signature changes',
       () async {
         final controller = ScannerSettingsController(

@@ -1,3 +1,5 @@
+pub mod live;
+pub mod packets;
 #[cfg(not(feature = "wasm"))]
 use anyhow::Result;
 #[cfg(not(feature = "wasm"))]
@@ -469,6 +471,7 @@ impl AirqrEncoder {
         // 4. RaptorQ Encoding
         progress_cb(EncodeProgress::InitializingRaptorQ);
         let encoder = Encoder::with_defaults(&compressed, packet_size);
+        let packet_size = encoder.get_config().symbol_size();
 
         // Generate packets.
         let packets_to_generate = (compressed.len() as f64 / packet_size as f64
@@ -476,12 +479,11 @@ impl AirqrEncoder {
             .ceil() as u32;
         let packets_to_generate = packets_to_generate.max(10); // Min 10 frames
 
-        // We iterate through packets. RaptorQ `get_encoded_packets` returns source packets then repair packets.
         progress_cb(EncodeProgress::GeneratingPackets {
             current: 0,
             total: packets_to_generate as usize,
         });
-        let packets: Vec<EncodingPacket> = encoder.get_encoded_packets(packets_to_generate);
+        let packets: Vec<EncodingPacket> = crate::packets::with_budget(&encoder, packets_to_generate);
         progress_cb(EncodeProgress::GeneratingPackets {
             current: packets_to_generate as usize,
             total: packets_to_generate as usize,
@@ -688,6 +690,7 @@ impl AirqrEncoder {
         // RaptorQ Encoding
         progress_cb(EncodeProgress::InitializingRaptorQ);
         let encoder = Encoder::with_defaults(&compressed, packet_size);
+        let packet_size = encoder.get_config().symbol_size();
 
         let packets_to_generate = (compressed.len() as f64 / packet_size as f64
             * self.config.raptorq_overhead as f64)
@@ -698,7 +701,7 @@ impl AirqrEncoder {
             current: 0,
             total: packets_to_generate as usize,
         });
-        let packets: Vec<EncodingPacket> = encoder.get_encoded_packets(packets_to_generate);
+        let packets: Vec<EncodingPacket> = crate::packets::with_budget(&encoder, packets_to_generate);
         progress_cb(EncodeProgress::GeneratingPackets {
             current: packets_to_generate as usize,
             total: packets_to_generate as usize,

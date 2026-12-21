@@ -959,7 +959,7 @@ const BenchmarkPage: React.FC = () => {
         </div>
       )}
 
-      <div className="px-4 py-3 space-y-3">
+      <div className="px-4 pt-3 pb-[calc(env(safe-area-inset-bottom,0px)+7rem)] space-y-3">
 
         {/* ========== RUN TAB ========== */}
         {(activeTab === 'run' || isRunning) && (
