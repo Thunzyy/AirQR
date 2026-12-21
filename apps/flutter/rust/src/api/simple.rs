@@ -212,9 +212,7 @@ pub fn encode_to_gif(
         (compressed.len() as f64 / packet_size as f64 * raptorq_overhead as f64).ceil() as u32;
     let packets_to_generate = packets_to_generate.max(10);
 
-    let mut packets = raptorq_encoder.get_encoded_packets(packets_to_generate);
-    // CRITICAL: Truncate to requested amount (RaptorQ can return more!)
-    packets.truncate(packets_to_generate as usize);
+    let packets = airqr_core::packets::with_budget(&raptorq_encoder, packets_to_generate);
 
     let total_frames = packets.len() as u32;
     let min_frames = (compressed.len() as f64 / packet_size as f64).ceil() as u32;
@@ -349,8 +347,7 @@ pub fn encode_chunked_to_zip(
             (compressed.len() as f64 / packet_size as f64 * raptorq_overhead as f64).ceil() as u32;
         let packets_to_generate = packets_to_generate.max(10);
 
-        let mut packets = raptorq_encoder.get_encoded_packets(packets_to_generate);
-        packets.truncate(packets_to_generate as usize);
+        let packets = airqr_core::packets::with_budget(&raptorq_encoder, packets_to_generate);
 
         let total_size = compressed.len() as u32;
 
