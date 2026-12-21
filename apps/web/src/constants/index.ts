@@ -22,6 +22,9 @@ export const DEFAULT_ENCODER_CONFIG: EncoderConfig = {
   customChunkSize: 10,
 };
 
+// Largest 8-byte aligned RaptorQ symbol fitting a v40-L QR with its 10-byte header.
+export const LIVE_SYMBOL_SIZE = 2936;
+
 export const ENCODER_LIMITS = {
   fps: { min: 1, max: 30 },
   packetSize: { min: 100, max: 2800 },

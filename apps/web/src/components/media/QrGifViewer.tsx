@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { STRIPE_HEIGHT } from "../../workers/livePalette";
 import { formatDuration } from "../../utils/format";
 import { useScreenWakeLock } from "../../hooks/useScreenWakeLock";
 import {
@@ -9,6 +10,8 @@ import {
   saveMultiviewSession,
 } from "../../utils/multiviewStorage";
 import GifPlayer from "./GifPlayer";
+import LivePlayer, { LIVE_HISTORY, type LiveSession } from "./LivePlayer";
+import { FpsStepper, FullscreenToggle, PlaybackToggle } from "./PlaybackControls";
 import * as Icons from "../ui/Icons";
 import Icon from "../ui/Icon";
 
@@ -40,6 +43,8 @@ export type QrGifViewerAction = {
 
 type QrGifViewerProps = {
   gifUrls: string[];
+  live?: LiveSession;
+  onStop?: () => void;
   metadata?: {
     totalFrames: number;
     minFrames: number;
@@ -88,6 +93,8 @@ function isInteractiveShortcutTarget(target: EventTarget | null): boolean {
 
 const QrGifViewer: React.FC<QrGifViewerProps> = ({
   gifUrls,
+  live,
+  onStop,
   metadata,
   encodedFps,
   chunkMinFrames,
@@ -102,6 +109,8 @@ const QrGifViewer: React.FC<QrGifViewerProps> = ({
   const [scale, setScale] = useState(1);
   const [baseScale, setBaseScale] = useState(1);
   const [frame, setFrame] = useState(0);
+  const [liveTotal, setLiveTotal] = useState(0);
+  const [liveMinimum, setLiveMinimum] = useState(0);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [currentChunkIndex, setCurrentChunkIndex] = useState(0);
   const [autoAdvanceChunks, setAutoAdvanceChunks] = useState(true);
@@ -109,10 +118,10 @@ const QrGifViewer: React.FC<QrGifViewerProps> = ({
   const [areControlsCollapsed, setAreControlsCollapsed] = useState(false);
   const [hasManualScale, setHasManualScale] = useState(false);
   const [isPlaying, setIsPlaying] = useState(true);
-  const [playbackFps, setPlaybackFps] = useState(0);
+  const [playbackFps, setPlaybackFps] = useState(live?.config.fps ?? 0);
   const [seekFrame, setSeekFrame] = useState<number | null>(null);
   const [frameInputValue, setFrameInputValue] = useState("1");
-  const [fpsInputValue, setFpsInputValue] = useState("");
+  const [fpsInputValue, setFpsInputValue] = useState(live ? String(live.config.fps) : "");
   const [gifInfo, setGifInfo] = useState<{ totalFrames: number; duration: number } | null>(
     null
   );
@@ -125,10 +134,11 @@ const QrGifViewer: React.FC<QrGifViewerProps> = ({
 
   const activeChunkIndex = Math.min(currentChunkIndex, Math.max(0, gifUrls.length - 1));
   const activeUrl = gifUrls[activeChunkIndex] || gifUrls[0];
-  useScreenWakeLock(Boolean(activeUrl));
+  useScreenWakeLock(live ? isPlaying && liveTotal > 0 : Boolean(activeUrl));
   const hasChunkNavigation = isStreamingMode && gifUrls.length > 1;
-  const frameTotal = gifInfo?.totalFrames ?? metadata?.totalFrames ?? 0;
-  const minFrames = isStreamingMode
+  const frameTotal = live ? liveTotal : gifInfo?.totalFrames ?? metadata?.totalFrames ?? 0;
+  const firstFrame = live ? Math.max(0, liveTotal - LIVE_HISTORY) : 0;
+  const minFrames = live ? liveMinimum : isStreamingMode
     ? chunkMinFrames?.[activeChunkIndex] ?? (!hasChunkNavigation ? metadata?.minFrames ?? 0 : 0)
     : metadata?.minFrames ?? 0;
   const hasValidEncodedFps =
@@ -172,9 +182,9 @@ const QrGifViewer: React.FC<QrGifViewerProps> = ({
   const clampFrameIndex = useCallback(
     (nextFrame: number) => {
       const maxFrame = Math.max(0, frameTotal - 1);
-      return Math.min(Math.max(Math.trunc(nextFrame), 0), maxFrame);
+      return Math.min(Math.max(Math.trunc(nextFrame), firstFrame), maxFrame);
     },
-    [frameTotal]
+    [firstFrame, frameTotal]
   );
 
   const selectChunk = useCallback((index: number) => {
@@ -207,6 +217,9 @@ const QrGifViewer: React.FC<QrGifViewerProps> = ({
       );
       // Keep a dedicated status rail above the QR so frame/min-scan badges and
       // overlay actions never cover scannable modules on narrow viewports.
+      const verticalPadding = live && container
+        ? parseFloat(getComputedStyle(container).paddingTop) + parseFloat(getComputedStyle(container).paddingBottom)
+        : hasChunkNavigation ? 112 : 80;
       const availableHeight = Math.max(
         (container?.clientHeight ??
           (isFullscreen
@@ -214,16 +227,24 @@ const QrGifViewer: React.FC<QrGifViewerProps> = ({
             : Math.min(
                 window.innerHeight * (areControlsCollapsed ? 0.72 : 0.6),
                 areControlsCollapsed ? 760 : 600
-              ))) - (hasChunkNavigation ? 112 : 80),
+              ))) - verticalPadding,
         1
       );
 
       const widthScale = availableWidth / dimensions.width;
       const heightScale = availableHeight / dimensions.height;
 
-      return normalizeScale(Math.min(widthScale, heightScale));
+      const fit = Math.min(widthScale, heightScale);
+      // Color GIFs and live frames include the calibration strip. Give each
+      // module the same physical pixel width when the display has room.
+      if (dimensions.height === dimensions.width + STRIPE_HEIGHT) {
+        const dpr = window.devicePixelRatio || 1;
+        const pixels = Math.floor(Math.min(12, fit) * dpr);
+        if (pixels >= 2) return pixels / dpr;
+      }
+      return normalizeScale(fit);
     },
-    [areControlsCollapsed, hasChunkNavigation, isFullscreen, normalizeScale]
+    [areControlsCollapsed, hasChunkNavigation, isFullscreen, live, normalizeScale]
   );
 
   const syncAutoScale = useCallback(
@@ -278,13 +299,14 @@ const QrGifViewer: React.FC<QrGifViewerProps> = ({
 
   const seekToFrame = useCallback(
     (nextFrame: number) => {
-      const clampedFrame = clampFrameIndex(nextFrame);
+      if (live && !frameTotal) return;
+      const clampedFrame = live && nextFrame === frameTotal ? frameTotal : clampFrameIndex(nextFrame);
       setIsPlaying(false);
       setFrame(clampedFrame);
       setFrameInputValue(String(clampedFrame + 1));
       setSeekFrame(clampedFrame);
     },
-    [clampFrameIndex]
+    [clampFrameIndex, live, frameTotal]
   );
 
   const handleFrameInputChange = (value: string) => {
@@ -303,7 +325,7 @@ const QrGifViewer: React.FC<QrGifViewerProps> = ({
     setFpsInputValue(value);
     const parsed = Number(value);
     if (!Number.isFinite(parsed) || parsed <= 0) {
-      setPlaybackFps(0);
+      if (!live) setPlaybackFps(0);
       return;
     }
     const clampedFps = Math.min(Math.max(Math.round(parsed), 1), 60);
@@ -329,7 +351,7 @@ const QrGifViewer: React.FC<QrGifViewerProps> = ({
     }
   };
 
-  const toggleFullscreen = () => {
+  const toggleFullscreen = useCallback(() => {
     const surface = viewerSurfaceRef.current;
     if (!surface) return;
 
@@ -338,10 +360,26 @@ const QrGifViewer: React.FC<QrGifViewerProps> = ({
       return;
     }
 
-    surface.requestFullscreen().catch((error) => {
-      console.error(`Error attempting to enable fullscreen mode: ${error.message}`);
-    });
-  };
+    if (isFullscreen) {
+      if (surface.hasAttribute("popover")) {
+        surface.hidePopover();
+        surface.removeAttribute("popover");
+      }
+      setIsFullscreen(false);
+      return;
+    }
+
+    const expandInPage = () => {
+      if (!surface.isConnected) return;
+      if (surface.showPopover) {
+        surface.setAttribute("popover", "manual");
+        surface.showPopover();
+      }
+      setIsFullscreen(true);
+    };
+    if (document.fullscreenEnabled === false || !surface.requestFullscreen) expandInPage();
+    else void surface.requestFullscreen().catch(expandInPage);
+  }, [isFullscreen]);
 
   const handleChunkLoop = () => {
     if (isStreamingMode && gifUrls.length > 1 && autoAdvanceChunks) {
@@ -446,7 +484,22 @@ const QrGifViewer: React.FC<QrGifViewerProps> = ({
   }, [centerPreviewScroll, gifDimensions, syncAutoScale]);
 
   useEffect(() => {
+    if (!live) return;
+    if (isFullscreen) return;
+    const id = requestAnimationFrame(centerViewerInPage);
+    return () => cancelAnimationFrame(id);
+  }, [live, centerViewerInPage, isFullscreen, areControlsCollapsed]);
+
+  useEffect(() => {
     const handleKeyPress = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        if (isFullscreen && !document.fullscreenElement) {
+          toggleFullscreen();
+        } else if (live && !isFullscreen && !(event.target instanceof HTMLInputElement)) {
+          onStop?.();
+        }
+        return;
+      }
       if (isInteractiveShortcutTarget(event.target)) {
         return;
       }
@@ -485,6 +538,10 @@ const QrGifViewer: React.FC<QrGifViewerProps> = ({
   }, [
     currentChunkIndex,
     frame,
+    live,
+    onStop,
+    isFullscreen,
+    toggleFullscreen,
     gifUrls.length,
     hasChunkNavigation,
     seekToFrame,
@@ -492,7 +549,7 @@ const QrGifViewer: React.FC<QrGifViewerProps> = ({
     stepPlaybackFps,
   ]);
 
-  if (!activeUrl) {
+  if (!activeUrl && !live) {
     return null;
   }
 
@@ -511,16 +568,38 @@ const QrGifViewer: React.FC<QrGifViewerProps> = ({
         ref={viewerSurfaceRef}
         onWheel={handleWheel}
         data-testid="qr-viewer-surface"
+        data-live={live ? (isFullscreen ? "fullscreen" : "inline") : undefined}
         className={`relative overflow-hidden rounded-[24px] bg-[var(--airqr-preview-surface)] shadow-[0_20px_70px_rgba(0,0,0,0.20)] backdrop-blur-2xl ${
-          isFullscreen ? "fixed inset-0 z-50 flex flex-col rounded-none" : ""
+          isFullscreen ? "fixed inset-0 z-50 m-0 flex h-dvh w-screen max-w-none max-h-none flex-col rounded-none border-0 p-0" : ""
         }`}
       >
         <div
           ref={previewScrollRef}
           data-testid="qr-preview-scroll"
-          className={`flex items-start justify-center overflow-auto px-4 pb-0 sm:items-center sm:pb-4 ${hasChunkNavigation ? "pt-24" : "pt-14 sm:pt-16"} ${previewHeightClassName}`}
+          className={`flex overflow-auto px-4 ${live
+            ? "airqr-live-preview items-start pb-8 sm:pb-4"
+            : "items-start justify-center pb-0 sm:items-center sm:pb-4"} ${hasChunkNavigation ? "pt-24" : "pt-14 sm:pt-16"} ${previewHeightClassName}`}
         >
-          <GifPlayer
+          {live ? (
+            <LivePlayer
+              session={live}
+              scale={scale}
+              isPlaying={isPlaying}
+              playbackFps={playbackFps}
+              seekFrame={seekFrame}
+              onMinimum={setLiveMinimum}
+              onLoad={(dimensions) => {
+                setGifDimensions(dimensions);
+                syncAutoScale(dimensions, true);
+              }}
+              onFrameChange={(index, total) => {
+                setFrame(index);
+                setLiveTotal(total);
+                setFrameInputValue(String(index + 1));
+                setSeekFrame(null);
+              }}
+            />
+          ) : <GifPlayer
             key={activeChunkIndex}
             gifUrl={activeUrl}
             scale={scale}
@@ -554,7 +633,7 @@ const QrGifViewer: React.FC<QrGifViewerProps> = ({
               syncAutoScale(dimensions, true);
             }}
             className="shadow-2xl"
-          />
+          />}
         </div>
 
         {hasChunkNavigation && (
@@ -669,9 +748,9 @@ const QrGifViewer: React.FC<QrGifViewerProps> = ({
 
         {frameTotal > 0 && (
           <div className={`absolute left-4 top-4 truncate rounded-full border border-[var(--airqr-control-border)] bg-[var(--airqr-action-surface)] px-3 py-1.5 font-mono text-xs text-[var(--airqr-text-primary)] shadow-lg backdrop-blur-md ${minScanTimeLabel && !hasChunkNavigation ? "max-w-[40%] sm:max-w-[calc(100%-5rem)]" : "max-w-[calc(100%-5rem)]"}`}>
-            {frame + 1} / {frameTotal}
+            {frame + 1} / {live ? "∞" : frameTotal}
             {minFrames > 0 && (
-              <span className="ml-2 text-[10px] text-[var(--airqr-text-secondary)]">
+              <span className={`ml-2 text-[10px] text-[var(--airqr-text-secondary)] ${live ? "hidden sm:inline" : ""}`}>
                 ({t("encoder.minRequired")}: {minFrames})
               </span>
             )}
@@ -679,7 +758,7 @@ const QrGifViewer: React.FC<QrGifViewerProps> = ({
         )}
 
         {areControlsCollapsed ? (
-          <div className="p-3">
+          <div className={live && isFullscreen ? "absolute inset-x-0 top-2 mx-auto w-fit" : "p-3"}>
             <button
               type="button"
               onClick={() => setAreControlsCollapsed(false)}
@@ -693,7 +772,7 @@ const QrGifViewer: React.FC<QrGifViewerProps> = ({
         ) : (
           <div
             data-testid="qr-controls-section"
-            className={`p-1.5 pt-2 sm:p-3 ${
+            className={`p-1.5 pt-2 sm:p-3 ${live ? "airqr-live-controls" : ""} ${
               isFullscreen
                 ? "max-h-[45dvh] min-h-0 shrink-0 overflow-y-auto overscroll-contain pb-[max(0.375rem,env(safe-area-inset-bottom))]"
                 : "-mt-8 sm:mt-0"
@@ -724,7 +803,7 @@ const QrGifViewer: React.FC<QrGifViewerProps> = ({
                 </button>
                 <div
                   data-testid="qr-steppers"
-                  className={`grid w-full min-w-0 gap-2 ${
+                  className={`airqr-steppers grid w-full min-w-0 gap-2 ${
                     isFullscreen
                       ? "col-start-2 row-start-1 grid-cols-2"
                       : "col-span-2 row-start-2 grid-cols-1 sm:col-span-1 sm:col-start-2 sm:row-start-1 sm:grid-cols-2"
@@ -755,10 +834,21 @@ const QrGifViewer: React.FC<QrGifViewerProps> = ({
                         aria-label={t("encoder.frameNumberInput")}
                         type="number"
                         inputMode="numeric"
-                        min={1}
+                        min={firstFrame + 1}
                         max={Math.max(1, frameTotal)}
                         value={frameInputValue}
-                        onChange={(event) => handleFrameInputChange(event.target.value)}
+                        onFocus={live ? event => {
+                          setIsPlaying(false);
+                          event.target.select();
+                        } : undefined}
+                        onChange={event => live ? setFrameInputValue(event.target.value) : handleFrameInputChange(event.target.value)}
+                        onKeyDown={live ? event => {
+                          if (event.key === "Enter") event.currentTarget.blur();
+                        } : undefined}
+                        onBlur={live ? event => {
+                          const value = event.target.valueAsNumber;
+                          seekToFrame(Number.isFinite(value) ? clampFrameIndex(value - 1) : frame);
+                        } : undefined}
                         className="airqr-number-input min-w-0 flex-none bg-transparent text-center font-bold text-[var(--airqr-text-primary)] outline-none"
                         style={{
                           width: `calc(${Math.max(
@@ -768,8 +858,8 @@ const QrGifViewer: React.FC<QrGifViewerProps> = ({
                           )}ch + 0.25rem)`,
                         }}
                       />
-                      <span className="shrink-0 font-mono text-xs text-[var(--airqr-text-muted)]">
-                        / {Math.max(1, frameTotal)}
+                      <span className={`shrink-0 font-mono text-xs text-[var(--airqr-text-muted)] ${live && isFullscreen ? "hidden sm:inline" : ""}`}>
+                        / {live ? "∞" : Math.max(1, frameTotal)}
                       </span>
                     </label>
                     <button
@@ -787,65 +877,33 @@ const QrGifViewer: React.FC<QrGifViewerProps> = ({
                     data-testid="playback-fps-stepper"
                     className="flex w-full min-w-0 justify-self-center flex-col gap-1.5 rounded-[20px] bg-[var(--airqr-nav-active)] p-1.5 text-sm font-semibold text-[var(--airqr-text-primary)] shadow-[0_12px_30px_rgba(0,0,0,0.16)] sm:max-w-[260px] sm:rounded-[22px]"
                   >
-                  <span className="px-2 text-center text-[11px] font-bold leading-none text-[var(--airqr-text-secondary)]">
-                    {t("encoder.playbackFps")}
-                  </span>
-                  <div className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() => stepPlaybackFps(-1)}
-                      aria-label={`${t("encoder.playbackFps")} -`}
-                      className="flex size-8 shrink-0 items-center justify-center rounded-full bg-[var(--airqr-action-surface)] text-lg font-bold leading-none text-[var(--airqr-text-primary)] transition-colors hover:bg-[var(--airqr-action-hover)] sm:size-9"
-                      title={`${t("encoder.playbackFps")} -`}
-                    >
-                      <Icon name="remove" className="text-[18px]" />
-                    </button>
-                    <label className="flex min-w-0 flex-1 items-center justify-center px-1 text-[var(--airqr-text-primary)]">
-                      <input
-                        aria-label={t("encoder.playbackFps")}
-                        type="number"
-                        inputMode="numeric"
-                        min={1}
-                        max={60}
-                        value={fpsInputValue}
-                        onChange={(event) => handlePlaybackFpsChange(event.target.value)}
-                      className="airqr-number-input min-w-0 w-full bg-transparent text-center font-bold text-[var(--airqr-text-primary)] outline-none"
-                      />
-                    </label>
-                    <button
-                      type="button"
-                      onClick={() => stepPlaybackFps(1)}
-                      aria-label={`${t("encoder.playbackFps")} +`}
-                      className="flex size-8 shrink-0 items-center justify-center rounded-full bg-[var(--airqr-action-surface)] text-lg font-bold leading-none text-[var(--airqr-text-primary)] transition-colors hover:bg-[var(--airqr-action-hover)] sm:size-9"
-                      title={`${t("encoder.playbackFps")} +`}
-                    >
-                      <Icon name="add" className="text-[18px]" />
-                    </button>
-                  </div>
+                    <span className="px-2 text-center text-[11px] font-bold leading-none text-[var(--airqr-text-secondary)]">
+                      {t("encoder.playbackFps")}
+                    </span>
+                    <FpsStepper value={fpsInputValue} onChange={handlePlaybackFpsChange} onStep={stepPlaybackFps}
+                      onBlur={live ? () => setFpsInputValue(String(playbackFps)) : undefined} />
                   </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setIsPlaying((current) => !current)}
-                  aria-label={isPlaying ? t("encoder.pausePlayback") : t("encoder.playPlayback")}
-                  className={`row-start-1 flex size-10 items-center justify-center justify-self-end rounded-full bg-[var(--airqr-action-surface)] text-[var(--airqr-text-primary)] shadow-[0_10px_28px_rgba(0,0,0,0.18)] transition-colors hover:bg-[var(--airqr-action-hover)] ${
+                <PlaybackToggle
+                  playing={isPlaying}
+                  onClick={() => setIsPlaying(current => !current)}
+                  label={live ? t(isPlaying ? "encoder.livePause" : "encoder.liveResume")
+                    : t(isPlaying ? "encoder.pausePlayback" : "encoder.playPlayback")}
+                  className={`row-start-1 justify-self-end shadow-[0_10px_28px_rgba(0,0,0,0.18)] ${
                     isFullscreen ? "col-start-3" : "col-start-2 sm:col-start-3"
                   }`}
-                  title={isPlaying ? t("encoder.pausePlayback") : t("encoder.playPlayback")}
-                >
-                  <Icon name={isPlaying ? "pause" : "play_arrow"} className="text-[20px]" />
-                </button>
+                />
               </div>
 
               <input
                 aria-label={t("encoder.frameControl")}
                 type="range"
-                min={0}
+                min={firstFrame}
                 max={Math.max(0, frameTotal - 1)}
                 value={frame}
                 onChange={(event) => seekToFrame(Number(event.target.value))}
                 className="airqr-range"
-                style={getRangeProgressStyle(frame, 0, Math.max(0, frameTotal - 1))}
+                style={getRangeProgressStyle(frame, firstFrame, Math.max(0, frameTotal - 1))}
               />
 
               <div className="flex items-center justify-center gap-4">
@@ -881,16 +939,12 @@ const QrGifViewer: React.FC<QrGifViewerProps> = ({
 
                 <div className="h-6 w-px bg-[var(--airqr-divider)]" />
 
-                <button
-                  type="button"
+                <FullscreenToggle
+                  fullscreen={isFullscreen}
                   onClick={toggleFullscreen}
-                  data-testid="qr-fullscreen-toggle"
-                  aria-label={isFullscreen ? t("history.exitFullscreen") : t("history.fullscreen")}
-                  className="airqr-action-button rounded-full p-2"
-                  title={isFullscreen ? t("history.exitFullscreen") : t("history.fullscreen")}
-                >
-                  {isFullscreen ? <Icons.FullscreenExit /> : <Icons.Fullscreen />}
-                </button>
+                  label={live ? t(isFullscreen ? "encoder.liveExitFullscreen" : "encoder.liveFullscreen")
+                    : t(isFullscreen ? "history.exitFullscreen" : "history.fullscreen")}
+                />
 
               </div>
 

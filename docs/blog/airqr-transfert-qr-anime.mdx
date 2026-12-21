@@ -34,7 +34,7 @@
   <a href="https://github.com/Thunzyy/AirQR/stargazers"><img src="https://img.shields.io/github/stars/Thunzyy/AirQR?style=social" alt="GitHub Stars" /></a>
 </p>
 
-> **TL;DR** : AirQR transfère des fichiers via des QR codes animés, encodés avec des fountain codes RaptorQ. L'app tourne dans le navigateur (Rust compilé en WebAssembly) et sur mobile (Flutter + Rust FFI). Un benchmark intégré cherche les meilleurs réglages pour *votre* paire écran/caméra. Débit reproductible autour de **8 Ko/s** sur un iPhone 12 — l'intérêt n'est pas la vitesse, c'est l'absence de réseau, de câble et d'appairage. Inspiré du [projet txqr de divan](https://github.com/divan/txqr).
+> **TL;DR** : AirQR transfère des fichiers via des QR codes animés, encodés avec des fountain codes RaptorQ. L'app tourne dans le navigateur (Rust compilé en WebAssembly) et sur mobile (Flutter + Rust FFI). Un benchmark intégré cherche les meilleurs réglages pour *votre* paire écran/caméra. J’ai scanné 13 Kio en **1,59 s** sur un iPhone 12 — l'intérêt n'est pas la vitesse, c'est l'absence de réseau, de câble et d'appairage. Inspiré du [projet txqr de divan](https://github.com/divan/txqr).
 
 AirQR encode un fichier en GIF de QR animés. L'autre appareil scanne jusqu'à avoir assez de paquets uniques, puis reconstruit l'original. Les frames manquantes ou corrompues sont tolérées : peu importe *lesquelles* arrivent, il en faut juste *assez*.
 
@@ -182,9 +182,9 @@ En pratique, avec 20 % de surplus, l'encodeur génère **1,2 × K** paquets. Il 
 
 Un constat s'est imposé rapidement : la taille du GIF compte pour les performances. Un GIF plus léger, c'est un chargement plus rapide, moins de mémoire, et une meilleure compatibilité.
 
-#### Palette indexée 2 couleurs
+#### Palette indexée pour les GIF en noir et blanc
 
-Les QR codes sont en noir et blanc, pas en RGBA (4 octets par pixel). AirQR rend les frames dans un **buffer indexé à palette 2 couleurs**, où `0 = blanc` et `1 = noir`.
+En mode noir et blanc, AirQR rend les frames dans un **buffer indexé à palette 2 couleurs**, où `0 = blanc` et `1 = noir`.
 
 **Les économies sont massives.** Pour une frame QR de 177×177 pixels (ensuite agrandie à l'affichage, réduite à 177×177 pour le fichier) :
 
@@ -335,7 +335,7 @@ Les graphes ci-dessous détaillent l'export. Si vous voulez seulement la conclus
 
 **En cinq lignes** (paire iPhone 12 / écran 1920×1080, n = 1) :
 
-- Pic reproductible ≈ **8 Ko/s** (~2 s pour 13 Ko) ; le « 111 Ko/s » est un artefact de buffer.
+- Sur l’iPhone 12, 13 Kio scannés en **1,59 s** à 22 FPS, puis en **2,69 s** au deuxième essai avec les mêmes réglages. Le pic à 111 Ko/s est un artefact de buffer.
 - Plateau large : paquets ~1 500–2 500 o, **12–22 FPS**, ECC **LOW**.
 - Les petits paquets paient surtout de l'en-tête ; au-delà de ~2 000 o les gains s'aplatissent.
 - Monter l'ECC coûte du débit ; `HIGH` est un impôt ~25 % pour plus de robustesse.
@@ -371,13 +371,50 @@ Deux classements utiles : le scan le plus rapide jamais observé, et la config l
 | Métrique | Config | Temps | Débit | Taille GIF |
 |----------|--------|------:|------:|-----------:|
 | **Scan isolé le plus rapide** | `12 FPS / 1 175 o / QUARTILE / 1,20× / brut` | **0,117 s** | **111,1 Ko/s** | 52 Ko |
-| **Pic reproductible** (meilleure phase 3) | `22 FPS / 2 275 o / LOW / 1,10× / brut` | 1,59 s (meilleur), 2,14 s (médian / 10) | **6,5 Ko/s médian, 8,17 Ko/s pic** | 40 Ko |
-| **Meilleure médiane phase 1** (21 repeats) | `22 FPS / 2 275 o / LOW / 1,20× / brut` | 2,73 s médian | 4,77 Ko/s médian, 8,17 Ko/s p95 | 40 Ko |
+| **Phase 3, 2 essais** | `22 FPS / 2 275 o / LOW / 1,10× / brut` | 1,59 s et 2,69 s | **8,17 et 4,83 Kio/s** (médiane de 6,50 Kio/s) | 40 Ko |
+| **Même taille de paquet, 21 essais** | `22 FPS / 2 275 o / LOW` (phases 1 et 3, surplus et compression variables) | 2,73 s en médiane | 4,77 Kio/s en médiane, 8,17 Kio/s au p95 | 40 Ko |
 
 Deux précisions :
 
 1. **Le « scan isolé le plus rapide » est un artefact.** 0,117 s = une seule frame de caméra. Le téléphone visait déjà un GIF avec K paquets bufferisés d'une boucle précédente ; le décodeur a terminé sur la première nouvelle trame. Reproductible (78, 67, 60, 48 Ko/s sur d'autres runs isolés de la même config), inutilisable comme transport.
-2. **Le pic honnête est ~8 Ko/s** : pour 13 Ko, environ 2 s de transfert.
+2. **À 22 FPS, sur les 21 essais à 2 275 octets en LOW**, 95 % des débits sont à 8,17 Kio/s ou en dessous. Dans le CSV, la colonne `throughputKBps` compte des blocs de 1 024 octets.
+
+### Jusqu’à quatre paquets dans un seul QR avec la couleur en bêta
+
+En noir et blanc, chaque carré de données du QR représente un bit. Avec 16 couleurs, il en représente quatre. Je peux donc afficher jusqu’à quatre paquets à la fois sans accélérer l’animation.
+
+Pour essayer la bêta dans AirQR Web, j’ouvre **Paramètres avancés**, j’active **Couleur du QR** et je choisis la palette avant de générer le GIF ou de diffuser en direct. Je garde la bande colorée au-dessus du QR dans le cadre. Le scanner s’en sert pour calibrer les couleurs que voit la caméra.
+
+J’ai gardé l’écran à **10 FPS** pour les deux tests.
+
+| Palette | Débit utile sur iPhone | Temps moyen en simulation | Vitesse relative en simulation |
+| --- | ---: | ---: | ---: |
+| Noir et blanc | Non mesuré | 11,74 s | 1× |
+| 4 couleurs | 29,2 ko/s | 5,90 s | 1,99× |
+| 8 couleurs | 36,8 ko/s | 4,00 s | 2,94× |
+| 16 couleurs | **51,2 ko/s** | **2,99 s** | **3,93×** |
+
+**Sur l’iPhone**, dans Safari, j’ai compté les paquets distincts de la mire Web par fenêtre d’environ trois secondes, à raison de 1 448 octets utiles par paquet et de 1 000 octets par ko. Les essais en 4 et 8 couleurs utilisaient une version antérieure du décodeur. En 16 couleurs, sur 131,8 s, la V110 a décodé les quatre couches sur 1 441 des 1 496 grilles comparables (96,3 %), soit 79,8 % des 1 805 images analysées.
+
+**Avec la caméra simulée**, j’ai chronométré deux transferts par palette du même fichier de 176 000 octets, du premier QR affiché au fichier disponible. Les huit copies étaient identiques à l’original. Le gain de 3,93× sur le noir et blanc vaut pour cette simulation.
+
+### Et si on remplaçait la caméra par une carte de capture ?
+
+C’est ce que j’ai fait avec [HDMI Transfer](https://lucas.pgnrd.fr/fr/blog/hdmi-transfer-fichiers-par-video). Même principe. J’affiche les données à l’écran et je les relis de l’autre côté. Sauf que cette fois-ci, je récupère directement le signal HDMI. Je peux donc utiliser chaque pixel de l’image pour encoder des données.
+
+| Projet | Réception | Fichier | Débit mesuré |
+| --- | --- | ---: | ---: |
+| AirQR | iPhone 12, Safari | 13 Kio | **8,17 Kio/s** au mieux sur 2 essais à 22 FPS |
+| AirQR | [Xiaomi, scanner expérimental](https://github.com/Thunzyy/AirQR/issues/45#issuecomment-7663343891) | ~256 Kio | **21,15 ko/s** (~20,65 Kio/s) en médiane sur 3 essais |
+| HDMI Transfer | Elgato 4K X, 1080p30 | 10 Gio | **96,11 Mio/s** en moyenne |
+| HDMI Transfer | Elgato 4K X, 1080p60 | 4 Gio | **176,70 Mio/s** en moyenne |
+| HDMI Transfer | Elgato 4K X, 1080p60 | 50 Gio | **169,23 Mio/s** en moyenne |
+
+Si je prends le transfert de 50 Gio, ça donne **~21 200 fois le débit** du meilleur de ces deux scans sur l’iPhone. Et pourtant, le scan des 13 Kio m’a pris 1,59 s. Rien que le démarrage et le calibrage du transfert HDMI ont pris 1,97 s.
+
+Sur l’iPhone, le GIF était déjà généré au début du scan. Sur le Xiaomi, j’ai chronométré du premier paquet lu à la reconstruction. En HDMI, le récepteur vérifie aussi le fichier. [Détail des mesures HDMI](https://github.com/Thunzyy/HDMI-transfer/blob/bafc241d3410001d8dac34f5c1e184d92c666e4f/docs/benchmarks.md).
+
+Pour récupérer un fichier sur mon téléphone, j’ouvre AirQR et je vise l’écran. Pour transférer un dossier de vidéos entre deux PC, là, ça vaut le coup de brancher la carte de capture.
 
 <a id="compare-transports"></a>
 
@@ -385,13 +422,13 @@ Deux précisions :
 
 | Transport | Débit effectif | 13 Ko | 100 Mo |
 |-----------|----------------:|------:|-------:|
-| **AirQR** | ~8 Ko/s | ~2 s | ~3 h 30 |
+| **AirQR** (noir et blanc) | ~8 Ko/s | ~2 s | ~3 h 30 |
 | **NFC** | ~50 Ko/s | ~260 ms | ~35 min |
 | **Bluetooth 5 classique** | ~250 Ko/s | ~50 ms | ~7 min |
 | **AirDrop** (iPhone 12 ↔ Mac, réaliste) | ~40 Mo/s | < 1 ms | ~2,5 s |
 | **Wi-Fi 6** | ~150 Mo/s | négligeable | < 1 s |
 
-Le Wi-Fi est environ **5 000× plus rapide**, et même le NFC gagne. **L'intérêt d'AirQR n'est pas la vitesse** :
+Pourquoi utiliser AirQR dans ce cas ?
 
 - Pas de pairing (pas de discovery Bluetooth, pas de handshake)
 - Pas de réseau (pas de Wi-Fi, pas de LAN, pas de DHCP)
@@ -583,7 +620,6 @@ Diagrammes mermaid :
 
 - **Capture haute fréquence** : mode ralenti de l'iPhone (240 fps) comme scanner
 - **FPS adaptatif** : ajuster la cadence de l'animation selon le retour de scan en temps réel
-- **QR codes couleur** : canaux de couleur pour multiplier la densité par frame
 - **Repli WebRTC** : quand les deux appareils ont du réseau, sauter le QR
 - **Meilleure compression GIF** : le plus gros levier restant — idées bienvenues
 

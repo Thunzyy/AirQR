@@ -1281,3 +1281,31 @@ pub fn decode_normal_packet(data: Vec<u8>) -> Result<JsValue, JsValue> {
         DecodeResult::Error(msg) => Err(JsValue::from_str(&msg)),
     }
 }
+
+/// A worker owns one session. Only the next matrix crosses the WASM boundary.
+#[wasm_bindgen]
+pub struct LiveQr(crate::live::LiveSource);
+
+#[wasm_bindgen]
+impl LiveQr {
+    #[wasm_bindgen(constructor)]
+    pub fn new(
+        name: &str,
+        data: &[u8],
+        size: u16,
+        ecc: &str,
+        compress: bool,
+    ) -> Result<LiveQr, JsValue> {
+        crate::live::LiveSource::new(name, data, size, parse_qr_ecc_level(ecc), compress)
+            .map(LiveQr)
+            .map_err(|error| JsValue::from_str(&error.to_string()))
+    }
+
+    pub fn source_symbols(&self) -> u32 {
+        self.0.source_symbols()
+    }
+
+    pub fn next_layers(&mut self, depth: u8) -> Result<Vec<u8>, JsValue> {
+        self.0.next_layers(depth).map_err(|error| JsValue::from_str(&error.to_string()))
+    }
+}

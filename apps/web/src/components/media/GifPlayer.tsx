@@ -185,7 +185,7 @@ const GifPlayer: React.FC<GifPlayerProps> = ({
     const delay = getFrameDelay(frameIndex);
     const elapsed = time - startTimeRef.current;
 
-    if (elapsed >= delay) {
+    if (elapsed + 1e-6 >= delay) {
       renderFrame(frameIndex);
       const nextFrame = (frameIndex + 1) % frameCount;
 
@@ -194,7 +194,10 @@ const GifPlayer: React.FC<GifPlayerProps> = ({
       }
 
       currentFrameRef.current = nextFrame;
-      startTimeRef.current = time;
+      // Carry fractional refresh time forward. After a stall, resume in order
+      // without trying to flash every overdue QR in a catch-up burst.
+      startTimeRef.current =
+        delay > 0 && elapsed < 2 * delay ? startTimeRef.current + delay : time;
     }
 
     requestRef.current = requestAnimationFrame(animate);

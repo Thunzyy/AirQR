@@ -6,6 +6,7 @@ import 'package:path/path.dart' as p;
 import 'airqr_icon.dart';
 import 'airqr_theme.dart';
 import 'app/nav_insets.dart';
+import 'app/tab_back.dart';
 import 'l10n/app_localizations.dart';
 import 'note_view.dart';
 
@@ -46,7 +47,6 @@ class ScannerResultView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final navClearance = AirQrNavInsets.bottomClearanceOf(context);
 
     if (isNote && noteContent != null) {
       return NoteViewerScaffold(
@@ -81,6 +81,12 @@ class ScannerResultView extends StatelessWidget {
       );
     }
 
+    return TabBackAction(onBack: onClose, child: _buildFileResult(context));
+  }
+
+  Widget _buildFileResult(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final navClearance = AirQrNavInsets.bottomClearanceOf(context);
     return Scaffold(
       backgroundColor: AirQrTheme.background(context),
       body: SafeArea(

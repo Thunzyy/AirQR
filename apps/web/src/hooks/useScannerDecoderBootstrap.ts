@@ -1,4 +1,6 @@
-import { useEffect, type MutableRefObject, type RefObject } from "react";
+import type { WireValue } from "../parse/wire";
+import type { ScanRegion } from "../features/scanner/scanRegion";
+import { useEffect, useState, type MutableRefObject, type RefObject } from "react";
 
 import init, {
   decode_normal_packet,
@@ -8,10 +10,10 @@ import init, {
 } from "../wasm/airqrCoreTyped";
 import { getIncompleteScanById } from "../services/historyDB";
 import { visitScanSessionPacketPages } from "../services/scanSessionDB";
-import { initScanWorker } from "../services/scanWorkerManager";
+import { initScanWorker, terminateScanWorker } from "../services/scanWorkerManager";
 import { getLegacyIncompleteScanPackets } from "../utils/incompleteSync";
 import { createLogger } from "../utils/logger";
-import { normalizeScanWorkerMessage } from "../workers/scanWorkerMessages";
+import { normalizeScanWorkerMessage, type ScanWorkerScanResultMessage } from "../workers/scanWorkerMessages";
 import type { BarcodeDetectorLike } from "../features/scanner/barcodeDetector";
 import type { ResumeAuthority } from "../types";
 
@@ -20,12 +22,14 @@ const logger = createLogger("hooks:useScannerDecoderBootstrap");
 type UseScannerDecoderBootstrapArgs = {
   barcodeDetectorRef: MutableRefObject<BarcodeDetectorLike | null>;
   handleDecodedData: (binaryData: Uint8Array) => void;
+  onRead?: (message: ScanWorkerScanResultMessage, raw: WireValue) => void;
   isProcessingFrameRef: MutableRefObject<boolean>;
   overlayRef: RefObject<HTMLCanvasElement | null>;
   packetIndexRef: MutableRefObject<number>;
   resumeAuthority?: ResumeAuthority | null;
   resumeMode: boolean;
   resumeSessionId?: string;
+  scanRegion?: ScanRegion;
   scanRequestIdRef?: MutableRefObject<number>;
   scanWorkerRef: MutableRefObject<Worker | null>;
   setDecoderInitialized: (ready: boolean) => void;
@@ -49,12 +53,14 @@ function toPacketBytes(payload: ArrayBuffer | Uint8Array): Uint8Array {
 export function useScannerDecoderBootstrap({
   barcodeDetectorRef,
   handleDecodedData,
+  onRead,
   isProcessingFrameRef,
   overlayRef,
   packetIndexRef,
   resumeAuthority,
   resumeMode,
   resumeSessionId,
+  scanRegion,
   scanRequestIdRef,
   scanWorkerRef,
   setDecoderInitialized,
@@ -63,8 +69,11 @@ export function useScannerDecoderBootstrap({
   storedPackets,
   t,
 }: UseScannerDecoderBootstrapArgs) {
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let isMounted = true;
+    let workerFailed = false;
 
     const restoreDecoderPacket = (packet: Uint8Array) => {
       const isStreaming =
@@ -162,12 +171,14 @@ export function useScannerDecoderBootstrap({
         }
 
         if (!isMounted) return;
+        if (workerFailed) return;
         setDecoderInitialized(true);
         setStatus(
           resumeMode ? t("scanner.resumingScan") : t("scanner.readyToScan")
         );
       } catch (err) {
         if (!isMounted) return;
+        setFailed(true);
         logger.error("Failed to init decoder", { error: err instanceof Error ? err.message : String(err) });
         setStatus(t("scanner.decoderError"));
       }
@@ -184,6 +195,16 @@ export function useScannerDecoderBootstrap({
       } else {
         logger.info("BarcodeDetector not available, using zxing-wasm worker");
       }
+    };
+
+    const showWorkerFailure = () => {
+      if (!isMounted) return;
+      workerFailed = true;
+      setFailed(true);
+      scanWorkerRef.current = null;
+      isProcessingFrameRef.current = false;
+      setDecoderInitialized(false);
+      setStatus(t("scanner.decoderError"));
     };
 
     const setupScanWorker = async () => {
@@ -226,32 +247,37 @@ export function useScannerDecoderBootstrap({
           }
 
           try {
+            const location = scanRegion ? scanRegion.accept(message) : message.location;
             const overlay = overlayRef.current;
             const ctx = overlay?.getContext("2d");
             if (overlay && ctx) {
               ctx.clearRect(0, 0, overlay.width, overlay.height);
 
-              if (message.found && message.location) {
+              if (message.found && location) {
                 ctx.beginPath();
                 ctx.lineWidth = 4;
                 ctx.strokeStyle = "#00FF00";
-                ctx.moveTo(message.location.topLeftCorner.x, message.location.topLeftCorner.y);
-                ctx.lineTo(message.location.topRightCorner.x, message.location.topRightCorner.y);
+                ctx.moveTo(location.topLeftCorner.x, location.topLeftCorner.y);
+                ctx.lineTo(location.topRightCorner.x, location.topRightCorner.y);
                 ctx.lineTo(
-                  message.location.bottomRightCorner.x,
-                  message.location.bottomRightCorner.y
+                  location.bottomRightCorner.x,
+                  location.bottomRightCorner.y
                 );
                 ctx.lineTo(
-                  message.location.bottomLeftCorner.x,
-                  message.location.bottomLeftCorner.y
+                  location.bottomLeftCorner.x,
+                  location.bottomLeftCorner.y
                 );
-                ctx.lineTo(message.location.topLeftCorner.x, message.location.topLeftCorner.y);
+                ctx.lineTo(location.topLeftCorner.x, location.topLeftCorner.y);
                 ctx.stroke();
               }
             }
 
             if (message.found && message.binaryData) {
+              onRead?.(message, event.data);
               handleDecodedData(toPacketBytes(message.binaryData));
+              for (const packet of message.extraPackets ?? []) {
+                handleDecodedData(toPacketBytes(packet));
+              }
             }
           } catch (error) {
             logger.warn("Decoded packet could not be processed", {
@@ -266,10 +292,13 @@ export function useScannerDecoderBootstrap({
         };
 
         worker.onerror = (err) => {
+          if (!isMounted || scanWorkerRef.current !== worker) return;
+          terminateScanWorker();
+          showWorkerFailure();
           logger.error("Scan worker fatal error", { error: err instanceof Error ? err.message : String(err) });
-          isProcessingFrameRef.current = false;
         };
       } catch (err) {
+        showWorkerFailure();
         logger.error("Failed to initialize scan worker", { error: err instanceof Error ? err.message : String(err) });
       }
     };
@@ -286,7 +315,14 @@ export function useScannerDecoderBootstrap({
       }
       scanWorkerRef.current = null;
     };
-    // Bootstrap the decoder/worker only once per scanner mount.
+    // Only restart on explicit reset after a startup failure.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [attempt]);
+
+  // Camera readiness updates the same status label asynchronously. Keep
+  // a fatal startup error visible until the user restarts the decoder.
+  return failed ? () => {
+    setFailed(false);
+    setAttempt(value => value + 1);
+  } : undefined;
 }
