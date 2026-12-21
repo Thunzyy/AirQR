@@ -1314,11 +1314,10 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
         _scannerOperations.isCurrent(generation);
     if (!active()) return;
     final barcode = capture.barcodes
-        .where((b) => b.rawBytes != null)
+        .where((b) => _scannerFrameController.supportsColorLayers(b.rawBytes))
         .firstOrNull;
     if (barcode == null) return;
     final base = barcode.rawBytes!;
-    if (base.length < 74 || base.first != 0) return;
     // Keep the accepted luminance packet even if calibration or JPEG decoding fails.
     final List<Uint8List> extras;
     try {
