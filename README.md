@@ -18,18 +18,10 @@
 </p>
 
 <p align="center">
-  <a href="https://play.google.com/store/apps/details?id=com.airqr.mobile" target="_blank" rel="noopener noreferrer">
-    <img src="assets/google-play-badge.png" alt="Get AirQR on Google Play" height="60" />
-  </a>
-  <a href="https://apps.apple.com/app/airqr/id6840980709" target="_blank" rel="noopener noreferrer">
-    <img src="assets/app-store-badge.svg" alt="Download AirQR on the App Store" height="60" />
-  </a>
-  <a href="https://apps.apple.com/app/airqr/id6840980709?platform=mac" target="_blank" rel="noopener noreferrer">
-    <img src="assets/mac-app-store-badge.svg" alt="Download AirQR on the Mac App Store" height="60" />
-  </a>
-  <a href="https://apps.microsoft.com/detail/9P90L5TKGMD5" target="_blank" rel="noopener noreferrer">
-    <img src="apps/get-airqr/assets/microsoft-store-badge.svg" alt="Get AirQR from Microsoft Store" width="220" height="60" />
-  </a>
+  <a href="https://play.google.com/store/apps/details?id=com.airqr.mobile" target="_blank" rel="noopener noreferrer"><img src="assets/google-play-badge.png" alt="Get AirQR on Google Play" width="175" height="52" /></a>
+  <a href="https://apps.apple.com/app/airqr/id6840980709" target="_blank" rel="noopener noreferrer"><img src="assets/app-store-badge.svg" alt="Download AirQR on the App Store" width="156" height="52" /></a>
+  <a href="https://apps.apple.com/app/airqr/id6840980709?platform=mac" target="_blank" rel="noopener noreferrer"><img src="assets/mac-app-store-badge.svg" alt="Download AirQR on the Mac App Store" width="203" height="52" /></a>
+  <a href="https://apps.microsoft.com/detail/9P90L5TKGMD5" target="_blank" rel="noopener noreferrer"><img src="apps/get-airqr/assets/microsoft-store-badge.svg" alt="Get AirQR from Microsoft Store" width="191" height="52" /></a>
 </p>
 
 <p align="center">
