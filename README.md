@@ -181,17 +181,20 @@ cd AirQR
 
 ## Compared to other transports
 
-AirQR is slower than NFC, Bluetooth, AirDrop, or Wi-Fi. Its value is what it does **not** need.
+In a quick test on an iPhone 17 Pro, AirQR reached **53.02 kB/s** with 4 colors, about the same as the NFC estimate below. At 30 FPS, color increased throughput by **44%** over black and white on the same phone.
 
-| Transport | Typical throughput | 13 KB | Needs |
+| Transport | Throughput | 13 kB at this rate | Needs |
 | --- | ---: | ---: | --- |
-| **AirQR** (black and white, iPhone 12 / laptop) | ~8 KB/s | ~2 s | Camera + screen |
-| NFC | ~50 KB/s | ~260 ms | NFC radios, tap |
-| Bluetooth 5 | ~250 KB/s | ~50 ms | Pairing / discovery |
-| AirDrop | ~40 MB/s | < 1 ms | Apple IDs / handshake |
-| Wi-Fi 6 | ~150 MB/s | negligible | Same network |
+| **AirQR** (iPhone 12, black and white) | ~8 kB/s | ~1.6 s | Camera + screen |
+| **AirQR** (iPhone 17 Pro, black and white, 30 FPS) | 36.93 kB/s | ~352 ms | Camera + screen |
+| **AirQR** (iPhone 17 Pro, 4 colors, 30 FPS) | **53.02 kB/s** | **~245 ms** | Camera + screen |
+| NFC | ~50 kB/s | ~260 ms | NFC radios, tap |
+| Bluetooth 5 | ~250 kB/s | ~52 ms | Pairing / discovery |
+| AirDrop | ~40 MB/s | ~0.33 ms | Apple devices |
+| Wi-Fi 6 | ~150 MB/s | ~0.09 ms | Same network |
+| **[HDMI Transfer](https://github.com/Thunzyy/HDMI-transfer)** (1080p60) | **185.28 MB/s** | ~0.07 ms | HDMI cable + capture card |
 
-Wi-Fi is on the order of **5,000×** faster. Use AirQR when those channels are blocked, untrusted, or more friction than two seconds of scanning.
+The 13 kB column estimates payload time by dividing 13,000 bytes by each rate. Actual transfers also take time to start. The iPhone 17 Pro rates come from two 48 KiB transfers per setting. The [fastest verified HDMI Transfer run](https://github.com/Thunzyy/HDMI-transfer/blob/main/docs/benchmarks.md) took 23.18 s for 4 GiB, plus 1.80 s for setup and calibration.
 
 ## Documentation
 
