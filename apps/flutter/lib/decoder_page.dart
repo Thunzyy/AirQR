@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'src/rust/api/simple.dart';
 import 'airqr_icon.dart';
 import 'airqr_theme.dart';
+import 'app/transfer_review.dart';
 import 'decoder_failure.dart';
 import 'file_export.dart';
 import 'l10n/app_localizations.dart';
@@ -16,7 +17,9 @@ import 'utils.dart';
 class DecoderPage extends StatefulWidget {
   final Future<void> Function()? onPickFile;
 
-  const DecoderPage({super.key, this.onPickFile});
+  final bool isActive;
+
+  const DecoderPage({super.key, this.onPickFile, this.isActive = true});
 
   @override
   State<DecoderPage> createState() => _DecoderPageState();
@@ -154,6 +157,12 @@ class _DecoderPageState extends State<DecoderPage> {
         _status =
             '__complete__:${result.framesProcessed}:${result.qrDetected}:${elapsed.inMilliseconds}';
       });
+      if (result.fileData != null) {
+        TransferReview.onSuccess(
+          context,
+          isCurrent: () => widget.isActive && identical(_resultData, fileData),
+        );
+      }
       return;
     }
 

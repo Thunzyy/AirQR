@@ -1,1 +1,1 @@
-Les QR codes en couleur arrivent en bêta. Choisissez 4, 8 ou 16 couleurs dans les paramètres avancés pour les transferts en direct et les GIF animés. L’encodeur reprend l’interface de la version web. Le scanner lit les QR codes en couleur des deux versions.
+Après une heure d’utilisation cumulée, AirQR peut vous proposer de noter l’app à la fin d’un transfert réussi. La demande n’interrompt jamais un scan.

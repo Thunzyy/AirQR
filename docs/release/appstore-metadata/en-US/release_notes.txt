@@ -1,1 +1,1 @@
-Try color QR codes in beta. Choose 4, 8 or 16 colors in Advanced Settings for live transfers and animated GIFs. The encoder now matches the web app, and the scanner can read color QR codes from both versions.
+After an hour of use, AirQR may invite you to rate the app when a transfer finishes successfully. The request never interrupts a scan.

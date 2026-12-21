@@ -1,1 +1,1 @@
-Farbige QR-Codes sind jetzt als Beta verfügbar. Wählen Sie in den erweiterten Einstellungen 4, 8 oder 16 Farben für Live-Übertragungen und animierte GIFs. Der Encoder sieht jetzt wie in der Web-App aus. Der Scanner liest farbige QR-Codes aus beiden Versionen.
+Nach insgesamt einer Stunde Nutzung kann AirQR dich nach einer erfolgreichen Übertragung bitten, die App zu bewerten. Der Scan wird dabei nicht unterbrochen.

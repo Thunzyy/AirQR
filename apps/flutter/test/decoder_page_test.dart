@@ -2,8 +2,14 @@ import 'dart:io';
 
 import 'package:airqr_mobile/airqr_icon.dart';
 import 'package:airqr_mobile/airqr_theme.dart';
+import 'package:airqr_mobile/app/app_shell.dart';
 import 'package:airqr_mobile/decoder_page.dart';
 import 'package:airqr_mobile/l10n/app_localizations.dart';
+import 'package:airqr_mobile/src/rust/api/simple.dart';
+import 'package:airqr_mobile/src/rust/frb_generated.dart';
+import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
+    show ExternalLibrary;
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
@@ -195,4 +201,76 @@ void main() {
   test('Decoder metadata test restores the FilePicker platform', () {
     expect(FilePicker.platform, same(baselinePicker));
   });
+
+  const nativePath = String.fromEnvironment('AIRQR_NATIVE_LIBRARY');
+  testWidgets(
+    'only a successful native GIF decode can request a review',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final calls = <String>[];
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        const MethodChannel('dev.britannio.in_app_review'),
+        (call) async {
+          calls.add(call.method);
+          return call.method == 'isAvailable' ? true : null;
+        },
+      );
+      final originalPicker = FilePicker.platform;
+      addTearDown(() => FilePicker.platform = originalPicker);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpWidget(
+        MyApp(
+          buildScannerPage:
+              ({required settingsChangedNotifier, required isActive}) =>
+                  const SizedBox.shrink(),
+        ),
+      );
+      await tester.pump(const Duration(hours: 1));
+      await tester.tap(find.byKey(const Key('airqr-bottom-nav-item-1')));
+      await tester.pump();
+
+      Future<void> decode(Uint8List bytes) async {
+        FilePicker.platform = _TestFilePicker(
+          FilePickerResult([
+            PlatformFile(
+              name: 'transfer.gif',
+              size: bytes.length,
+              bytes: bytes,
+            ),
+          ]),
+        );
+        await tester.tap(find.byKey(const Key('decoder-file-picker-action')));
+        await tester.pump();
+        final button = tester.widget<ElevatedButton>(
+          find.byType(ElevatedButton).first,
+        );
+        await tester.runAsync(button.onPressed! as Future<void> Function());
+        await tester.pump();
+        // Flush the native decode continuation after the result frame.
+        await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+        await tester.pump();
+      }
+
+      final encoded = await tester.runAsync(() async {
+        await RustLib.init(externalLibrary: ExternalLibrary.open(nativePath));
+        return encodeToGif(
+          filename: 'received.bin',
+          data: List.generate(1200, (i) => i % 251),
+          fps: 10,
+          eccLevel: 'MEDIUM',
+          packetSize: 400,
+          raptorqOverhead: 1.3,
+          compress: false,
+          layers: 1,
+        );
+      });
+      expect(encoded!.success, isTrue, reason: encoded.errorMsg);
+      await decode(Uint8List.fromList([0, 1, 2]));
+      expect(calls, isEmpty);
+      await decode(encoded.gifData!);
+      expect(find.text('received.bin'), findsOneWidget);
+      expect(calls, ['isAvailable', 'requestReview']);
+    },
+    skip: nativePath.isEmpty,
+  );
 }

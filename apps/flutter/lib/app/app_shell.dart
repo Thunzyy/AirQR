@@ -14,6 +14,7 @@ import '../widgets/airqr_press_feedback.dart';
 import 'app_preferences.dart';
 import 'nav_insets.dart';
 import 'tab_back.dart';
+import 'transfer_review.dart';
 
 typedef ScannerPageBuilder =
     Widget Function({
@@ -171,7 +172,9 @@ class _MyAppState extends State<MyApp> {
             locale: _appPreferences.locale,
             supportedLocales: AppLocalizations.supportedLocales,
             localizationsDelegates: AppLocalizations.localizationsDelegates,
-            home: MainPage(buildScannerPage: widget.buildScannerPage),
+            home: TransferReview(
+              child: MainPage(buildScannerPage: widget.buildScannerPage),
+            ),
           ),
         );
       },
@@ -201,7 +204,7 @@ class _MainPageState extends State<MainPage> {
         isActive: _currentIndex == 0,
         onOpenOfflineWebSettings: _openOfflineWebSettings,
       ),
-      const DecoderPage(),
+      DecoderPage(isActive: _currentIndex == 1),
       widget.buildScannerPage(
         settingsChangedNotifier: _settingsChangedNotifier,
         isActive: _currentIndex == 2,

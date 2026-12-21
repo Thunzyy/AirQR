@@ -9,6 +9,7 @@ export 'app/app_shell.dart' show MyApp;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'app/app_shell.dart';
+import 'app/transfer_review.dart';
 import 'airqr_theme.dart';
 import 'camera_preferences.dart';
 import 'l10n/app_localizations.dart';
@@ -758,7 +759,36 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
           backgroundColor: AirQrTheme.success,
         ),
       );
+      _reviewCompletedScan();
     }
+  }
+
+  void _applyCompletionFlow(ScannerCompletionFlowTransition flow) {
+    switch (flow) {
+      case ScannerCompletionFlowSavedTransition success:
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(success.snackBarMessage)));
+        setState(() {
+          _resultSavedPath = success.filePath;
+        });
+        _reviewCompletedScan();
+      case ScannerCompletionFlowFailedTransition failure:
+        setState(() {
+          _status = failure.status;
+        });
+    }
+  }
+
+  void _reviewCompletedScan() {
+    final generation = _scannerOperations.generation;
+    TransferReview.onSuccess(
+      context,
+      isCurrent: () =>
+          widget.isActive &&
+          !_isScanning &&
+          _scannerOperations.isCurrent(generation),
+    );
   }
 
   double _scanDurationSeconds() {
@@ -1050,20 +1080,7 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
               : null,
         );
         if (!_isDisposed && mounted) {
-          if (completionFlow
-              case ScannerCompletionFlowSavedTransition success) {
-            ScaffoldMessenger.of(
-              context,
-            ).showSnackBar(SnackBar(content: Text(success.snackBarMessage)));
-            setState(() {
-              _resultSavedPath = success.filePath;
-            });
-          } else if (completionFlow
-              case ScannerCompletionFlowFailedTransition failure) {
-            setState(() {
-              _status = failure.status;
-            });
-          }
+          _applyCompletionFlow(completionFlow);
         }
         return;
       }
@@ -1570,20 +1587,7 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
                     : null,
               );
           if (mounted && isCurrent()) {
-            if (completionFlow
-                case ScannerCompletionFlowSavedTransition success) {
-              ScaffoldMessenger.of(
-                context,
-              ).showSnackBar(SnackBar(content: Text(success.snackBarMessage)));
-              setState(() {
-                _resultSavedPath = success.filePath;
-              });
-            } else if (completionFlow
-                case ScannerCompletionFlowFailedTransition failure) {
-              setState(() {
-                _status = failure.status;
-              });
-            }
+            _applyCompletionFlow(completionFlow);
           }
           return;
         }

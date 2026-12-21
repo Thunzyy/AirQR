@@ -1,1 +1,1 @@
-Prueba los códigos QR en color en la versión beta. Elige 4, 8 o 16 colores en los ajustes avanzados para las transferencias en directo y los GIF animados. El codificador adopta la interfaz de la versión web. El escáner lee los códigos QR en color de ambas versiones.
+Tras una hora de uso acumulado, AirQR puede invitarte a valorar la app cuando termine una transferencia correctamente. La solicitud nunca interrumpe el escaneo.
