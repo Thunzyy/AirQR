@@ -19,7 +19,7 @@ import {
 
 const logger = createLogger('ui:gifDecoder');
 import {
-  extractGifFrames,
+  openGifFrames,
   extractGifsFromZip,
   isZipFile,
   isGifFile,
@@ -188,7 +188,7 @@ const GifDecoder: React.FC = () => {
     startTime: number
   ): Promise<GifProcessResult> => {
     setStatus(t('decoder.extractingFrames'));
-    const frames = await extractGifFrames(gifData);
+    const frames = openGifFrames(gifData);
 
     setStats((prev) => ({
       ...prev!,
@@ -202,20 +202,15 @@ const GifDecoder: React.FC = () => {
     let streamingDetected = false;
     let workerDecodeTimeMs = 0;
 
-    const batchSize = Math.min(
-      64,
-      Math.max(16, (navigator.hardwareConcurrency || 4) * 4)
-    );
+    const batchSize = Math.min(16, (navigator.hardwareConcurrency || 4) * 2);
     for (
       let batchStart = 0;
       batchStart < frames.length && !decodingComplete;
       batchStart += batchSize
     ) {
       const batchEnd = Math.min(batchStart + batchSize, frames.length);
-      const batch = frames.slice(batchStart, batchEnd);
-
-      const batchPromises = batch.map((frame: ImageData, batchIndex: number) =>
-        poolRef.current!.decodeFrame(batchStart + batchIndex, frame)
+      const batchPromises = Array.from({ length: batchEnd - batchStart }, (_, index) =>
+        poolRef.current!.decodeFrame(batchStart + index, frames.next())
       );
       const results = await Promise.all(batchPromises);
       workerDecodeTimeMs += results.reduce(
@@ -231,68 +226,71 @@ const GifDecoder: React.FC = () => {
         if (frameResult.found && frameResult.binaryData) {
           batchQrDetected++;
 
-          try {
-            let decodeResult;
+          for (const packet of [frameResult.binaryData, ...(frameResult.extraPackets ?? [])]) {
+            if (decodingComplete) break;
             try {
-              decodeResult = normalizeDecodeResult(
-                decode_streaming_packet(frameResult.binaryData)
-              );
-              streamingDetected = true;
-            } catch (streamErr) {
-              if (String(streamErr).includes("Not a streaming mode packet")) {
+              let decodeResult;
+              try {
                 decodeResult = normalizeDecodeResult(
-                  decode_normal_packet(frameResult.binaryData)
+                  decode_streaming_packet(packet)
                 );
-              } else {
-                throw streamErr;
+                streamingDetected = true;
+              } catch (streamErr) {
+                if (String(streamErr).includes("Not a streaming mode packet")) {
+                  decodeResult = normalizeDecodeResult(
+                    decode_normal_packet(packet)
+                  );
+                } else {
+                  throw streamErr;
+                }
               }
-            }
 
-            if (isCompletedDecodeResult(decodeResult)) {
-              const duration = performance.now() - startTime;
-              const processedFrames = Math.min(frameIndex + 1, frames.length);
-              const detectedQrCount = qrDetected + batchQrDetected;
-              // Perf numbers stay in the logs; the result card only shows
-              // the file, like the mobile app.
-              logger.info('GIF decode metrics', {
-                ...buildGifDecodeMetrics({
-                  processedFrames,
-                  qrDetected: detectedQrCount,
-                  wallTimeMs: duration,
-                  workerDecodeTimeMs,
-                }),
-              });
-              setResult({
-                filename: decodeResult.filename,
-                data: decodeResult.data,
-              });
-              setStatus(t('decoder.decodingComplete'));
-              decodingComplete = true;
-            } else if (decodeResult.type === "chunk_completed") {
-              const percent = decodeResult.overallPercent || 0;
-              if (percent > 0) {
-                setProgress((prev) => Math.max(prev, percent));
-              }
-              if (
-                decodeResult.chunkId !== undefined &&
-                decodeResult.totalChunks
-              ) {
+              if (isCompletedDecodeResult(decodeResult)) {
+                const duration = performance.now() - startTime;
+                const processedFrames = Math.min(frameIndex + 1, frames.length);
+                const detectedQrCount = qrDetected + batchQrDetected;
+                // Perf numbers stay in the logs; the result card only shows
+                // the file, like the mobile app.
+                logger.info('GIF decode metrics', {
+                  ...buildGifDecodeMetrics({
+                    processedFrames,
+                    qrDetected: detectedQrCount,
+                    wallTimeMs: duration,
+                    workerDecodeTimeMs,
+                  }),
+                });
+                setResult({
+                  filename: decodeResult.filename,
+                  data: decodeResult.data,
+                });
+                setStatus(t('decoder.decodingComplete'));
+                decodingComplete = true;
+              } else if (decodeResult.type === "chunk_completed") {
+                const percent = decodeResult.overallPercent || 0;
+                if (percent > 0) {
+                  setProgress((prev) => Math.max(prev, percent));
+                }
+                if (
+                  decodeResult.chunkId !== undefined &&
+                  decodeResult.totalChunks
+                ) {
+                  setStatus(
+                    t('decoder.chunkComplete', { current: decodeResult.chunkId + 1, total: decodeResult.totalChunks })
+                  );
+                }
+              } else if (decodeResult.type === "progress") {
+                const percent =
+                  decodeResult.overallPercent || decodeResult.percent || 0;
+                if (percent > 0) {
+                  setProgress((prev) => Math.max(prev, percent));
+                }
                 setStatus(
-                  t('decoder.chunkComplete', { current: decodeResult.chunkId + 1, total: decodeResult.totalChunks })
+                  t('decoder.decodingProgress', { percent: percent.toFixed(1), count: qrDetected + batchQrDetected })
                 );
               }
-            } else if (decodeResult.type === "progress") {
-              const percent =
-                decodeResult.overallPercent || decodeResult.percent || 0;
-              if (percent > 0) {
-                setProgress((prev) => Math.max(prev, percent));
-              }
-              setStatus(
-                t('decoder.decodingProgress', { percent: percent.toFixed(1), count: qrDetected + batchQrDetected })
-              );
+            } catch (err) {
+              logger.error('Frame decode error', { frameIndex, error: err instanceof Error ? err.message : String(err) });
             }
-          } catch (err) {
-            logger.error('Frame decode error', { frameIndex, error: err instanceof Error ? err.message : String(err) });
           }
         }
       }

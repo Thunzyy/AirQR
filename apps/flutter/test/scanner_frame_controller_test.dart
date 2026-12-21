@@ -5,6 +5,31 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   group('ScannerFrameController', () {
+    test('color capture accepts live and streamed Web packets only', () {
+      const controller = ScannerFrameController();
+      final accepts = controller.supportsColorLayers;
+      expect(accepts(null), isFalse);
+      expect(accepts(Uint8List(0)), isFalse);
+      for (final (mode, header, offset) in [(0, 10, 4), (2, 35, 25)]) {
+        final bytes = Uint8List(header + 1448)..first = mode;
+        final view = ByteData.sublistView(bytes);
+        expect(accepts(bytes), isFalse);
+        expect(accepts(Uint8List.sublistView(bytes, 0, header)), isFalse);
+        view.setUint16(offset, 1448);
+        expect(accepts(bytes), isTrue);
+        expect(
+          accepts(Uint8List.sublistView(bytes, 0, bytes.length - 1)),
+          isFalse,
+        );
+        view.setUint16(offset, 8);
+        expect(accepts(bytes), isFalse);
+        final small = Uint8List.sublistView(bytes, 0, header + 8);
+        expect(accepts(small), isTrue);
+        small.first = 1;
+        expect(accepts(small), isFalse);
+      }
+    });
+
     test('handleFrame describes streaming packets and updates fps state', () {
       final controller = ScannerFrameController();
       final bytes = Uint8List(31);

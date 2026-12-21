@@ -5,6 +5,7 @@ import 'package:airqr_mobile/airqr_theme.dart';
 import 'package:airqr_mobile/app/app_shell.dart';
 import 'package:airqr_mobile/app/nav_insets.dart';
 import 'package:airqr_mobile/l10n/app_localizations.dart';
+import 'package:airqr_mobile/note_view.dart';
 import 'package:airqr_mobile/settings_page.dart';
 import 'package:airqr_mobile/history_page.dart';
 import 'package:airqr_mobile/widgets/airqr_press_feedback.dart';
@@ -385,6 +386,62 @@ void main() {
       );
     },
   );
+
+  testWidgets('reselecting a tab only backs out of its own detail view', (
+    tester,
+  ) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    SharedPreferences.setMockInitialValues({});
+    FlutterSecureStorage.setMockInitialValues({});
+    const cameraChannel = MethodChannel('flutter_lite_camera');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(cameraChannel, (call) async {
+      if (call.method == 'getDeviceList') return <String>[];
+      throw MissingPluginException();
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(cameraChannel, null));
+    var backCount = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('en'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: MainPage(
+          buildScannerPage:
+              ({required settingsChangedNotifier, required isActive}) =>
+                  StatefulBuilder(
+                    builder: (context, setState) => backCount == 0
+                        ? NoteViewerScaffold(
+                            filename: 'note.txt',
+                            content: 'AirQR',
+                            onBack: () => setState(() => backCount++),
+                          )
+                        : const Text('Ready to scan'),
+                  ),
+        ),
+      ),
+    );
+    Future<void> tapTab(int index) async {
+      await tester.tap(find.byKey(Key('airqr-bottom-nav-item-$index')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+      await tester.pump();
+    }
+
+    await tapTab(4);
+    await tester.tap(find.text('Server sync'));
+    await tester.pump();
+    expect(find.byKey(const Key('settings-detail-list')), findsOneWidget);
+    await tapTab(4);
+    expect(find.byKey(const Key('settings-menu-list')), findsOneWidget);
+    await tapTab(2);
+    expect(find.byKey(const Key('note_view')), findsOneWidget);
+    await tapTab(2);
+    expect(find.text('Ready to scan'), findsOneWidget);
+    await tapTab(2);
+    expect(backCount, 1);
+  });
 
   testWidgets('MainPage content extends behind the floating bottom nav', (
     tester,

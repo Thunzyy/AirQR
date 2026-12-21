@@ -1,63 +1,30 @@
 //! Experimental pull-based sender. The reader controls frame production via
 //! pipe backpressure. No GIF, frame collection or file writes.
 use airqr_core::{AirqrDecoder, DecodeResult};
-use qrcodegen::{QrCode, QrCodeEcc};
-use raptorq::Encoder;
+use qrcodegen::QrCodeEcc;
 use std::io::{self, Read, Write};
 use std::path::Path;
 
-fn send(path: &Path, size: u16, ecc: QrCodeEcc, mut out: impl Write) -> anyhow::Result<()> {
+fn send(
+    path: &Path,
+    size: u16,
+    ecc: QrCodeEcc,
+    compress: bool,
+    mut out: impl Write,
+) -> anyhow::Result<()> {
     anyhow::ensure!((64..=2943).contains(&size), "invalid symbol size");
     let name = path
         .file_name()
         .and_then(|n| n.to_str())
         .ok_or_else(|| anyhow::anyhow!("invalid filename"))?;
-    let mut payload = vec![0];
-    payload.extend_from_slice(&(name.len() as u32).to_be_bytes());
-    payload.extend_from_slice(name.as_bytes());
-    const LIMIT: u64 = 32 * 1024 * 1024;
+    let mut data = Vec::new();
     std::fs::File::open(path)?
-        .take(LIMIT + 1)
-        .read_to_end(&mut payload)?;
-    anyhow::ensure!(
-        payload.len() <= LIMIT as usize,
-        "live prototype limit is 32 MiB"
-    );
-    let total = payload.len() as u32;
-    let encoder = Encoder::with_defaults(&payload, size);
-    drop(payload);
-    let blocks = encoder.get_block_encoders();
-    let mut sources: Vec<_> = blocks
-        .iter()
-        .map(|b| b.source_packets().into_iter())
-        .collect();
-    let mut repairs = vec![0u32; blocks.len()];
-    let mut wire = Vec::with_capacity(size as usize + 10);
-    for i in (0..blocks.len()).cycle() {
-        let packet = if let Some(packet) = sources[i].next() {
-            packet
-        } else {
-            // Reserve room for source symbols in the 24-bit encoding symbol ID.
-            anyhow::ensure!(repairs[i] < 0xff0000, "restart the live session");
-            let mut batch = blocks[i].repair_packets(repairs[i], 1);
-            repairs[i] += 1;
-            batch.pop().unwrap()
-        };
-        wire.clear();
-        wire.extend_from_slice(&total.to_be_bytes());
-        wire.extend_from_slice(&encoder.get_config().symbol_size().to_be_bytes());
-        wire.extend_from_slice(&packet.payload_id().serialize());
-        wire.extend_from_slice(packet.data());
-        let qr = QrCode::encode_binary(&wire, ecc)
-            .map_err(|_| anyhow::anyhow!("reduce symbol size for this ECC"))?;
-        let n = qr.size();
-        let mut frame = Vec::with_capacity((n * n + 1) as usize);
-        frame.push(n as u8);
-        for y in 0..n {
-            for x in 0..n {
-                frame.push(if qr.get_module(x, y) { 0 } else { 255 });
-            }
-        }
+        .take(airqr_core::live::MAX_FILE as u64 + 1)
+        .read_to_end(&mut data)?;
+    let mut source = airqr_core::live::LiveSource::new(name, &data, size, ecc, compress)?;
+    drop(data);
+    loop {
+        let frame = source.next_matrix()?;
         if let Err(e) = out.write_all(&frame).and_then(|_| out.flush()) {
             if e.kind() == io::ErrorKind::BrokenPipe {
                 return Ok(());
@@ -65,7 +32,6 @@ fn send(path: &Path, size: u16, ecc: QrCodeEcc, mut out: impl Write) -> anyhow::
             return Err(e.into());
         }
     }
-    Ok(())
 }
 
 fn receive() -> anyhow::Result<()> {
@@ -100,7 +66,7 @@ fn main() -> anyhow::Result<()> {
     let args: Vec<_> = std::env::args().skip(1).collect();
     match args.as_slice() {
         [cmd] if cmd == "receive" => receive(),
-        [cmd, path, size, level] if cmd == "send" => {
+        [cmd, path, size, level] if cmd == "send" || cmd == "auto" => {
             let ecc = match level.as_str() {
                 "L" => QrCodeEcc::Low,
                 "M" => QrCodeEcc::Medium,
@@ -108,8 +74,14 @@ fn main() -> anyhow::Result<()> {
                 "H" => QrCodeEcc::High,
                 _ => anyhow::bail!("expected L/M/Q/H"),
             };
-            send(Path::new(path), size.parse()?, ecc, io::stdout().lock())
+            send(
+                Path::new(path),
+                size.parse()?,
+                ecc,
+                cmd == "auto",
+                io::stdout().lock(),
+            )
         }
-        _ => anyhow::bail!("live_qr send FILE SIZE ECC | live_qr receive"),
+        _ => anyhow::bail!("live_qr (send|auto) FILE SIZE ECC | live_qr receive"),
     }
 }

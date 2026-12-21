@@ -6,6 +6,7 @@
 import React, { useEffect, useState, useCallback, useMemo, useRef, useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation } from 'wouter';
+import { useTabBack } from '../../hooks/useTabBack';
 import { useSettingsStore, useEncoderStore, useScannerStore, useToastStore } from '../../store';
 import { createLogger } from '../../utils/logger';
 import {
@@ -20,6 +21,7 @@ const logger = createLogger('ui:settingsTab');
 
 import { Button, Toggle, Icon, HelpTip } from '../ui';
 import HistoryRetentionSetting from '../settings/HistoryRetentionSetting';
+import LiveColorSettings from '../encoder/LiveColorSettings';
 import { useConfirmDialog } from '../ui/useConfirmDialog';
 import { APP_INFO, ECC_OPTIONS, SCANNER_PRESETS } from '../../constants';
 import type { CameraResolution, ECCLevel, LoggingConfig } from '../../types';
@@ -382,6 +384,8 @@ const SettingsTab: React.FC = () => {
   const [isCopyingEncoderLinksite, setIsCopyingEncoderLinksite] = useState(false);
   const [isLinksiteHelpOpen, setIsLinksiteHelpOpen] = useState(false);
   const [selectedSettingsSection, setSelectedSettingsSection] = useState<SettingsSectionKey | null>(null);
+  const backToMenu = useCallback(() => setSelectedSettingsSection(null), []);
+  useTabBack(selectedSettingsSection !== null ? backToMenu : null);
   const [isCredentialsUpdating, setIsCredentialsUpdating] = useState(false);
   const [credentialsResult, setCredentialsResult] = useState<{
     success: boolean;
@@ -711,7 +715,7 @@ const SettingsTab: React.FC = () => {
         <div className="airqr-page-header pt-2">
           <button
             type="button"
-            onClick={() => setSelectedSettingsSection(null)}
+            onClick={backToMenu}
             aria-label="Back to settings"
             className="airqr-settings-back-button"
           >
@@ -727,6 +731,9 @@ const SettingsTab: React.FC = () => {
 
       {/* ENCODER SECTION */}
       <div id="settings-encoder" className={`airqr-settings-group scroll-mt-4 ${selectedSettingsSection === 'encoder' ? '' : 'hidden'}`}>
+        <div className="mb-4">
+          <LiveColorSettings config={encoderConfig} onConfigChange={setEncoderConfig} />
+        </div>
         {/* FPS */}
         <div className="mb-4">
           <div className="flex items-center justify-between mb-2">

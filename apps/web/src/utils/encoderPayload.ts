@@ -177,6 +177,7 @@ export function buildParallelEncodePayload({
     data,
     sessionId,
     frameDelay: Math.round(1000 / config.fps),
+    layers: config.layers,
     ecc: config.ecc,
     packetSize: config.packetSize,
     targetSize: config.targetSize,

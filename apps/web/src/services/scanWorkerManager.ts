@@ -1,3 +1,4 @@
+import scanWorkerUrl from "../workers/scan.worker.ts?worker&url";
 import { createLogger } from "../utils/logger";
 import {
   normalizeScanWorkerMessage,
@@ -13,17 +14,18 @@ export type ScanWorkerInitOptions = {
 };
 
 const DEFAULT_TIMEOUT_MS = 12000;
-const isTestEnv = import.meta.env.MODE === "test";
+let generation = 0;
 
 let workerInstance: Worker | null = null;
 let initPromise: Promise<Worker> | null = null;
 let warmupPromise: Promise<void> | null = null;
 let warmupDone = false;
 
-const createWorker = (): Worker =>
-  new Worker(new URL("../workers/scan.worker.ts", import.meta.url), {
-    type: "module",
-  });
+function createWorker(retry: boolean) {
+  const url = new URL(scanWorkerUrl, document.baseURI);
+  if (retry && url.protocol.startsWith("http")) url.searchParams.set("retry", String(Date.now()));
+  return new Worker(url, { type: "module" });
+}
 
 const waitForWorkerMessage = (
   worker: Worker,
@@ -80,10 +82,6 @@ export const warmupScanWorker = async (
   if (warmupPromise) {
     return warmupPromise;
   }
-  if (isTestEnv) {
-    warmupDone = true;
-    return;
-  }
 
   warmupPromise = (async () => {
     const request: ScanWorkerRequest = { type: "WARMUP" };
@@ -96,54 +94,56 @@ export const warmupScanWorker = async (
     if (response?.type === "WARMUP_ERROR") {
       throw new Error(response.error || "Warmup failed");
     }
+    if (workerInstance !== worker) throw new Error("Scan worker stopped during warmup");
     warmupDone = true;
   })();
 
   try {
     await warmupPromise;
   } finally {
-    warmupPromise = null;
+    if (workerInstance === worker) warmupPromise = null;
   }
 };
 
 export const initScanWorker = async (
   options: ScanWorkerInitOptions = {},
 ): Promise<Worker> => {
-  if (workerInstance) return workerInstance;
+  // Concurrent mounts must await the same warmup. A constructed Worker
+  // can still fail while loading its script or the ZXing module.
   if (initPromise) return initPromise;
-
+  if (workerInstance) return workerInstance;
+  const started = generation;
   initPromise = (async () => {
-    const worker = createWorker();
-    try {
+    for (let attempt = 0; ; attempt++) {
+      if (started !== generation) throw new Error("Scan worker initialization cancelled");
+      const worker = createWorker(attempt > 0);
       workerInstance = worker;
-
-      if (!isTestEnv && options.warmup !== false) {
-        try {
-          await warmupScanWorker(options.timeoutMs ?? DEFAULT_TIMEOUT_MS);
-        } catch (error) {
-          logger.warn("Scan worker warmup failed", {
-            error: error instanceof Error ? error.message : String(error),
-          });
-        }
+      try {
+        if (options.warmup !== false) await warmupScanWorker(options.timeoutMs);
+        return worker;
+      } catch (error) {
+        if (workerInstance !== worker) throw error;
+        worker.terminate();
+        workerInstance = null;
+        warmupDone = false;
+        if (attempt >= 1) throw error;
+        logger.warn("Retrying scan worker startup", {
+          error: error instanceof Error ? error.message : String(error),
+        });
       }
-
-      return worker;
-    } catch (error) {
-      worker.terminate();
-      throw error;
     }
   })();
 
   try {
     return await initPromise;
-  } catch (error) {
-    workerInstance = null;
-    initPromise = null;
-    throw error;
+  } finally {
+    if (generation === started) initPromise = null;
   }
 };
 
 export const terminateScanWorker = (): void => {
+  generation++;
+  initPromise = null;
   if (!workerInstance) return;
   try {
     const request: ScanWorkerRequest = { type: "TERMINATE" };
@@ -153,7 +153,6 @@ export const terminateScanWorker = (): void => {
   }
   workerInstance.terminate();
   workerInstance = null;
-  initPromise = null;
   warmupPromise = null;
   warmupDone = false;
 };
