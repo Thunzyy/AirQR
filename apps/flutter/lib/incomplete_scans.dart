@@ -1087,12 +1087,15 @@ class IncompleteScanService {
   static Future<List<Uint8List>> _getPacketsLocked(Directory dir) async {
     if (!await dir.exists()) return [];
 
-    final files = await dir.list(followLinks: false).toList();
+    // Directory enumeration order varies across devices and filesystems.
+    final indices = <int>[];
+    await for (final entity in dir.list(followLinks: false)) {
+      final index = _packetIndexFromPath(entity.path);
+      if (index != null) indices.add(index);
+    }
+    indices.sort();
     final packets = <Uint8List>[];
-
-    for (final entity in files) {
-      final packetIndex = _packetIndexFromPath(entity.path);
-      if (packetIndex == null) continue;
+    for (final packetIndex in indices) {
       final resolution = await _packetFileFor(
         dir,
         packetIndex,
