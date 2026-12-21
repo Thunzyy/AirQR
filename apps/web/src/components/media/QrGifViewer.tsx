@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { STRIPE_HEIGHT } from "../../workers/livePalette";
 import { formatDuration } from "../../utils/format";
 import { useScreenWakeLock } from "../../hooks/useScreenWakeLock";
 import {
@@ -233,7 +234,15 @@ const QrGifViewer: React.FC<QrGifViewerProps> = ({
       const widthScale = availableWidth / dimensions.width;
       const heightScale = availableHeight / dimensions.height;
 
-      return normalizeScale(Math.min(widthScale, heightScale));
+      const fit = Math.min(widthScale, heightScale);
+      // Color GIFs and live frames include the calibration strip. Give each
+      // module the same physical pixel width when the display has room.
+      if (dimensions.height === dimensions.width + STRIPE_HEIGHT) {
+        const dpr = window.devicePixelRatio || 1;
+        const pixels = Math.floor(Math.min(12, fit) * dpr);
+        if (pixels >= 2) return pixels / dpr;
+      }
+      return normalizeScale(fit);
     },
     [areControlsCollapsed, hasChunkNavigation, isFullscreen, live, normalizeScale]
   );

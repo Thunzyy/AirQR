@@ -20,6 +20,8 @@ type UseScannerFrameLoopArgs = {
   isProcessingFrameRef: MutableRefObject<boolean>;
   isScanning: boolean;
   lastScanAtRef: MutableRefObject<number>;
+  measurePalette?: boolean;
+  captureGrid?: boolean;
   overlayRef: RefObject<HTMLCanvasElement | null>;
   requestRef: MutableRefObject<number>;
   resetGenerationRef?: MutableRefObject<number>;
@@ -46,6 +48,8 @@ export function useScannerFrameLoop({
   isProcessingFrameRef,
   isScanning,
   lastScanAtRef,
+  measurePalette,
+  captureGrid,
   overlayRef,
   requestRef,
   resetGenerationRef,
@@ -93,7 +97,8 @@ export function useScannerFrameLoop({
     const overlay = overlayRef.current;
     const ctx = canvas.getContext("2d", { willReadFrequently: true });
 
-    if (video.readyState !== video.HAVE_ENOUGH_DATA || !ctx) {
+    // A live camera can deliver a drawable frame without buffering ahead.
+    if (video.readyState < video.HAVE_CURRENT_DATA || !video.videoWidth || !video.videoHeight || !ctx) {
       return;
     }
     if (!useNativeDetector && !scanWorkerRef.current) return;
@@ -106,8 +111,9 @@ export function useScannerFrameLoop({
     if (overflow && !header) return;
     const stream = video.srcObject;
     if (!overflow) {
-      const track = turbo && stream && "getVideoTracks" in stream ? stream.getVideoTracks()[0] : undefined;
-      scanRegion?.exposure.update(track, header, now, scanRegion.temporal.active);
+      const track = stream && "getVideoTracks" in stream ? stream.getVideoTracks()[0] : undefined;
+      if (track) void scanRegion?.improveColorCapture(track);
+      scanRegion?.exposure.update(turbo ? track : undefined, header, now, scanRegion.temporal.active);
     }
 
     // Count actual analysis submissions, just like the native iOS pipeline.
@@ -222,6 +228,10 @@ export function useScannerFrameLoop({
       const request: ScanWorkerRequest = {
         type: "SCAN", width, height, tryHarder: scannerConfig.tryHarder,
       };
+      if (measurePalette && !grayscale) {
+        request.measurePalette = true;
+        if (captureGrid) request.captureGrid = region ? "crop" : "full";
+      }
       let data: ArrayBuffer;
       if (grayscale) {
         request.grayscale = grayscale;
@@ -264,6 +274,8 @@ export function useScannerFrameLoop({
     isProcessingFrameRef,
     isScanning,
     lastScanAtRef,
+    measurePalette,
+    captureGrid,
     overlayRef,
     resetGenerationRef,
     scanRegion,

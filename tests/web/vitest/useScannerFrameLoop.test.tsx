@@ -117,6 +117,19 @@ describe("useScannerFrameLoop", () => {
     globalThis.cancelAnimationFrame = originalCancelAnimationFrame;
   });
 
+  it("submits a visible live frame without waiting for buffered future frames", async () => {
+    const { args, scanWorker } = createArgs();
+    const video = args.videoRef.current!;
+    const { result } = renderHook(() => useScannerFrameLoop(args));
+    let state: number = HTMLMediaElement.HAVE_METADATA;
+    Object.defineProperty(video, "readyState", { get: () => state });
+    await act(async () => { await result.current.tick(); });
+    expect(scanWorker.postMessage).not.toHaveBeenCalled();
+    state = HTMLMediaElement.HAVE_CURRENT_DATA;
+    await act(async () => { await result.current.tick(); });
+    expect(scanWorker.postMessage).toHaveBeenCalledTimes(1);
+  });
+
   function trackedFrame() {
     const scanRegion = new ScanRegion();
     const { args, canvasContext, scanWorker } = createArgs({ scanRegion });

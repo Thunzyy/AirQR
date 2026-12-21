@@ -4,6 +4,7 @@ import {
   decode_streaming_packet,
   decode_normal_packet,
 } from "../../wasm/airqrCoreTyped";
+import { PreviewStats, previewStatsToken } from "./previewStats";
 import { ScanRegion } from "./scanRegion";
 import ScanResult from "./ScanResult";
 import { downloadScannerResult } from "./downloadScannerResult";
@@ -395,6 +396,9 @@ const Scanner: React.FC<ScannerProps> = ({
   const scanWorkerRef = useRef<Worker | null>(null);
   const isProcessingFrame = useRef<boolean>(false);
   const resetGenerationRef = useRef<number>(0);
+  const [statsEnabled] = useState(() => Boolean(previewStatsToken()) && !resumeMode);
+  const [compareGrids] = useState(() => statsEnabled && new URLSearchParams(window.location.search).get("grilles") === "1");
+  const stats = useRef<{ generation: number; counters: PreviewStats } | null>(null);
   const [scanRegion] = useState(() => new ScanRegion());
   const scanRequestIdRef = useRef<number>(0);
 
@@ -777,7 +781,14 @@ const Scanner: React.FC<ScannerProps> = ({
     }
   }, [handleDecodedData, queuedServerResumeRetryVersion, resumeAuthority, sessionProgress]);
 
-  useScannerDecoderBootstrap({
+  const retryDecoder = useScannerDecoderBootstrap({
+    onRead: statsEnabled ? (message, raw) => {
+      const generation = resetGenerationRef.current;
+      if (stats.current?.generation !== generation) {
+        stats.current = { generation, counters: new PreviewStats(compareGrids) };
+      }
+      stats.current.counters.record(message, raw);
+    } : undefined,
     barcodeDetectorRef,
     handleDecodedData,
     isProcessingFrameRef: isProcessingFrame,
@@ -815,6 +826,8 @@ const Scanner: React.FC<ScannerProps> = ({
   }, [resultData, showToast, t]);
 
   useScannerFrameLoop({
+    measurePalette: statsEnabled,
+    captureGrid: compareGrids,
     barcodeDetectorRef,
     canvasRef,
     decoderInitialized,
@@ -847,6 +860,7 @@ const Scanner: React.FC<ScannerProps> = ({
       <ScanResult
         filename={resultData.filename}
         fileSize={getBinaryDataSize(resultData.data)}
+        stats={stats.current?.generation === resetGenerationRef.current ? stats.current.counters : undefined}
         duration={resultData.duration}
         fileData={resultData.kind === 'file' ? resultData.data : undefined}
         mimeType={resultData.kind === 'file' ? resultData.mimeType : undefined}
@@ -866,21 +880,20 @@ const Scanner: React.FC<ScannerProps> = ({
       <div className="absolute inset-0 z-0">
         <video
           ref={videoRef}
-          className="w-full h-full object-cover bg-black"
+          className="w-full h-full object-contain bg-black"
           playsInline
           muted
         />
         {/* Hidden canvas for processing */}
         <canvas ref={canvasRef} className="hidden" />
 
-        {/* Visible overlay for detection graphics */}
+        <div className="absolute inset-0 bg-[rgba(0,0,0,0.2)] pointer-events-none" />
+
+        {/* Keep the detection outline above the preview tint in both themes. */}
         <canvas
           ref={overlayRef}
-          className="absolute inset-0 w-full h-full object-cover pointer-events-none"
+          className="absolute inset-0 w-full h-full object-contain pointer-events-none"
         />
-
-        {/* Dark overlay for better contrast */}
-        <div className="absolute inset-0 bg-black/20"></div>
       </div>
 
       <ScannerChrome
@@ -903,11 +916,11 @@ const Scanner: React.FC<ScannerProps> = ({
         diagnosticsSnapshot={diagnosticsSnapshot}
         setShowCameraSelector={setShowCameraSelector}
         showCameraSelector={showCameraSelector}
-        status={status}
+        status={retryDecoder ? t("scanner.decoderError") : statsEnabled ? t(compareGrids ? "scanner.gridActive" : "scanner.statsActive", { status }) : status}
         syncSourceName={syncSourceName}
         t={t}
         toggleTorch={toggleTorch}
-        onReset={resetScanner}
+        onReset={retryDecoder ?? resetScanner}
       />
     </div>
   );

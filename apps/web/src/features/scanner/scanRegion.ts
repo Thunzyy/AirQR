@@ -1,3 +1,4 @@
+import { qrHeaderLength } from "../../workers/qrHeader";
 import { TemporalQr } from "./temporalQr";
 import { TurboExposure } from "./turboExposure";
 import type { ScanWorkerLocation, ScanWorkerCornerPoint, ScanWorkerScanResultMessage } from "../../workers/scanWorkerMessages";
@@ -16,6 +17,8 @@ export class ScanRegion {
   private region?: Region;
   private header?: Uint8Array;
   private color = false;
+  private smallColorMisses = 0;
+  private requestedTrack?: MediaStreamTrack;
   private recent: Uint8Array[] = [];
 
   // The reconstructed symbol trails the direct decoder by three frames.
@@ -50,6 +53,29 @@ export class ScanRegion {
     }, header, now);
   }
 
+  // Upgrade the capture, never the canvas. Try once per live track and
+  // keep its camera selection, frame rate, torch and other constraints.
+  async improveColorCapture(track: MediaStreamTrack) {
+    if (this.smallColorMisses < 3 || this.requestedTrack === track || track.readyState !== "live" ||
+        !track.applyConstraints || !track.getConstraints) return;
+    this.requestedTrack = track;
+    const short = Math.min(this.width, this.height);
+    if (short >= 1440) return;
+    try {
+      const current = track.getConstraints();
+      const { width = {}, height = {} } = current;
+      if (!(width instanceof Object) || !(height instanceof Object) ||
+          width.exact || width.max || height.exact || height.max) return;
+      const target = short < 1080 ? [1920, 1080] : [2560, 1440];
+      if (Number(width.ideal) < Number(height.ideal)) target.reverse();
+      await track.applyConstraints({
+        ...current, width: { ...width, ideal: target[0] }, height: { ...height, ideal: target[1] },
+      });
+    } catch {
+      // The current stream is still usable if the device declines the request.
+    }
+  }
+
   begin(width: number, height: number, generation: number) {
     if (width !== this.width || height !== this.height || generation !== this.generation) {
       this.temporal.reset();
@@ -62,6 +88,7 @@ export class ScanRegion {
       this.color = false;
       this.region = undefined;
       this.misses = 0;
+      this.smallColorMisses = 0;
     }
     return this.region;
   }
@@ -69,9 +96,12 @@ export class ScanRegion {
   accept({ found, location, binaryData, calibration, extraPackets }: ScanWorkerScanResultMessage) {
     const rect = this.region;
     if (!found || !location) {
-      if (++this.misses >= (this.temporal.active ? 160 : 3)) {
+      // Motion can take the QR completely outside a color crop. Reacquire
+      // on the next exposure without interrupting monochrome recovery.
+      if ((this.color && rect) || ++this.misses >= (this.temporal.active ? 160 : 3)) {
         this.temporal.reset();
         this.region = undefined;
+        this.smallColorMisses = 0;
       }
       return;
     }
@@ -85,25 +115,38 @@ export class ScanRegion {
       bottomLeftCorner: offset(location.bottomLeftCorner),
     };
     this.misses = 0;
-    // Only track normal packets. Keep scanning the whole scene for other codes.
-    if (!binaryData || binaryData[0] !== 0 || binaryData.length <= 10 ||
-        binaryData.length !== 10 + binaryData[4] * 256 + binaryData[5]) {
+    const headerLength = binaryData && binaryData.length > 10 && qrHeaderLength(binaryData);
+    const matched = calibration?.status === "matched";
+    const { topLeftCorner: a, topRightCorner: b, bottomLeftCorner: d } = full;
+    const sidePixels = Math.min(Math.hypot(b.x - a.x, b.y - a.y), Math.hypot(d.x - a.x, d.y - a.y));
+    const small = calibration?.modules && sidePixels < 4.5 * calibration.modules;
+    this.smallColorMisses = headerLength && matched && calibration.layers === 3 && small &&
+      (extraPackets?.length ?? 0) < 2 ? this.smallColorMisses + 1 : 0;
+
+    // A verified color GIF can use the same lossless crop as a live QR.
+    // The mono fast path still requires the six-byte live header.
+    if (!binaryData || !headerLength || (headerLength !== 6 && !matched)) {
       this.region = undefined;
       return full;
     }
 
-    if (!this.header?.every((value, i) => value === binaryData[i])) {
+    if (this.header?.length !== headerLength || !this.header.every((value, i) => value === binaryData[i])) {
       this.recent = [];
-      this.header = binaryData.slice(0, 6);
+      this.header = binaryData.slice(0, headerLength);
       this.color = false;
     }
-    if (calibration?.status === "matched" || extraPackets?.length) {
+    if (matched || extraPackets?.length) {
       this.color = true;
       this.temporal.reset();
       this.exposure.stop();
     }
     this.corners = full;
     this.recordDirect(binaryData);
+    if (this.color && rect && !matched) {
+      // A readable primary may still have its calibration strip cut off.
+      this.region = undefined;
+      return full;
+    }
 
     const points = Object.values(full);
     const xs = points.map(p => p.x);

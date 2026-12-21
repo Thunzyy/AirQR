@@ -25,6 +25,8 @@ for (const width of [360, 1440]) {
     const a = (await advanced.boundingBox())!;
     const g = (await gif.boundingBox())!;
     const l = (await live.boundingBox())!;
+    expect(g.width).toBeCloseTo(Math.min(width, 850) - 2 * 16);
+    expect(g.x + g.width / 2).toBeCloseTo(width / 2);
     expect(g.y).toBeGreaterThan(a.y + a.height);
     expect(l.y).toBeGreaterThan(g.y + g.height);
     expect(l.x).toBeCloseTo(g.x);
