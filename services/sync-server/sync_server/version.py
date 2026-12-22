@@ -4,7 +4,7 @@ import os
 from typing import Dict
 
 
-DEFAULT_VERSION = "1.0"
+DEFAULT_VERSION = "1.2.2"
 UNKNOWN_VALUE = "unknown"
 
 

@@ -6,7 +6,7 @@ const fr = {
   // Navigation
   nav: {
     encoder: 'Encodeur',
-    decoder: 'Decodeur',
+    decoder: 'Décodeur',
     scanner: 'Scanner',
     history: 'Historique',
     settings: 'Paramètres',
@@ -519,8 +519,8 @@ const fr = {
     clearDataFailed: "Échec de l'effacement des données",
     aboutSection: 'À propos',
     appName: 'AirQR Web App',
-    appDescription: 'Transfert de fichiers air-gap via codes QR animes',
-    madeWith: 'Fait avec coeur par',
+    appDescription: 'Transfert de fichiers hors ligne par codes QR animés',
+    madeWith: 'Fait avec cœur par',
     starOnGithub: 'Etoiler sur GitHub',
   },
 

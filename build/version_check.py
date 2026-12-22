@@ -11,18 +11,13 @@ from pathlib import Path
 
 def read_release_version(project_root: Path) -> str:
     version = (project_root / "VERSION").read_text(encoding="utf-8").strip()
-    if not re.fullmatch(r"\d+\.\d+", version):
+    if not re.fullmatch(r"\d+\.\d+\.\d+", version):
         raise ValueError(f"Invalid release version in VERSION: {version!r}")
     return version
 
 
-def platform_version(release_version: str) -> str:
-    return f"{release_version}.0"
-
-
 def version_errors(project_root: Path) -> list[str]:
     release_version = read_release_version(project_root)
-    technical_version = platform_version(release_version)
     errors: list[str] = []
 
     web_package = json.loads(
@@ -33,13 +28,13 @@ def version_errors(project_root: Path) -> list[str]:
             encoding="utf-8"
         )
     )
-    if web_package.get("version") != technical_version:
-        errors.append(f"apps/web/package.json: expected {technical_version}")
-    if web_lock.get("version") != technical_version:
-        errors.append(f"apps/web/package-lock.json root: expected {technical_version}")
-    if web_lock.get("packages", {}).get("", {}).get("version") != technical_version:
+    if web_package.get("version") != release_version:
+        errors.append(f"apps/web/package.json: expected {release_version}")
+    if web_lock.get("version") != release_version:
+        errors.append(f"apps/web/package-lock.json root: expected {release_version}")
+    if web_lock.get("packages", {}).get("", {}).get("version") != release_version:
         errors.append(
-            f"apps/web/package-lock.json package: expected {technical_version}"
+            f"apps/web/package-lock.json package: expected {release_version}"
         )
 
     expected_fragments = {
@@ -57,8 +52,10 @@ def version_errors(project_root: Path) -> list[str]:
             f"ARG AIRQR_VERSION={release_version}"
         ),
         "README.md": (
-            f"/releases/download/v{release_version}/airqr-portable.html"
+            f"/releases/download/v{release_version}/AirQR-portable.html"
         ),
+        "apps/get-airqr/index.html": f"/releases/tag/v{release_version}",
+        "apps/get-airqr/main.js": f"/releases/download/v{release_version}/",
     }
     for relative_path, expected in expected_fragments.items():
         content = (project_root / relative_path).read_text(encoding="utf-8")
@@ -71,13 +68,13 @@ def version_errors(project_root: Path) -> list[str]:
     flutter_match = re.search(
         r"^version:\s*(\d+\.\d+\.\d+)\+(\d+)\s*$", pubspec, flags=re.MULTILINE
     )
-    if not flutter_match or flutter_match.group(1) != technical_version:
+    if not flutter_match or flutter_match.group(1) != release_version:
         errors.append(
             "apps/flutter/pubspec.yaml: "
-            f"expected version {technical_version}+<build>"
+            f"expected version {release_version}+<build>"
         )
     else:
-        major, minor, _patch = technical_version.split(".")
+        major, minor, _patch = release_version.split(".")
         expected_msix_version = (
             f"{major}.{minor}.{flutter_match.group(2)}.0"
         )
@@ -100,14 +97,14 @@ def version_errors(project_root: Path) -> list[str]:
                 f"missing Microsoft Store identity {expected!r}"
             )
 
-    version_parts = ",".join(technical_version.split("."))
+    version_parts = ",".join(release_version.split("."))
     runner_rc = (
         project_root / "apps" / "flutter" / "windows" / "runner" / "Runner.rc"
     ).read_text(encoding="utf-8")
-    if f'#define VERSION_AS_STRING "{technical_version}"' not in runner_rc:
+    if f'#define VERSION_AS_STRING "{release_version}"' not in runner_rc:
         errors.append(
             "apps/flutter/windows/runner/Runner.rc: "
-            f"expected {technical_version}"
+            f"expected {release_version}"
         )
     if not re.search(
         rf"#define VERSION_AS_NUMBER {re.escape(version_parts)},\d+", runner_rc

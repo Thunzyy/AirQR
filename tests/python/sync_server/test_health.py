@@ -72,7 +72,7 @@ class TestHealthEndpoints:
         payload = handler._send_json.call_args[0][1]
         assert payload == {
             "name": "AirQR Sync Server",
-            "version": "1.0",
+            "version": (Path(__file__).resolve().parents[3] / "VERSION").read_text().strip(),
             "commit": "unknown",
             "buildTime": "unknown",
             "source": "default",

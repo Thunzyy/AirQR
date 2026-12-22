@@ -159,19 +159,19 @@ Full install guide (local, Docker, home screen): [docs/deployment/README.md](doc
 <p align="center">
   <a href="https://airqr-demo.pgnrd.fr"><img src="https://img.shields.io/badge/Demo-live-2ea44f?style=for-the-badge&logo=googlechrome&logoColor=white" alt="Open the AirQR live demo" /></a>
   <a href="https://get-airqr.pgnrd.fr"><img src="https://img.shields.io/badge/Downloads-all_platforms-111213?style=for-the-badge" alt="All AirQR downloads" /></a>
-  <a href="https://github.com/Thunzyy/AirQR/releases/download/v1.2.0/AirQR-portable.html"><img src="https://img.shields.io/badge/HTML-portable-E34F26?style=for-the-badge&logo=html5&logoColor=white" alt="Download portable AirQR HTML" /></a>
-  <a href="https://github.com/Thunzyy/AirQR/releases/download/v1.2.0/AirQR-windows-x64-setup.exe"><img src="https://img.shields.io/badge/Windows-setup-0078D4?style=for-the-badge&logo=windows&logoColor=white" alt="Download AirQR for Windows" /></a>
-  <a href="https://github.com/Thunzyy/AirQR/releases/download/v1.2.0/AirQR-linux-x64.deb"><img src="https://img.shields.io/badge/Linux-.deb-FCC624?style=for-the-badge&logo=linux&logoColor=black" alt="Download AirQR for Linux" /></a>
+  <a href="https://github.com/Thunzyy/AirQR/releases/download/v1.2.2/AirQR-portable.html"><img src="https://img.shields.io/badge/HTML-portable-E34F26?style=for-the-badge&logo=html5&logoColor=white" alt="Download portable AirQR HTML" /></a>
+  <a href="https://github.com/Thunzyy/AirQR/releases/download/v1.2.2/AirQR-windows-x64-setup.exe"><img src="https://img.shields.io/badge/Windows-setup-0078D4?style=for-the-badge&logo=windows&logoColor=white" alt="Download AirQR for Windows" /></a>
+  <a href="https://github.com/Thunzyy/AirQR/releases/download/v1.2.2/AirQR-linux-x64.deb"><img src="https://img.shields.io/badge/Linux-.deb-FCC624?style=for-the-badge&logo=linux&logoColor=black" alt="Download AirQR for Linux" /></a>
 </p>
 
-- Windows: [Microsoft Store](https://apps.microsoft.com/detail/9P90L5TKGMD5) — recommended for automatic updates — or [installer](https://github.com/Thunzyy/AirQR/releases/download/v1.2.0/AirQR-windows-x64-setup.exe) / [portable ZIP](https://github.com/Thunzyy/AirQR/releases/download/v1.2.0/AirQR-windows-x64.zip).
-- Android: [Google Play](https://play.google.com/store/apps/details?id=com.airqr.mobile) / [Download APK](https://github.com/Thunzyy/AirQR/releases/download/v1.2.0/AirQR.apk)
-- iPhone / iPad: [App Store](https://apps.apple.com/app/airqr/id6840980709) / [Download IPA](https://github.com/Thunzyy/AirQR/releases/download/v1.2.0/AirQR.ipa). The direct IPA is unsigned: sign it before installation.
-- macOS: [Mac App Store](https://apps.apple.com/app/airqr/id6840980709?platform=mac) / [Universal ZIP for Apple silicon and Intel](https://github.com/Thunzyy/AirQR/releases/download/v1.2.0/AirQR-macos-universal.zip). The ZIP is not notarized by Apple: unzip and move AirQR to Applications.
-- Linux: [.deb for Debian and Ubuntu (amd64)](https://github.com/Thunzyy/AirQR/releases/download/v1.2.0/AirQR-linux-x64.deb)
-- Browser, offline: [portable HTML](https://github.com/Thunzyy/AirQR/releases/download/v1.2.0/AirQR-portable.html)
+- Windows: [Microsoft Store](https://apps.microsoft.com/detail/9P90L5TKGMD5) — recommended for automatic updates — or [installer](https://github.com/Thunzyy/AirQR/releases/download/v1.2.2/AirQR-windows-x64-setup.exe) / [portable ZIP](https://github.com/Thunzyy/AirQR/releases/download/v1.2.2/AirQR-windows-x64.zip).
+- Android: [Google Play](https://play.google.com/store/apps/details?id=com.airqr.mobile) / [Download APK](https://github.com/Thunzyy/AirQR/releases/download/v1.2.2/AirQR.apk)
+- iPhone / iPad: [App Store](https://apps.apple.com/app/airqr/id6840980709) / [Download IPA](https://github.com/Thunzyy/AirQR/releases/download/v1.2.2/AirQR.ipa). The direct IPA is unsigned: sign it before installation.
+- macOS: [Mac App Store](https://apps.apple.com/app/airqr/id6840980709?platform=mac) / [Universal ZIP for Apple silicon and Intel](https://github.com/Thunzyy/AirQR/releases/download/v1.2.2/AirQR-macos-universal.zip). The ZIP is not notarized by Apple: unzip and move AirQR to Applications.
+- Linux: [.deb for Debian and Ubuntu (amd64)](https://github.com/Thunzyy/AirQR/releases/download/v1.2.2/AirQR-linux-x64.deb)
+- Browser, offline: [portable HTML](https://github.com/Thunzyy/AirQR/releases/download/v1.2.2/AirQR-portable.html)
 - All builds: [get-airqr.pgnrd.fr](https://get-airqr.pgnrd.fr)
-- Releases: [AirQR v1.2.0](https://github.com/Thunzyy/AirQR/releases/tag/v1.2.0)
+- Releases: [AirQR v1.2.2](https://github.com/Thunzyy/AirQR/releases/tag/v1.2.2)
 
 
 ### Docker

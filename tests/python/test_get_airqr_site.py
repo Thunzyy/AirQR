@@ -28,9 +28,10 @@ def test_download_platform_order_and_release_links() -> None:
         "AirQR-linux-x64.deb",
         "AirQR-portable.html",
     ]
+    version = (ROOT / "VERSION").read_text().strip()
     for asset in expected_assets:
         assert (
-            f"https://github.com/Thunzyy/AirQR/releases/download/v1.2.0/{asset}"
+            f"https://github.com/Thunzyy/AirQR/releases/download/v{version}/{asset}"
             in html
         )
 
