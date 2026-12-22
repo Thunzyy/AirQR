@@ -9,7 +9,7 @@ const fr = {
     decoder: 'Decodeur',
     scanner: 'Scanner',
     history: 'Historique',
-    settings: 'Parametres',
+    settings: 'Paramètres',
     mainNavigation: 'Navigation principale',
   },
 
@@ -362,7 +362,10 @@ const fr = {
 
   // Settings
   settings: {
-    title: 'Parametres',
+    title: 'Paramètres',
+
+    backToSettings: 'Retour aux paramètres',
+    loggingSection: 'Journalisation',
 
     // Encoder section
     encoderSection: 'ENCODEUR',
@@ -379,11 +382,11 @@ const fr = {
       turboDesc: 'Vitesse maximale, precision reduite',
       fast: 'Rapide',
       fastDesc: 'Scan rapide, bon equilibre',
-      balanced: 'Equilibre',
+      balanced: 'Équilibré',
       balancedDesc: 'Recommande pour la plupart des cas',
       reliable: 'Fiable',
       reliableDesc: 'Meilleure precision, plus lent',
-      custom: 'Personnalise',
+      custom: 'Personnalisé',
       customDesc: 'Vos parametres personnalises',
     },
     customModeHint: 'Modifier ces parametres passera en mode "Personnalise".',
@@ -399,9 +402,9 @@ const fr = {
     torchDesc: 'Activer le flash de la camera si supporte',
     scannerTip: 'Pour de meilleurs resultats avec le scanner, utilisez l\'application native pour votre appareil.',
 
-    // Server Sync section
-    serverSyncSection: 'SYNCHRONISATION SERVEUR',
-    enableSync: 'Activer la synchronisation serveur',
+    // Synchronization section
+    serverSyncSection: 'Synchronisation',
+    enableSync: 'Activer la synchronisation',
     enableSyncDesc: 'Synchroniser l\'historique entre les appareils et reprendre les scans.',
     syncScanned: 'Synchroniser l\'historique des scans',
     syncScannedDesc: 'Envoyer les paquets scannes et afficher l\'historique distant.',
@@ -456,12 +459,13 @@ const fr = {
     apiKey: 'Cle API (optionnel)',
     optional: 'Optionnel',
     authStatusConnected: 'Connecte en tant que {{username}}',
-    authStatusRequired: 'Connexion requise pour utiliser la synchronisation serveur sur ce navigateur.',
-    serverSyncStateLocal: 'Local only',
-    serverSyncStateChecking: 'Verification',
+    authStatusRequired: 'Connexion requise pour utiliser la synchronisation sur ce navigateur.',
+    syncStatus: 'Sync : {{status}}',
+    serverSyncStateLocal: 'Local uniquement',
+    serverSyncStateChecking: 'Vérification',
     serverSyncStateUnavailable: 'Indisponible',
-    serverSyncStateConnected: 'Connecte',
-    serverSyncStateReady: 'Pret',
+    serverSyncStateConnected: 'Connecté',
+    serverSyncStateReady: 'Prêt',
     serverSyncStateCredentials: 'Identifiants',
     serverSyncStateOpen: 'Ouvert',
     signIn: 'Se connecter',
@@ -492,8 +496,8 @@ const fr = {
     pathReady: 'Chemin d\'export pret :',
     configSaved: 'Configuration enregistree !',
 
-    // Appearance section
-    appearanceSection: 'APPARENCE',
+    // Appearance and language
+    appearanceSection: 'Apparence',
     tipLabel: 'Astuce :',
     language: 'Langue',
     defaultCamera: 'Camera par defaut',
@@ -501,19 +505,19 @@ const fr = {
     selectDefaultCamera: 'Choisir une camera',
     noCameraDetected: 'Aucune camera detectee',
     camera: 'Camera',
-    theme: 'Theme',
+    theme: 'Thème',
     themeLight: 'Clair',
     themeDark: 'Sombre',
-    themeSystem: 'Systeme',
+    themeSystem: 'Système',
     showEncoderLinksiteNotice: 'Afficher l\'aide du mode autonome encodeur',
     showEncoderLinksiteNoticeDesc: 'Affiche la banniere d\'aide du mode autonome sur l\'ecran principal de l\'encodeur.',
-    clearData: 'Effacer toutes les donnees',
-    clearDataTitle: "Effacer toutes les données de l'application ?",
-    clearDataConfirm: 'Ceci effacera toutes les donnees de l\'application, y compris l\'historique, les parametres et les fichiers en cache.',
-    clearDataFailed: 'Echec de l\'effacement des donnees',
 
     // About section
-    aboutSection: 'A PROPOS',
+    clearData: 'Effacer toutes les données',
+    clearDataTitle: "Effacer toutes les données de l'application ?",
+    clearDataConfirm: "Ceci effacera toutes les données de l'application, y compris l'historique, les paramètres et les fichiers en cache.",
+    clearDataFailed: "Échec de l'effacement des données",
+    aboutSection: 'À propos',
     appName: 'AirQR Web App',
     appDescription: 'Transfert de fichiers air-gap via codes QR animes',
     madeWith: 'Fait avec coeur par',

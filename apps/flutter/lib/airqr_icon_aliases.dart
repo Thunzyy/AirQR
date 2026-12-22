@@ -26,6 +26,7 @@ const Map<String, String> airQrLucideIconAliases = <String, String>{
   "description": "file-text",
   "history": "history",
   "settings": "settings",
+  "language": "globe",
   "qr_code_2": "qr-code",
   "qr_code_scanner": "scan-qr-code",
   "center_focus_weak": "scan-line",

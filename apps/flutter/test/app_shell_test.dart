@@ -433,7 +433,7 @@ void main() {
     }
 
     await tapTab(4);
-    await tester.tap(find.text('Server sync'));
+    await tester.tap(find.text('Synchronization'));
     await tester.pump();
     expect(find.byKey(const Key('settings-detail-list')), findsOneWidget);
     await tapTab(4);
@@ -554,7 +554,7 @@ void main() {
     await tester.tap(find.byKey(const Key('airqr-bottom-nav-item-4')));
     await pumpKeyboardLayout();
     expect(find.byKey(const Key('settings-menu-list')), findsOneWidget);
-    await tester.tap(find.text('Server sync'));
+    await tester.tap(find.text('Synchronization'));
     await pumpKeyboardLayout();
 
     final details = find.byKey(const Key('settings-detail-list'));

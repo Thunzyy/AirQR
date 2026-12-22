@@ -1,6 +1,5 @@
 /**
  * SettingsTab component - App settings and information
- * Exactly matches the UI and order of the original application
  */
 
 import React, { useEffect, useState, useCallback, useMemo, useRef, useId } from 'react';
@@ -76,11 +75,11 @@ const FlagFR = () => (
 
 const LANGUAGES = [
   { code: 'en' as const, label: 'English (US)', Flag: FlagUS },
-  { code: 'fr' as const, label: 'Francais', Flag: FlagFR },
+  { code: 'fr' as const, label: 'Français', Flag: FlagFR },
 ];
 
 type LoggingCategory = keyof LoggingConfig['enabledCategories'];
-type SettingsSectionKey = 'encoder' | 'scanner' | 'sync' | 'appearance' | 'logging' | 'about';
+type SettingsSectionKey = 'encoder' | 'scanner' | 'sync' | 'appearance' | 'language' | 'logging' | 'about';
 
 const LOGGING_CATEGORIES = {
   services: true,
@@ -117,16 +116,14 @@ function isLogLevel(value: string): value is LoggingConfig['level'] {
 
 // Custom Language Selector with flags in dropdown
 const LanguageSelector: React.FC<{
-  language: 'en' | 'fr';
+  selectedLang: typeof LANGUAGES[number];
   setLanguage: (lang: 'en' | 'fr') => void;
   label: string;
-}> = ({ language, setLanguage, label }) => {
+}> = ({ selectedLang, setLanguage, label }) => {
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const labelId = useId();
   const selectedLabelId = useId();
-
-  const selectedLang = LANGUAGES.find(l => l.code === language) || LANGUAGES[0];
 
   // Close dropdown when clicking outside
   useEffect(() => {
@@ -144,7 +141,7 @@ const LanguageSelector: React.FC<{
   }, []);
 
   return (
-    <div className="space-y-3 mb-6">
+    <div className="space-y-3">
       <label
         id={labelId}
         className="text-sm font-semibold text-white/82"
@@ -186,14 +183,14 @@ const LanguageSelector: React.FC<{
                   setIsOpen(false);
                 }}
                 className={`w-full flex items-center gap-3 px-4 py-3 text-sm font-semibold text-left transition-colors ${
-                  language === lang.code
+                  selectedLang.code === lang.code
                     ? 'bg-[var(--airqr-nav-active)] text-[var(--airqr-text-primary)]'
                     : 'text-[var(--airqr-text-secondary)] hover:bg-[var(--airqr-action-hover)] hover:text-[var(--airqr-text-primary)]'
                 }`}
               >
                 <lang.Flag />
                 <span>{lang.label}</span>
-                {language === lang.code && (
+                {selectedLang.code === lang.code && (
                   <Icon name="check" className="ml-auto text-[var(--airqr-accent-text)] text-lg" />
                 )}
               </button>
@@ -639,47 +636,55 @@ const SettingsTab: React.FC = () => {
           : t('settings.selectDefaultCamera')
       : t('settings.selectDefaultCamera');
 
+  const selectedLang = LANGUAGES.find(l => l.code === language) || LANGUAGES[0];
   const settingsMenuItems = [
     {
       id: 'settings-encoder',
       section: 'encoder' as const,
       icon: 'qr_code_2',
-      label: 'Encoder',
+      label: t('nav.encoder'),
       description: `${encoderConfig.fps} ${t('common.fps')} · ${encoderConfig.packetSize} ${t('common.bytes')}`,
     },
     {
       id: 'settings-scanner',
       section: 'scanner' as const,
       icon: 'qr_code_scanner',
-      label: 'Scanner',
+      label: t('nav.scanner'),
       description: t(`settings.presets.${scannerPreset}`),
     },
     {
       id: 'sync-section',
       section: 'sync' as const,
       icon: 'cloud',
-      label: 'Server sync',
-      description: `Sync: ${syncStatusBadge.label}`,
+      label: t('settings.serverSyncSection'),
+      description: t('settings.syncStatus', { status: syncStatusBadge.label }),
     },
     {
       id: 'settings-appearance',
       section: 'appearance' as const,
       icon: 'settings',
-      label: 'Appearance',
+      label: t('settings.appearanceSection'),
       description: t(`settings.theme${theme.charAt(0).toUpperCase() + theme.slice(1)}`),
+    },
+    {
+      id: 'settings-language',
+      section: 'language' as const,
+      icon: 'language',
+      label: t('settings.language'),
+      description: selectedLang.label,
     },
     {
       id: 'settings-logging',
       section: 'logging' as const,
       icon: 'description',
-      label: 'Logging',
+      label: t('settings.loggingSection'),
       description: loggingConfig.level.toUpperCase(),
     },
     {
       id: 'settings-about',
       section: 'about' as const,
       icon: 'info',
-      label: 'About',
+      label: t('settings.aboutSection'),
       description: APP_INFO.version,
     },
   ];
@@ -695,6 +700,7 @@ const SettingsTab: React.FC = () => {
           <button
             key={item.id}
             type="button"
+            aria-label={`${item.label} ${item.description}`}
             onClick={() => setSelectedSettingsSection(item.section)}
             className="airqr-settings-menu-row"
           >
@@ -716,7 +722,7 @@ const SettingsTab: React.FC = () => {
           <button
             type="button"
             onClick={backToMenu}
-            aria-label="Back to settings"
+            aria-label={t('settings.backToSettings')}
             className="airqr-settings-back-button"
           >
             <span className="airqr-settings-back-surface" aria-hidden="true">
@@ -1131,7 +1137,7 @@ const SettingsTab: React.FC = () => {
         </p>
       </div>
 
-      {/* SERVER SYNC SECTION */}
+      {/* SYNCHRONIZATION SECTION */}
       <div id="sync-section" className={`airqr-settings-group scroll-mt-4 ${selectedSettingsSection === 'sync' ? '' : 'hidden'}`}>
         <div className="mb-4 flex justify-end">
           <span
@@ -1503,13 +1509,6 @@ const SettingsTab: React.FC = () => {
 
       {/* APPEARANCE SECTION */}
       <div id="settings-appearance" className={`airqr-settings-group scroll-mt-4 ${selectedSettingsSection === 'appearance' ? '' : 'hidden'}`}>
-        {/* Language Selector - Custom Dropdown */}
-        <LanguageSelector
-          language={language}
-          setLanguage={setLanguage}
-          label={t('settings.language')}
-        />
-
         {/* Theme Selector */}
         <div className="space-y-3">
           <label className="text-sm font-semibold text-white/82">
@@ -1529,17 +1528,15 @@ const SettingsTab: React.FC = () => {
             }
           />
         </div>
+      </div>
 
-        <div className="mt-6 pt-4 border-t airqr-settings-divider">
-          <Button
-            variant="secondary"
-            size="md"
-            onClick={handleClearData}
-            className="w-full"
-          >
-            {t('settings.clearData')}
-          </Button>
-        </div>
+      {/* LANGUAGE SECTION */}
+      <div id="settings-language" className={`airqr-settings-group scroll-mt-4 ${selectedSettingsSection === 'language' ? '' : 'hidden'}`}>
+        <LanguageSelector
+          selectedLang={selectedLang}
+          setLanguage={setLanguage}
+          label={t('settings.language')}
+        />
       </div>
 
       {/* LOGGING SECTION */}
@@ -1739,6 +1736,17 @@ const SettingsTab: React.FC = () => {
               {t('settings.starOnGithub')}
             </a>
           </div>
+        </div>
+
+        <div className="mt-6 pt-4 border-t airqr-settings-divider">
+          <Button
+            variant="secondary"
+            size="md"
+            onClick={handleClearData}
+            className="w-full"
+          >
+            {t('settings.clearData')}
+          </Button>
         </div>
       </div>
 

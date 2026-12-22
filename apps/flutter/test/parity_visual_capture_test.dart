@@ -263,9 +263,10 @@ void main() {
         if (_captureLocale == 'en') ...[
           'Encoder',
           'Scanner',
-          'Server sync',
+          'Synchronization',
           'Offline web app',
           'Appearance',
+          'Language',
           'Logging',
           'About',
         ],

@@ -1183,10 +1183,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settings_poweredBy => 'Powered by RaptorQ fountain codes';
 
   @override
-  String get settings_serverSyncSection => 'SERVER SYNC';
+  String get settings_serverSyncSection => 'SYNCHRONIZATION';
 
   @override
-  String get settings_enableSync => 'Enable server sync';
+  String get settings_enableSync => 'Enable synchronization';
 
   @override
   String get settings_enableSyncDesc =>
@@ -1605,7 +1605,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settings_scannerMenu => 'Scanner';
 
   @override
-  String get settings_serverSyncMenu => 'Server sync';
+  String get settings_serverSyncMenu => 'Synchronization';
 
   @override
   String get settings_appearanceMenu => 'Appearance';

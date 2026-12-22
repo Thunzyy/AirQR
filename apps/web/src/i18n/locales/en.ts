@@ -363,6 +363,9 @@ const en = {
   settings: {
     title: 'Settings',
 
+    backToSettings: 'Back to settings',
+    loggingSection: 'Logging',
+
     // Encoder section
     encoderSection: 'ENCODER',
     slowFps: 'Slow (1)',
@@ -398,9 +401,9 @@ const en = {
     torchDesc: 'Enable the camera flashlight if supported',
     scannerTip: 'For best results with scanner, please use the native application for your device.',
 
-    // Server Sync section
-    serverSyncSection: 'SERVER SYNC',
-    enableSync: 'Enable server sync',
+    // Synchronization section
+    serverSyncSection: 'Synchronization',
+    enableSync: 'Enable synchronization',
     enableSyncDesc: 'Sync history across devices and resume scans.',
     syncScanned: 'Sync scanned history',
     syncScannedDesc: 'Upload scan packets and show remote scan history.',
@@ -455,7 +458,8 @@ const en = {
     apiKey: 'API Key (optional)',
     optional: 'Optional',
     authStatusConnected: 'Connected as {{username}}',
-    authStatusRequired: 'Sign-in required to use server sync on this browser.',
+    authStatusRequired: 'Sign-in required to use synchronization on this browser.',
+    syncStatus: 'Sync: {{status}}',
     serverSyncStateLocal: 'Local Only',
     serverSyncStateChecking: 'Checking',
     serverSyncStateUnavailable: 'Unavailable',
@@ -491,8 +495,8 @@ const en = {
     pathReady: 'Export path ready:',
     configSaved: 'Configuration saved!',
 
-    // Appearance section
-    appearanceSection: 'APPEARANCE',
+    // Appearance and language
+    appearanceSection: 'Appearance',
     tipLabel: 'Tip:',
     language: 'Language',
     defaultCamera: 'Default Camera',
@@ -506,13 +510,13 @@ const en = {
     themeSystem: 'System',
     showEncoderLinksiteNotice: 'Show encoder standalone help',
     showEncoderLinksiteNoticeDesc: 'Display the encoder standalone help banner on the main encoder screen.',
+
+    // About section
     clearData: 'Clear All App Data',
     clearDataTitle: 'Clear all app data?',
     clearDataConfirm: 'This will clear all app data including history, settings, and cached files.',
     clearDataFailed: 'Failed to clear app data',
-
-    // About section
-    aboutSection: 'ABOUT',
+    aboutSection: 'About',
     appName: 'AirQR Web App',
     appDescription: 'Air-gapped file transfer using animated QR codes',
     madeWith: 'Made with ❤️ by',

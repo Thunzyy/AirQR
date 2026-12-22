@@ -84,7 +84,7 @@ void main() {
     expect(fr.settings_syncDisabled, 'Sync : désactivée');
     expect(en.settings_encoderMenu, 'Encoder');
     expect(fr.settings_encoderMenu, 'Encodeur');
-    expect(en.settings_serverSyncMenu, 'Server sync');
-    expect(fr.settings_serverSyncMenu, 'Synchronisation serveur');
+    expect(en.settings_serverSyncMenu, 'Synchronization');
+    expect(fr.settings_serverSyncMenu, 'Synchronisation');
   });
 }

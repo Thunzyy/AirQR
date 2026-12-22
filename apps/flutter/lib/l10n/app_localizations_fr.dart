@@ -1192,7 +1192,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get settings_poweredBy => 'Propulsé par les codes fontaine RaptorQ';
 
   @override
-  String get settings_serverSyncSection => 'SYNCHRONISATION SERVEUR';
+  String get settings_serverSyncSection => 'SYNCHRONISATION';
 
   @override
   String get settings_enableSync => 'Activer la synchronisation';
@@ -1621,7 +1621,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get settings_scannerMenu => 'Scanner';
 
   @override
-  String get settings_serverSyncMenu => 'Synchronisation serveur';
+  String get settings_serverSyncMenu => 'Synchronisation';
 
   @override
   String get settings_appearanceMenu => 'Apparence';

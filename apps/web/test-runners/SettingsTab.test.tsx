@@ -62,6 +62,44 @@ describe('SettingsTab server auth flow', () => {
     await userEvent.click(screen.getByRole('button', { name: /Back to settings/i }));
   };
 
+  const activeSection = () => {
+    const section = document.querySelector<HTMLElement>('.airqr-settings-group:not(.hidden)');
+    if (!section) throw new Error('No settings section is open');
+    return within(section);
+  };
+
+  it('separates the theme, language and app data controls and localizes the menu', async () => {
+    render(<SettingsTab />);
+    await openSettingsSection(/Appearance/i);
+    expect(activeSection().getByRole('group', { name: 'Theme' })).toBeInTheDocument();
+    expect(activeSection().queryByRole('button', { name: /Language|Clear All App Data/i })).toBeNull();
+
+    await backToSettingsMenu();
+    await openSettingsSection(/Language English/);
+    expect(activeSection().queryByRole('group', { name: 'Theme' })).toBeNull();
+    expect(activeSection().queryByRole('button', { name: 'Clear All App Data' })).toBeNull();
+    await userEvent.click(activeSection().getByRole('button', { name: /Language English/ }));
+    await userEvent.click(activeSection().getByRole('button', { name: 'Français' }));
+    expect(localStorage.getItem('airqr_language')).toBe('fr');
+    expect(screen.getByRole('heading', { name: 'Langue' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Retour aux paramètres' }));
+    expect(screen.getByRole('button', { name: /^Apparence / })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Synchronisation / })).toBeInTheDocument();
+
+    await openSettingsSection(/^À propos /);
+    await userEvent.click(activeSection().getByRole('button', { name: 'Effacer toutes les données' }));
+    const dialog = screen.getByRole('alertdialog', { name: /Effacer toutes les données/ });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Annuler' }));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(localStorage.getItem('airqr_language')).toBe('fr');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Retour aux paramètres' }));
+    await openSettingsSection(/^Langue Français/);
+    await userEvent.click(activeSection().getByRole('button', { name: /Langue Français/ }));
+    await userEvent.click(activeSection().getByRole('button', { name: 'English (US)' }));
+    expect(screen.getByRole('heading', { name: 'Language' })).toBeInTheDocument();
+  });
+
   it('uses a compact visual back control with a full touch target', async () => {
     render(<SettingsTab />);
 
@@ -159,7 +197,7 @@ describe('SettingsTab server auth flow', () => {
     });
 
     render(<SettingsTabWithBootstrap />);
-    await openSettingsSection(/Server sync/i);
+    await openSettingsSection(/Synchronization/i);
 
     await userEvent.clear(screen.getByPlaceholderText('admin'));
     await userEvent.type(screen.getByPlaceholderText('admin'), 'admin');
@@ -235,7 +273,7 @@ describe('SettingsTab server auth flow', () => {
     });
 
     render(<SettingsTab />);
-    await openSettingsSection(/Server sync/i);
+    await openSettingsSection(/Synchronization/i);
 
     expect(
       screen.getByRole('button', { name: /^Connection$/i })
@@ -255,7 +293,7 @@ describe('SettingsTab server auth flow', () => {
     fetchMock.mockRejectedValueOnce(new TypeError('fetch failed'));
 
     render(<SettingsTab />);
-    await openSettingsSection(/Server sync/i);
+    await openSettingsSection(/Synchronization/i);
 
     await waitFor(() => {
       expect(screen.getByText('Unavailable')).toBeInTheDocument();
@@ -310,7 +348,7 @@ describe('SettingsTab server auth flow', () => {
     });
 
     render(<SettingsTab />);
-    await openSettingsSection(/Server sync/i);
+    await openSettingsSection(/Synchronization/i);
 
     await waitFor(() => {
       expect(
@@ -409,7 +447,7 @@ describe('SettingsTab server auth flow', () => {
     });
 
     render(<SettingsTab />);
-    await openSettingsSection(/Server sync/i);
+    await openSettingsSection(/Synchronization/i);
 
     await userEvent.clear(screen.getByPlaceholderText('admin'));
     await userEvent.type(screen.getByPlaceholderText('admin'), 'admin');
@@ -448,7 +486,7 @@ describe('SettingsTab server auth flow', () => {
     });
 
     render(<SettingsTab />);
-    await openSettingsSection(/Server sync/i);
+    await openSettingsSection(/Synchronization/i);
 
     await waitFor(() => {
       expect(screen.getByText('Mode: external')).toBeInTheDocument();
@@ -468,7 +506,7 @@ describe('SettingsTab server auth flow', () => {
     });
 
     render(<SettingsTab />);
-    await openSettingsSection(/Server sync/i);
+    await openSettingsSection(/Synchronization/i);
 
     await waitFor(() => {
       expect(screen.getByText('Mode: same-origin')).toBeInTheDocument();
@@ -499,7 +537,7 @@ describe('SettingsTab server auth flow', () => {
     });
 
     render(<SettingsTab />);
-    await openSettingsSection(/Server sync/i);
+    await openSettingsSection(/Synchronization/i);
 
     await waitFor(() => {
       expect(screen.getByText('Unavailable')).toBeInTheDocument();
@@ -532,8 +570,9 @@ describe('SettingsTab server auth flow', () => {
     );
 
     render(<SettingsTab />);
-    await openSettingsSection(/Server sync/i);
+    await openSettingsSection(/Synchronization/i);
 
+    expect(activeSection().getByRole('switch', { name: 'Enable synchronization' })).toBeChecked();
     expect(screen.getByPlaceholderText('same-origin')).toHaveAccessibleName(/Server URL|settings\.serverUrl/i);
     expect(screen.getByPlaceholderText('admin')).toHaveAccessibleName(/Username|settings\.username/i);
     expect(screen.getByPlaceholderText('••••••')).toHaveAccessibleName(/Password|settings\.password/i);
@@ -541,13 +580,13 @@ describe('SettingsTab server auth flow', () => {
       screen.getByPlaceholderText('C:\\AirQR-Files or \\\\NAS\\share\\AirQR')
     ).toHaveAccessibleName(/Export Directory \(PC or NAS path\)|settings\.exportDirectory/i);
     await backToSettingsMenu();
-    await openSettingsSection(/Appearance/i);
-    expect(screen.getByRole('button', { name: /Language|settings\.language/i })).toBeInTheDocument();
+    await openSettingsSection(/Language/i);
+    expect(activeSection().getByRole('button', { name: /Language English/i })).toBeInTheDocument();
     await backToSettingsMenu();
     await openSettingsSection(/Scanner/i);
     expect(screen.getByRole('button', { name: /Default Camera|settings\.defaultCamera/i })).toBeInTheDocument();
     await backToSettingsMenu();
-    await openSettingsSection(/Server sync/i);
+    await openSettingsSection(/Synchronization/i);
     expect(
       screen.getByRole('switch', { name: /Auto-sync browser history|settings\.autoSync/i })
     ).toBeChecked();

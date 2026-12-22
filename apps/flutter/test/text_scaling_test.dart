@@ -261,6 +261,7 @@ void main() {
           author: author,
           onOpenAuthorUrl: () {},
           onOpenRepoUrl: () {},
+          onClearAllAppData: () {},
         ),
       ),
       size: const Size(320, 700),

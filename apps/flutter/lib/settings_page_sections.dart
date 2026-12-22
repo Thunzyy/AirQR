@@ -1788,150 +1788,135 @@ class SettingsOfflineWebServerSection extends StatelessWidget {
 
 class SettingsAppearanceSection extends StatelessWidget {
   final SettingsSectionPalette palette;
-  final String languageValue;
-  final ValueChanged<String?> onLanguageChanged;
   final String themeValue;
   final ValueChanged<String> onThemeChanged;
-  final VoidCallback onClearAllAppData;
 
   const SettingsAppearanceSection({
     super.key,
     required this.palette,
-    required this.languageValue,
-    required this.onLanguageChanged,
     required this.themeValue,
     required this.onThemeChanged,
-    required this.onClearAllAppData,
   });
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: palette.cardBackgroundColor,
-            borderRadius: BorderRadius.circular(30),
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: palette.cardBackgroundColor,
+        borderRadius: BorderRadius.circular(30),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            l10n.settings_theme,
+            style: TextStyle(
+              color: palette.primaryTextColor,
+              fontWeight: FontWeight.w500,
+            ),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                l10n.settings_language,
-                style: TextStyle(
-                  color: palette.primaryTextColor,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-              const SizedBox(height: 10),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-                decoration: BoxDecoration(
-                  color: AirQrTheme.controlSurface(context),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(
-                    color: palette.languageBorderColor,
-                    width: 1.2,
-                  ),
-                ),
-                child: DropdownButtonHideUnderline(
-                  child: DropdownButton<String>(
-                    value: languageValue,
-                    isExpanded: true,
-                    dropdownColor: palette.cardBackgroundColor,
-                    icon: AirQrIcon(
-                      'expand_more',
-                      color: palette.secondaryTextColor,
-                    ),
-                    style: TextStyle(
-                      color: palette.primaryTextColor,
-                      fontWeight: FontWeight.w600,
-                    ),
-                    items: [
-                      DropdownMenuItem(
-                        value: 'system',
-                        child: Text('🌐 ${l10n.settings_languageSystem}'),
-                      ),
-                      DropdownMenuItem(
-                        value: 'en',
-                        child: Text(
-                          '🇺🇸 ${l10n.settings_languageEnglish} (US)',
-                        ),
-                      ),
-                      DropdownMenuItem(
-                        value: 'fr',
-                        child: Text('🇫🇷 ${l10n.settings_languageFrench}'),
-                      ),
-                    ],
-                    onChanged: onLanguageChanged,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 22),
-              Text(
-                l10n.settings_theme,
-                style: TextStyle(
-                  color: palette.primaryTextColor,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-              const SizedBox(height: 10),
-              SettingsSegmentedControl(
-                key: const Key('settings-theme-segmented-control'),
-                indicatorKey: const Key('settings-theme-active-indicator'),
-                options: [
-                  l10n.settings_themeLight,
-                  l10n.settings_themeDark,
-                  l10n.settings_themeSystem,
-                ],
-                value: switch (themeValue) {
-                  'light' => l10n.settings_themeLight,
-                  'dark' => l10n.settings_themeDark,
-                  _ => l10n.settings_themeSystem,
-                },
-                selectedColor: AirQrTheme.navActive(context),
-                backgroundColor: AirQrTheme.controlSurface(context),
-                unselectedTextColor: palette.isDarkMode
-                    ? Colors.white.withValues(alpha: 0.55)
-                    : palette.secondaryTextColor,
-                onChanged: (label) {
-                  if (label == l10n.settings_themeLight) {
-                    onThemeChanged('light');
-                  } else if (label == l10n.settings_themeDark) {
-                    onThemeChanged('dark');
-                  } else {
-                    onThemeChanged('system');
-                  }
-                },
-              ),
-              const SizedBox(height: 22),
-              Divider(height: 1, color: palette.subtleBorderColor),
-              const SizedBox(height: 16),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton(
-                  onPressed: onClearAllAppData,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: palette.clearButtonBackgroundColor,
-                    foregroundColor: palette.clearButtonForegroundColor,
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  child: Text(
-                    l10n.settings_clearData,
-                    style: const TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                ),
-              ),
+          const SizedBox(height: 10),
+          SettingsSegmentedControl(
+            key: const Key('settings-theme-segmented-control'),
+            indicatorKey: const Key('settings-theme-active-indicator'),
+            options: [
+              l10n.settings_themeLight,
+              l10n.settings_themeDark,
+              l10n.settings_themeSystem,
             ],
+            value: switch (themeValue) {
+              'light' => l10n.settings_themeLight,
+              'dark' => l10n.settings_themeDark,
+              _ => l10n.settings_themeSystem,
+            },
+            selectedColor: AirQrTheme.navActive(context),
+            backgroundColor: AirQrTheme.controlSurface(context),
+            unselectedTextColor: palette.isDarkMode
+                ? Colors.white.withValues(alpha: 0.55)
+                : palette.secondaryTextColor,
+            onChanged: (label) {
+              if (label == l10n.settings_themeLight) {
+                onThemeChanged('light');
+              } else if (label == l10n.settings_themeDark) {
+                onThemeChanged('dark');
+              } else {
+                onThemeChanged('system');
+              }
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class SettingsLanguageSection extends StatelessWidget {
+  final SettingsSectionPalette palette;
+  final String languageValue;
+  final ValueChanged<String?> onLanguageChanged;
+
+  const SettingsLanguageSection({
+    super.key,
+    required this.palette,
+    required this.languageValue,
+    required this.onLanguageChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: palette.cardBackgroundColor,
+        borderRadius: BorderRadius.circular(30),
+      ),
+      child: Semantics(
+        label: l10n.settings_language,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          decoration: BoxDecoration(
+            color: AirQrTheme.controlSurface(context),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: palette.languageBorderColor, width: 1.2),
+          ),
+          child: DropdownButtonHideUnderline(
+            child: DropdownButton<String>(
+              value: languageValue,
+              isExpanded: true,
+              dropdownColor: palette.cardBackgroundColor,
+              icon: AirQrIcon('expand_more', color: palette.secondaryTextColor),
+              style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                color: palette.primaryTextColor,
+                fontWeight: FontWeight.w600,
+              ),
+              items: [
+                DropdownMenuItem(
+                  value: 'system',
+                  child: Row(
+                    children: [
+                      const AirQrIcon('language', size: 18),
+                      const SizedBox(width: 8),
+                      Flexible(child: Text(l10n.settings_languageSystem)),
+                    ],
+                  ),
+                ),
+                DropdownMenuItem(
+                  value: 'en',
+                  child: Text('🇺🇸 ${l10n.settings_languageEnglish} (US)'),
+                ),
+                DropdownMenuItem(
+                  value: 'fr',
+                  child: Text('🇫🇷 ${l10n.settings_languageFrench}'),
+                ),
+              ],
+              onChanged: onLanguageChanged,
+            ),
           ),
         ),
-      ],
+      ),
     );
   }
 }
@@ -1942,6 +1927,7 @@ class SettingsAboutSection extends StatelessWidget {
   final String author;
   final VoidCallback onOpenAuthorUrl;
   final VoidCallback onOpenRepoUrl;
+  final VoidCallback onClearAllAppData;
 
   const SettingsAboutSection({
     super.key,
@@ -1950,6 +1936,7 @@ class SettingsAboutSection extends StatelessWidget {
     required this.author,
     required this.onOpenAuthorUrl,
     required this.onOpenRepoUrl,
+    required this.onClearAllAppData,
   });
 
   @override
@@ -2069,6 +2056,27 @@ class SettingsAboutSection extends StatelessWidget {
                       l10n.settings_starOnGithub,
                       style: Theme.of(context).textTheme.labelMedium?.copyWith(
                         color: AirQrTheme.primaryButtonForeground(context),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 22),
+                  Divider(height: 1, color: palette.subtleBorderColor),
+                  const SizedBox(height: 16),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton(
+                      onPressed: onClearAllAppData,
+                      style: FilledButton.styleFrom(
+                        backgroundColor: palette.clearButtonBackgroundColor,
+                        foregroundColor: palette.clearButtonForegroundColor,
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      child: Text(
+                        l10n.settings_clearData,
+                        style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
                     ),
                   ),

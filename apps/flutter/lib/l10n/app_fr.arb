@@ -375,7 +375,7 @@
   "settings_autoSyncShortDesc": "Synchroniser automatiquement après scan/génération",
   "settings_poweredBy": "Propulsé par les codes fontaine RaptorQ",
 
-  "settings_serverSyncSection": "SYNCHRONISATION SERVEUR",
+  "settings_serverSyncSection": "SYNCHRONISATION",
   "settings_enableSync": "Activer la synchronisation",
   "settings_enableSyncDesc": "Synchroniser l'historique entre les appareils et reprendre les scans.",
   "settings_syncScanned": "Synchroniser l'historique des scans",
@@ -522,7 +522,7 @@
   "settings_syncDisabled": "Sync : désactivée",
   "settings_encoderMenu": "Encodeur",
   "settings_scannerMenu": "Scanner",
-  "settings_serverSyncMenu": "Synchronisation serveur",
+  "settings_serverSyncMenu": "Synchronisation",
   "settings_appearanceMenu": "Apparence",
   "settings_loggingMenu": "Journalisation",
   "settings_aboutMenu": "À propos",

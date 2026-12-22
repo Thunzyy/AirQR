@@ -2120,13 +2120,13 @@ abstract class AppLocalizations {
   /// No description provided for @settings_serverSyncSection.
   ///
   /// In en, this message translates to:
-  /// **'SERVER SYNC'**
+  /// **'SYNCHRONIZATION'**
   String get settings_serverSyncSection;
 
   /// No description provided for @settings_enableSync.
   ///
   /// In en, this message translates to:
-  /// **'Enable server sync'**
+  /// **'Enable synchronization'**
   String get settings_enableSync;
 
   /// No description provided for @settings_enableSyncDesc.
@@ -2876,7 +2876,7 @@ abstract class AppLocalizations {
   /// No description provided for @settings_serverSyncMenu.
   ///
   /// In en, this message translates to:
-  /// **'Server sync'**
+  /// **'Synchronization'**
   String get settings_serverSyncMenu;
 
   /// No description provided for @settings_appearanceMenu.

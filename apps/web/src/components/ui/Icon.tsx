@@ -133,6 +133,13 @@ const iconPaths = {
       <line x1="12" y1="12" x2="15" y2="15" {...strokeProps} />
     </>
   ),
+  language: (
+    <>
+      <circle cx="12" cy="12" r="10" {...strokeProps} />
+      <ellipse cx="12" cy="12" rx="4" ry="10" {...strokeProps} />
+      <path d="M2 12h20" {...strokeProps} />
+    </>
+  ),
   settings: (
     <>
       <circle cx="12" cy="12" r="3" {...strokeProps} />

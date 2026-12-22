@@ -111,6 +111,7 @@ void main() {
                   author: 'AirQR author',
                   onOpenAuthorUrl: () {},
                   onOpenRepoUrl: () {},
+                  onClearAllAppData: () {},
                 ),
               );
             },

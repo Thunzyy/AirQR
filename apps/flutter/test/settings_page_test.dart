@@ -1,6 +1,7 @@
 import 'package:airqr_mobile/l10n/app_localizations.dart';
 import 'package:airqr_mobile/airqr_icon.dart';
 import 'package:airqr_mobile/airqr_theme.dart';
+import 'package:airqr_mobile/app/app_preferences.dart';
 import 'package:airqr_mobile/camera_preferences.dart';
 import 'package:airqr_mobile/encoder_defaults.dart';
 import 'package:airqr_mobile/local_sync_server_controller.dart';
@@ -317,6 +318,7 @@ void main() {
             author: 'Lucas',
             onOpenAuthorUrl: () {},
             onOpenRepoUrl: () {},
+            onClearAllAppData: () {},
           ),
         ),
       ),
@@ -337,7 +339,7 @@ void main() {
             child: SizedBox(
               width: 336,
               child: SettingsSwitchTile(
-                label: 'Enable server sync',
+                label: 'Enable synchronization',
                 subtitle: 'Sync history across devices and resume scans.',
                 value: true,
                 onChanged: (_) {},
@@ -350,7 +352,7 @@ void main() {
       ),
     );
 
-    final labelFinder = find.text('Enable server sync');
+    final labelFinder = find.text('Enable synchronization');
     final subtitleFinder = find.text(
       'Sync history across devices and resume scans.',
     );
@@ -618,9 +620,10 @@ void main() {
 
     expect(find.text('Encoder'), findsOneWidget);
     expect(find.text('Scanner'), findsOneWidget);
-    expect(find.text('Server sync'), findsOneWidget);
+    expect(find.text('Synchronization'), findsOneWidget);
     expect(find.text('Offline web app'), findsOneWidget);
     expect(find.text('Appearance'), findsOneWidget);
+    expect(find.text('Language'), findsOneWidget);
     expect(find.text('Logging'), findsOneWidget);
     expect(find.text('About'), findsOneWidget);
 
@@ -628,6 +631,7 @@ void main() {
     expect(find.byType(SettingsScannerPresetSection), findsNothing);
     expect(find.byType(SettingsSyncSection), findsNothing);
     expect(find.byType(SettingsAppearanceSection), findsNothing);
+    expect(find.byType(SettingsLanguageSection), findsNothing);
     expect(find.byType(SettingsAboutSection), findsNothing);
 
     final menuList = tester.widget<ListView>(
@@ -781,6 +785,12 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(SettingsAboutSection), findsOneWidget);
+    await tester.tap(find.text('Clear All App Data'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
     expect(
       find.descendant(
         of: find.byType(SettingsAboutSection),
@@ -1034,7 +1044,7 @@ void main() {
     await tester.tap(find.bySemanticsLabel('Back to settings'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Server sync'), findsOneWidget);
+    expect(find.text('Synchronization'), findsOneWidget);
     expect(find.byType(SettingsEncoderSection), findsNothing);
   });
 
@@ -1063,13 +1073,22 @@ void main() {
         ),
       ),
     );
+    final preferences = AppPreferencesController();
+    addTearDown(preferences.dispose);
+    final settingsPage = SettingsPage(
+      settingsChangedNotifier: ValueNotifier<int>(0),
+      pageController: controller,
+    );
     await tester.pumpWidget(
-      MaterialApp(
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        home: SettingsPage(
-          settingsChangedNotifier: ValueNotifier<int>(0),
-          pageController: controller,
+      AppPreferencesScope(
+        controller: preferences,
+        child: Builder(
+          builder: (context) => MaterialApp(
+            locale: AppPreferencesScope.getLocale(context),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: settingsPage,
+          ),
         ),
       ),
     );
@@ -1078,6 +1097,42 @@ void main() {
     await tester.tap(find.text(section));
     await tester.pumpAndSettle();
   }
+
+  testWidgets('Language changes the locale independently of Appearance', (
+    tester,
+  ) async {
+    await pumpSettingsDetail(tester, 'Appearance');
+    expect(
+      find.byKey(const Key('settings-theme-segmented-control')),
+      findsOneWidget,
+    );
+    expect(find.byType(DropdownButton<String>), findsNothing);
+    expect(find.text('Clear All App Data'), findsNothing);
+
+    await tester.tap(find.bySemanticsLabel('Back to settings'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Language'));
+    await tester.pumpAndSettle();
+    expect(find.text('Language'), findsOneWidget);
+    expect(
+      find.byKey(const Key('settings-theme-segmented-control')),
+      findsNothing,
+    );
+    expect(find.text('Clear All App Data'), findsNothing);
+    await tester.tap(find.byType(DropdownButton<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('Français').last);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Langue'), findsOneWidget);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString(kLanguagePreferenceKey), 'fr');
+    expect(prefs.containsKey(kThemePreferenceKey), isFalse);
+    await tester.tap(find.bySemanticsLabel('Retour aux réglages'));
+    await tester.pumpAndSettle();
+    expect(find.text('Français'), findsOneWidget);
+    expect(find.text('Synchronisation'), findsOneWidget);
+  });
 
   testWidgets('settings detail keeps its back button and title pinned', (
     tester,
@@ -1105,7 +1160,7 @@ void main() {
     await tester.dragFrom(const Offset(4, 420), const Offset(220, 0));
     await tester.pumpAndSettle();
 
-    expect(find.text('Server sync'), findsOneWidget);
+    expect(find.text('Synchronization'), findsOneWidget);
     expect(find.bySemanticsLabel('Back to settings'), findsNothing);
   });
 
@@ -1162,7 +1217,7 @@ void main() {
     expect(await tester.binding.handlePopRoute(), isTrue);
     await tester.pumpAndSettle();
     expect(find.byType(SettingsEncoderSection), findsNothing);
-    expect(find.text('Server sync'), findsOneWidget);
+    expect(find.text('Synchronization'), findsOneWidget);
   });
 
   testWidgets('inactive settings detail does not consume system Back', (
@@ -1314,9 +1369,10 @@ void main() {
       for (final entry in <(String, List<String>)>[
         ('Encoder', ['ENCODER']),
         ('Scanner', ['SCANNER PRESET', 'SCANNER ADVANCED']),
-        ('Server sync', ['SERVER SYNC']),
+        ('Synchronization', ['SYNCHRONIZATION']),
         ('Offline web app', ['OFFLINE WEB APP']),
         ('Appearance', ['APPEARANCE']),
+        ('Language', ['LANGUAGE']),
         ('Logging', ['LOGGING']),
         ('About', ['ABOUT']),
       ]) {
@@ -1635,7 +1691,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 250));
 
-    await tester.tap(find.text('Server sync'));
+    await tester.tap(find.text('Synchronization'));
     await tester.pumpAndSettle();
 
     expect(
@@ -1760,7 +1816,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 250));
 
-    await tester.tap(find.text('Server sync'));
+    await tester.tap(find.text('Synchronization'));
     await tester.pumpAndSettle();
 
     final title = find.text('Local server');
@@ -1826,7 +1882,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 250));
 
-      await tester.tap(find.text('Server sync'));
+      await tester.tap(find.text('Synchronization'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Launch local server'));
       await tester.pumpAndSettle();
@@ -1933,7 +1989,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 250));
 
-      await tester.tap(find.text('Server sync'));
+      await tester.tap(find.text('Synchronization'));
       await tester.pumpAndSettle();
       expect(find.text('UNAVAILABLE'), findsOneWidget);
 
@@ -2025,7 +2081,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 250));
 
-    await tester.tap(find.text('Server sync'));
+    await tester.tap(find.text('Synchronization'));
     await tester.pumpAndSettle();
 
     expect(find.text('FILE EXPORT (SERVER)'), findsOneWidget);

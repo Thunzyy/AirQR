@@ -76,6 +76,7 @@ enum _SettingsSection {
   sync,
   offlineWeb,
   appearance,
+  language,
   logging,
   about,
 }
@@ -944,6 +945,8 @@ class _SettingsPageState extends State<SettingsPage> {
         return [_buildOfflineWebSection()];
       case _SettingsSection.appearance:
         return [_buildAppearanceSection(context)];
+      case _SettingsSection.language:
+        return [_buildLanguageSection(context)];
       case _SettingsSection.logging:
         return [_SettingsLoggingSection(palette: _sectionPalette())];
       case _SettingsSection.about:
@@ -1136,6 +1139,17 @@ class _SettingsPageState extends State<SettingsPage> {
   Widget _buildAppearanceSection(BuildContext context) {
     return SettingsAppearanceSection(
       palette: _sectionPalette(),
+      themeValue: _getThemeDropdownValue(context),
+      onThemeChanged: (value) => AppPreferencesScope.setThemeMode(
+        context,
+        _themeModeFromDropdown(value),
+      ),
+    );
+  }
+
+  Widget _buildLanguageSection(BuildContext context) {
+    return SettingsLanguageSection(
+      palette: _sectionPalette(),
       languageValue: _getLanguageDropdownValue(context),
       onLanguageChanged: (value) {
         if (value == 'system') {
@@ -1144,12 +1158,6 @@ class _SettingsPageState extends State<SettingsPage> {
           AppPreferencesScope.setLocale(context, Locale(value));
         }
       },
-      themeValue: _getThemeDropdownValue(context),
-      onThemeChanged: (value) => AppPreferencesScope.setThemeMode(
-        context,
-        _themeModeFromDropdown(value),
-      ),
-      onClearAllAppData: _confirmClearAllAppData,
     );
   }
 
@@ -1160,6 +1168,7 @@ class _SettingsPageState extends State<SettingsPage> {
       author: _aboutAuthor,
       onOpenAuthorUrl: () => _openExternalUrl(_aboutAuthorUrl),
       onOpenRepoUrl: () => _openExternalUrl(_aboutRepoUrl),
+      onClearAllAppData: _confirmClearAllAppData,
     );
   }
 
@@ -1201,6 +1210,16 @@ class _SettingsPageState extends State<SettingsPage> {
         iconName: 'settings',
         label: l10n.settings_appearanceMenu,
         description: _themeLabel(context),
+      ),
+      _SettingsMenuEntry(
+        section: _SettingsSection.language,
+        iconName: 'language',
+        label: l10n.settings_language,
+        description: switch (_getLanguageDropdownValue(context)) {
+          'en' => l10n.settings_languageEnglish,
+          'fr' => l10n.settings_languageFrench,
+          _ => l10n.settings_languageSystem,
+        },
       ),
       _SettingsMenuEntry(
         section: _SettingsSection.logging,
