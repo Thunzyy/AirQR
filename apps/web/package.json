@@ -12,6 +12,7 @@
     "build": "tsc -b && vite build",
     "build:pages": "node scripts/build-cloudflare-pages.mjs",
     "build:python-bundle": "python ../../build/python_bundle.py",
+    "lint:cached": "eslint . --cache --cache-strategy content --cache-location node_modules/.cache/airqr-eslint && oxlint",
     "lint": "eslint . && oxlint",
     "test": "vitest run",
     "test:optical": "vitest run --config vitest.optical.config.ts",
