@@ -2,12 +2,18 @@ name: Build Apple apps
 
 on:
   workflow_dispatch:
+    inputs:
+      ios_only:
+        description: Build only iOS when the macOS artifact is already available
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 jobs:
   build-macos:
+    if: ${{ !inputs.ios_only }}
     uses: ./.github/workflows/macos-release.yml
 
   build-ios:
@@ -52,5 +58,6 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: airqr-ios-unsigned
+          compression-level: 0
           path: apps/flutter/build/ios/iphoneos/airqr-ios-unsigned.ipa
           if-no-files-found: error
