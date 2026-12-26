@@ -9,12 +9,14 @@ import {
 } from "./airqrCoreTyped";
 
 type BasePkgModule = typeof import("@web/pkg/airqr_core");
-type ThreadCapablePkgModule = BasePkgModule & {
+type ThreadedPkgModule = typeof import("@web/pkg-threaded/airqr_core");
+// The shared-memory build has its own initialization exports and thread stack.
+type ThreadCapablePkgModule = Omit<BasePkgModule, "default" | "initSync"> & {
   initThreadPool?: (threadCount: number) => Promise<void> | void;
 };
 
 interface ActiveWasmModule {
-  init: typeof baseInit;
+  init: typeof baseInit | ThreadedPkgModule["default"];
   kind: "non-threaded" | "threaded";
   pkg: ThreadCapablePkgModule;
 }
@@ -48,8 +50,7 @@ async function loadThreadedModule(): Promise<ActiveWasmModule> {
   return {
     init: threadedModule.default,
     kind: "threaded",
-    // SAFETY: the threaded WASM package is the non-threaded API plus optional initThreadPool.
-    pkg: threadedModule as ThreadCapablePkgModule,
+    pkg: threadedModule,
   };
 }
 
