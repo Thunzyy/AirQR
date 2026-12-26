@@ -108,7 +108,18 @@ function withTemporaryThreadedCargoConfig(runBuild) {
     configPath,
     [
       "[target.wasm32-unknown-unknown]",
-      'rustflags = ["-C", "target-feature=+atomics,+bulk-memory"]',
+      // Rayon workers must import the same shared memory and initialize their own TLS.
+      "rustflags = [",
+      '  "-Ctarget-feature=+atomics,+bulk-memory",',
+      '  "-Clink-arg=--shared-memory",',
+      '  "-Clink-arg=--import-memory",',
+      '  "-Clink-arg=--export=__heap_base",',
+      '  "-Clink-arg=--max-memory=2147483648",',
+      '  "-Clink-arg=--export=__wasm_init_tls",',
+      '  "-Clink-arg=--export=__tls_size",',
+      '  "-Clink-arg=--export=__tls_align",',
+      '  "-Clink-arg=--export=__tls_base",',
+      "]",
       "",
       "[unstable]",
       'build-std = ["panic_abort", "std"]',
@@ -183,6 +194,13 @@ function buildThreadedWebPkg() {
     );
 
     if (!threadedResult.error && threadedResult.status === 0) {
+      // A successful build can still produce private memory that workers cannot clone.
+      const module = new WebAssembly.Module(
+        readFileSync(path.join(webThreadedPkgDir, "airqr_core_bg.wasm")),
+      );
+      if (!WebAssembly.Module.imports(module).some(({ kind }) => kind === "memory")) {
+        throw new Error("Threaded WASM must import memory shared by the Rayon workers");
+      }
       return {
         enabled: true,
         toolchain: threadedToolchain,
