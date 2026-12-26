@@ -364,7 +364,6 @@ def create_output_html(
     import_map: dict[str, dict[str, str]],
     blob_manifest: dict[str, dict[str, str]],
     module_data_manifest: dict[str, str],
-    wasm_data_manifest: dict[str, str],
     worker_children_manifest: dict[str, list[str]],
     worker_wasm_deps_manifest: dict[str, list[str]],
     entry_module: str,
@@ -373,7 +372,6 @@ def create_output_html(
     import_map_json = json.dumps(import_map, ensure_ascii=False, separators=(",", ":"))
     blob_manifest_json = json.dumps(blob_manifest, ensure_ascii=False, separators=(",", ":"))
     module_data_manifest_json = json.dumps(module_data_manifest, ensure_ascii=False, separators=(",", ":"))
-    wasm_data_manifest_json = json.dumps(wasm_data_manifest, ensure_ascii=False, separators=(",", ":"))
     worker_children_manifest_json = json.dumps(worker_children_manifest, ensure_ascii=False, separators=(",", ":"))
     worker_wasm_deps_manifest_json = json.dumps(worker_wasm_deps_manifest, ensure_ascii=False, separators=(",", ":"))
 
@@ -392,7 +390,7 @@ def create_output_html(
 (() => {{
   const manifest = {blob_manifest_json};
   const moduleDataUrls = {module_data_manifest_json};
-  const wasmDataUrls = {wasm_data_manifest_json};
+  const wasmDataUrls = Object.create(null);
   const workerChildren = {worker_children_manifest_json};
   const workerWasmDeps = {worker_wasm_deps_manifest_json};
   const blobUrls = Object.create(null);
@@ -409,6 +407,10 @@ def create_output_html(
 
   for (const [assetPath, descriptor] of Object.entries(manifest)) {{
     try {{
+      // Workers need data URLs, but the manifest already embeds the WASM bytes.
+      if (assetPath.endsWith(".wasm")) {{
+        wasmDataUrls[assetPath] = "data:application/wasm;base64," + descriptor.b64;
+      }}
       const bytes = decodeBase64(descriptor.b64);
       const blob = new Blob([bytes], {{ type: descriptor.mime || "application/octet-stream" }});
       blobUrls[assetPath] = URL.createObjectURL(blob);
@@ -852,7 +854,6 @@ def main() -> int:
     )
 
     blob_manifest: dict[str, dict[str, str]] = {}
-    wasm_data_manifest: dict[str, str] = {}
     for path, asset in assets.items():
         if path in patched_js_assets:
             payload = patched_js_assets[path]
@@ -864,12 +865,10 @@ def main() -> int:
             "mime": mime,
             "b64": b64(payload),
         }
-        if path.endswith(".wasm"):
-            wasm_data_manifest[path] = data_uri("application/wasm", payload)
 
     for path in list(worker_wasm_deps_manifest.keys()):
         deps = worker_wasm_deps_manifest[path]
-        worker_wasm_deps_manifest[path] = [dep for dep in deps if dep in wasm_data_manifest]
+        worker_wasm_deps_manifest[path] = [dep for dep in deps if dep in blob_manifest]
 
     output_file = args.output or (project_root / "dist" / "web-singlefile" / "airqr-portable.html")
     output_file.parent.mkdir(parents=True, exist_ok=True)
@@ -885,7 +884,6 @@ def main() -> int:
         import_map={"imports": import_map_imports},
         blob_manifest=blob_manifest,
         module_data_manifest=module_data_manifest,
-        wasm_data_manifest=wasm_data_manifest,
         worker_children_manifest=worker_children_manifest,
         worker_wasm_deps_manifest=worker_wasm_deps_manifest,
         entry_module=module_id_by_path.get(entry_module, entry_module),
