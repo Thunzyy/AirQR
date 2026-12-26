@@ -70,24 +70,22 @@ def reconstruct_packets_by_chunk_from_chunk_states(
                 return None
             missing_ranges.append((start, end))
 
-        contiguous_count = max(last_contiguous + 1, 0)
-        missing_total = sum((end - start + 1) for start, end in missing_ranges)
-        highest_seen_index = contiguous_count - 1
-        if received_count > contiguous_count or missing_ranges:
-            highest_seen_index = max(
-                highest_seen_index,
-                (received_count + missing_total) - 1,
-            )
+        # Materialize only received IDs, even when a gap spans many frames.
+        missing_total = sum(end - start + 1 for start, end in missing_ranges)
+        stop = received_count + missing_total
+        if last_contiguous >= stop:
+            return None
 
-        if highest_seen_index < 0:
-            packets_by_chunk[chunk_id] = set()
-            if received_count != 0:
+        received: Set[int] = set()
+        cursor = 0
+        for start, end in sorted(missing_ranges):
+            if start < cursor or end >= stop:
                 return None
-            continue
-
-        received = set(range(highest_seen_index + 1))
-        for start, end in missing_ranges:
-            received.difference_update(range(start, end + 1))
+            if start - cursor > received_count - len(received):
+                return None
+            received.update(range(cursor, start))
+            cursor = end + 1
+        received.update(range(cursor, stop))
 
         if len(received) != received_count:
             return None
@@ -499,38 +497,26 @@ class ScanSessionState:
         from_index: int = 0,
     ) -> List[List[int]]:
         """Get missing ranges for a single chunk without acquiring lock."""
-        received = self._received_by_chunk.get(chunk_id)
-        if not received:
+        received = self._received_by_chunk.get(chunk_id, set())
+        contiguous_count = self._last_contiguous_by_chunk.get(chunk_id, -1) + 1
+        if len(received) == contiguous_count and from_index >= 0:
             return []
 
-        max_received = max(received)
-        ranges = []
-        start = None
-
-        for i in range(from_index, max_received + 1):
-            if i not in received:
-                if start is None:
-                    start = i
-            else:
-                if start is not None:
-                    ranges.append([start, i - 1])
-                    start = None
-
-        if start is not None:
-            ranges.append([start, max_received])
-
+        # Jump over holes instead of iterating through every missing frame.
+        cursor = from_index
+        ranges: List[List[int]] = []
+        for frame_id in sorted(received):
+            if frame_id < cursor:
+                continue
+            if cursor < frame_id:
+                ranges.append([cursor, frame_id - 1])
+            cursor = frame_id + 1
         return ranges
-
-    @staticmethod
-    def _append_range(ranges: List[List[int]], frame_id: int) -> None:
-        if ranges and ranges[-1][1] + 1 == frame_id:
-            ranges[-1][1] = frame_id
-            return
-        ranges.append([frame_id, frame_id])
 
     def _get_target_frame_summary_for_chunk_unlocked(
         self,
         chunk_id: int,
+        missing: List[List[int]],
     ) -> Optional[Dict[str, Any]]:
         """Return the minimum unseen frame IDs still useful for this chunk.
 
@@ -548,19 +534,27 @@ class ScanSessionState:
         received = self._received_by_chunk.get(chunk_id, set())
         remaining_to_threshold = max(0, expected_packets - len(received))
 
-        unseen_ranges: List[List[int]] = []
+        # Legacy gaps end at the last received frame. Clip them to the
+        # advertised frame count and include any unseen tail for decoding.
+        unseen_ranges = []
+        for start, end in missing:
+            if start >= total_packets:
+                break
+            unseen_ranges.append([start, min(end, total_packets - 1)])
+        next_frame = max(received, default=-1) + 1 if missing else len(received)
+        if next_frame < total_packets:
+            unseen_ranges.append([next_frame, total_packets - 1])
+
         target_ranges: List[List[int]] = []
         unseen_frame_count = 0
         target_frame_count = 0
-        if total_packets > 0:
-            for frame_id in range(total_packets):
-                if frame_id in received:
-                    continue
-                self._append_range(unseen_ranges, frame_id)
-                unseen_frame_count += 1
-                if target_frame_count < remaining_to_threshold:
-                    self._append_range(target_ranges, frame_id)
-                    target_frame_count += 1
+        for start, end in unseen_ranges:
+            length = end - start + 1
+            unseen_frame_count += length
+            if target_frame_count < remaining_to_threshold:
+                take = min(length, remaining_to_threshold - target_frame_count)
+                target_ranges.append([start, start + take - 1])
+                target_frame_count += take
 
         return {
             "targetFrameCount": target_frame_count,
@@ -580,14 +574,15 @@ class ScanSessionState:
             received = self._received_by_chunk.get(chunk_id, set())
             expected_packets = self._expected_packets_by_chunk.get(chunk_id)
             total_packets = self._reported_total_packets_by_chunk.get(chunk_id)
+            # Target frames always cover the whole chunk, even on partial resume.
+            missing = self._get_missing_ranges_for_chunk_unlocked(chunk_id, min(0, from_index))
             chunk_state = {
                 "chunkId": chunk_id,
                 "receivedCount": len(received),
                 "lastContiguous": self._last_contiguous_by_chunk.get(chunk_id, -1),
-                "missing": self._get_missing_ranges_for_chunk_unlocked(
-                    chunk_id,
-                    from_index,
-                ),
+                "missing": missing if from_index <= 0 else [
+                    [max(start, from_index), end] for start, end in missing if end >= from_index
+                ],
             }
             if expected_packets is not None:
                 chunk_state["expectedPackets"] = expected_packets
@@ -595,7 +590,8 @@ class ScanSessionState:
                 chunk_state["totalPackets"] = total_packets
                 chunk_state["totalPacketsExact"] = True
             target_frame_summary = self._get_target_frame_summary_for_chunk_unlocked(
-                chunk_id
+                chunk_id,
+                missing if from_index >= 0 else self._get_missing_ranges_for_chunk_unlocked(chunk_id),
             )
             if target_frame_summary is not None:
                 chunk_state.update(target_frame_summary)
