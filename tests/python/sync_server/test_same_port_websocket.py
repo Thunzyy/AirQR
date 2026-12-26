@@ -130,6 +130,7 @@ def same_port_sync_server(tmp_path: Path) -> dict[str, Any]:
     yield {
         "port": port,
         "server": server,
+        "ws_hub": context.ws_hub,
     }
 
     server.shutdown()
@@ -159,6 +160,24 @@ async def test_events_websocket_can_share_the_http_port(same_port_sync_server: d
 
         assert message["type"] == "welcome"
         assert "clientId" in message
+
+
+@pytest.mark.asyncio
+@pytest.mark.skipif(websockets is None, reason="websockets dependency not available")
+async def test_same_port_broadcasts_keep_submission_order(same_port_sync_server: dict[str, Any]) -> None:
+    url = f"ws://127.0.0.1:{same_port_sync_server['port']}/api/v1/ws/events"
+    hub = same_port_sync_server["ws_hub"]
+    async with websockets.connect(url) as websocket:
+        await websocket.send(json.dumps({"type": "hello", "protocol": "airqr-events", "version": 1}))
+        assert json.loads(await asyncio.wait_for(websocket.recv(), 3))["type"] == "welcome"
+
+        # Publish a burst without waiting for individual writes, as the scanner does.
+        for sequence in range(64):
+            hub.broadcast_threadsafe("scan-progress", {"receivedCount": sequence})
+
+        for sequence in range(64):
+            event = json.loads(await asyncio.wait_for(websocket.recv(), 3))
+            assert event == {"type": "scan-progress", "payload": {"receivedCount": sequence}}
 
 
 @pytest.mark.asyncio
