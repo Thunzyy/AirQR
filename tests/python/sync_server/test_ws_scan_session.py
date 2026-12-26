@@ -406,3 +406,45 @@ class TestChunkStateReconstruction:
                 }
             ]
         ) == {2: {0, 2}}
+
+    def test_round_trips_wide_gaps_without_expanding_missing_ids(self, monkeypatch) -> None:
+        state = ScanSessionState("sparse")
+        state.observe_chunk_transport_metadata(0, expected_packets=6, total_packets=60_000)
+        for packet in [0, 3, 50_000]:
+            state.record_packet(packet)
+
+        def bounded_range(*args):
+            ids = range(*args)
+            assert len(ids) <= 3, "missing IDs should stay compressed"
+            return ids
+
+        monkeypatch.setattr("sync_server.ws_scan_session.range", bounded_range, raising=False)
+        chunk = state.get_chunk_states()[0]
+        assert chunk["missing"] == [[1, 2], [4, 49_999]]
+        assert chunk["unseenFrameRanges"] == [[1, 2], [4, 49_999], [50_001, 59_999]]
+        assert chunk["unseenFrameCount"] == 59_997
+        assert chunk["targetFrameRanges"] == [[1, 2], [4, 4]]
+        assert chunk["targetFrameCount"] == 3
+        chunk["missing"].reverse()
+        assert reconstruct_packets_by_chunk_from_chunk_states([chunk]) == {0: {0, 3, 50_000}}
+
+    @pytest.mark.parametrize("missing", [[[1, 3], [3, 4]], [[1, 2], [7, 8]]])
+    def test_rejects_overlapping_or_out_of_bounds_gaps(self, missing) -> None:
+        chunk = {"chunkId": 0, "receivedCount": 2, "missing": missing}
+        assert reconstruct_packets_by_chunk_from_chunk_states([chunk]) is None
+
+    def test_resume_offset_and_total_bound_different_ranges(self) -> None:
+        state = ScanSessionState("offset")
+        state.observe_chunk_transport_metadata(0, expected_packets=5, total_packets=6)
+        for packet in [0, 1, 2]:
+            state.record_packet(packet)
+        chunk = state.get_chunk_states(from_index=5)[0]
+        assert chunk["missing"] == []
+        assert chunk["unseenFrameRanges"] == [[3, 5]]
+        assert chunk["targetFrameRanges"] == [[3, 4]]
+
+        state.record_packet(9)
+        chunk = state.get_chunk_states(from_index=5)[0]
+        assert chunk["missing"] == [[5, 8]]
+        assert chunk["unseenFrameRanges"] == [[3, 5]]
+        assert chunk["targetFrameRanges"] == [[3, 3]]

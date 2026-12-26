@@ -69,6 +69,7 @@ describe("GifDecoder Component", () => {
 
     if (fileInput) {
       fireEvent.change(fileInput, { target: { files: [file] } });
+      expect(URL.createObjectURL).not.toHaveBeenCalled();
     }
   });
 });

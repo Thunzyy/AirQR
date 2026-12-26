@@ -2179,7 +2179,8 @@ def _build_canonical_scan_session_state(
     session_meta.setdefault("totalPackets", session.reported_total_packets)
     session_meta.setdefault("totalPacketsExact", session.total_packets_exact)
     session_meta.setdefault("totalChunks", session.total_chunks)
-    session_meta.setdefault("chunkStates", session.get_chunk_states())
+    if "chunkStates" not in session_meta:
+        session_meta["chunkStates"] = session.get_chunk_states()
     session_meta.setdefault("filename", session.filename)
     return build_scan_session_state(
         session.session_id,

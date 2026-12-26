@@ -719,7 +719,7 @@ impl StreamingDecoder {
                 const MAX_DECOMPRESSED_SIZE: usize = 256 * 1024 * 1024; // 256 MB
 
                 let decompression_result: std::io::Result<Vec<u8>> = match compression_flag {
-                    0 => Ok(compressed_data.to_vec()),
+                    0 => Ok(result),
                     1 => {
                         #[cfg(all(feature = "zstd", not(target_arch = "wasm32")))]
                         {
@@ -773,42 +773,11 @@ impl StreamingDecoder {
 
                 match decompression_result {
                     Ok(decompressed) => {
-                        // Parse metadata: [FilenameLen(4b)][Filename][ChunkData]
-                        if decompressed.len() < 4 {
-                            return StreamDecodeResult::Error(
-                                CoreDecodeError::PayloadTooShortForMetadata.to_string(),
-                            );
-                        }
-
-                        let name_len =
-                            match read_u32_be(&decompressed, 0..4, "metadata filename length") {
-                                Ok(value) => value as usize,
+                        let (filename, chunk_data) =
+                            match crate::extract_file(decompressed, compression_flag) {
+                                Ok(file) => file,
                                 Err(err) => return StreamDecodeResult::Error(err.to_string()),
                             };
-                        if name_len > 1024 {
-                            return StreamDecodeResult::Error(
-                                CoreDecodeError::FilenameTooLong.to_string(),
-                            );
-                        }
-                        let total_header = match 4usize.checked_add(name_len) {
-                            Some(v) => v,
-                            None => {
-                                return StreamDecodeResult::Error(
-                                    CoreDecodeError::InvalidMetadataLength.to_string(),
-                                )
-                            }
-                        };
-                        if decompressed.len() < total_header {
-                            return StreamDecodeResult::Error(
-                                CoreDecodeError::PayloadTooShortForFilename.to_string(),
-                            );
-                        }
-
-                        let filename_bytes = &decompressed[4..total_header];
-                        let filename = crate::filename::repair_mojibake_filename(
-                            &String::from_utf8_lossy(filename_bytes),
-                        );
-                        let chunk_data = decompressed[total_header..].to_vec();
 
                         // Store filename (from any chunk, they should all match)
                         if self.filename.is_none() {

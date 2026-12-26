@@ -907,6 +907,36 @@ impl AirqrEncoder {
     }
 }
 
+/// Strip the metadata in place. Raw RaptorQ output still has the flag byte,
+/// while a decompressor returns a buffer beginning at the filename length.
+fn extract_file(
+    mut payload: Vec<u8>,
+    compression_flag: u8,
+) -> Result<(String, Vec<u8>), CoreDecodeError> {
+    let start = usize::from(compression_flag == 0);
+    let name_start = start + 4;
+    if payload.len() < name_start {
+        return Err(CoreDecodeError::PayloadTooShortForMetadata);
+    }
+    let name_len = read_u32_be(&payload, start..name_start, "metadata filename length")? as usize;
+    if name_len > 1024 {
+        return Err(CoreDecodeError::FilenameTooLong);
+    }
+    let end = name_start
+        .checked_add(name_len)
+        .ok_or(CoreDecodeError::InvalidMetadataLength)?;
+    let name_bytes = payload
+        .get(name_start..end)
+        .ok_or(CoreDecodeError::PayloadTooShortForFilename)?;
+    let name = filename::repair_mojibake_filename(&String::from_utf8_lossy(name_bytes));
+    payload.drain(..end);
+    // read_to_end can overallocate. Streaming keeps every chunk until assembly.
+    if compression_flag != 0 {
+        payload.shrink_to_fit();
+    }
+    Ok((name, payload))
+}
+
 pub enum DecodeResult {
     Progress {
         percent: f32,
@@ -1056,7 +1086,7 @@ impl AirqrDecoder {
                     const MAX_DECOMPRESSED_SIZE: usize = 256 * 1024 * 1024; // 256 MB
 
                     let decompression_result: std::io::Result<Vec<u8>> = match compression_flag {
-                        0 => Ok(compressed_data.to_vec()),
+                        0 => Ok(result),
                         1 => {
                             #[cfg(feature = "zstd")]
                             {
@@ -1110,44 +1140,11 @@ impl AirqrDecoder {
 
                     match decompression_result {
                         Ok(decompressed) => {
-                            // Parse Payload: [NameLen(4b)][NameBytes][FileData]
-                            if decompressed.len() < 4 {
-                                return DecodeResult::Error(
-                                    CoreDecodeError::PayloadTooShortForMetadata.to_string(),
-                                );
-                            }
-                            let name_len = match read_u32_be(
-                                &decompressed,
-                                0..4,
-                                "metadata filename length",
-                            ) {
-                                Ok(value) => value as usize,
-                                Err(err) => return DecodeResult::Error(err.to_string()),
-                            };
-                            if name_len > 1024 {
-                                return DecodeResult::Error(
-                                    CoreDecodeError::FilenameTooLong.to_string(),
-                                );
-                            }
-                            let total_header = match 4usize.checked_add(name_len) {
-                                Some(v) => v,
-                                None => {
-                                    return DecodeResult::Error(
-                                        CoreDecodeError::InvalidMetadataLength.to_string(),
-                                    )
-                                }
-                            };
-                            if decompressed.len() < total_header {
-                                return DecodeResult::Error(
-                                    CoreDecodeError::PayloadTooShortForFilename.to_string(),
-                                );
-                            }
-
-                            let filename_bytes = &decompressed[4..total_header];
-                            let filename = crate::filename::repair_mojibake_filename(
-                                &String::from_utf8_lossy(filename_bytes),
-                            );
-                            let file_data = decompressed[total_header..].to_vec();
+                            let (filename, file_data) =
+                                match extract_file(decompressed, compression_flag) {
+                                    Ok(file) => file,
+                                    Err(err) => return DecodeResult::Error(err.to_string()),
+                                };
                             let duration = Duration::from_secs(0); // self.start_time.unwrap_or_else(Instant::now).elapsed();
 
                             DecodeResult::Completed {
@@ -1242,6 +1239,66 @@ mod tests {
     // ============================================
     // AirqrDecoder Tests
     // ============================================
+
+    #[test]
+    fn extract_file_reuses_raw_buffer_and_handles_decompressed_bytes() {
+        for flag in [0, 1, 2] {
+            let mut payload = if flag == 0 { vec![0] } else { vec![] };
+            payload.extend_from_slice(&[0, 0, 0, 2, b'x', b'y', 0, 255, 7]);
+            let allocation = payload.as_ptr();
+            let (filename, bytes) = extract_file(payload, flag).unwrap();
+            assert_eq!(filename, "xy");
+            assert_eq!(bytes, [0, 255, 7]);
+            if flag == 0 {
+                assert_eq!(bytes.as_ptr(), allocation);
+            }
+        }
+    }
+
+    #[test]
+    fn extract_file_rejects_malformed_metadata_with_or_without_flag() {
+        for flag in [0, 2] {
+            let extract = |bytes: &[u8]| {
+                let mut payload = if flag == 0 { vec![0] } else { vec![] };
+                payload.extend_from_slice(bytes);
+                extract_file(payload, flag)
+            };
+            assert_eq!(
+                extract(&[0; 3]),
+                Err(CoreDecodeError::PayloadTooShortForMetadata)
+            );
+            assert_eq!(
+                extract(&[0, 0, 4, 1]),
+                Err(CoreDecodeError::FilenameTooLong)
+            );
+            assert_eq!(
+                extract(&[0, 0, 0, 1]),
+                Err(CoreDecodeError::PayloadTooShortForFilename)
+            );
+        }
+    }
+
+    #[test]
+    fn decoder_extracts_deflated_file_without_skipping_metadata() {
+        use flate2::write::DeflateEncoder;
+        use std::io::Write;
+
+        let mut encoder = DeflateEncoder::new(vec![2], flate2::Compression::fast());
+        encoder.write_all(b"\0\0\0\x01xdata").unwrap();
+        let compressed = encoder.finish().unwrap();
+        let mut packet = (compressed.len() as u32).to_be_bytes().to_vec();
+        packet.extend_from_slice(&64u16.to_be_bytes());
+        packet.extend_from_slice(&0u32.to_be_bytes());
+        packet.extend_from_slice(&compressed);
+        packet.resize(10 + 64, 0);
+        match AirqrDecoder::new().add_chunk(&packet) {
+            DecodeResult::Completed { filename, data, .. } => {
+                assert_eq!(filename, "x");
+                assert_eq!(data, b"data");
+            }
+            _ => panic!("expected one complete deflated file"),
+        }
+    }
 
     #[test]
     fn test_decoder_new() {
