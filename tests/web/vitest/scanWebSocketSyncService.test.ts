@@ -109,6 +109,13 @@ function getBinaryFrames(socket: MockWebSocket): ArrayBuffer[] {
   );
 }
 
+function getPacketCoordinates(socket: MockWebSocket): number[][] {
+  return getBinaryFrames(socket).map((frame) => {
+    const { chunkId, packetIndex } = parseBinaryFrame(frame);
+    return [chunkId, packetIndex];
+  });
+}
+
 async function acknowledgeBinaryFrames(
   socket: MockWebSocket,
   count: number,
@@ -875,6 +882,91 @@ describe('scanWebSocketSyncService', () => {
         return `${parsed.chunkId}:${parsed.packetIndex}`;
       })
     ).toEqual(['0:1', '1:2', '1:3']);
+  });
+
+  it('preserves the resume bound and outbox ACKs across unordered, overlapping gaps', async () => {
+    const { getScanWebSocketSyncService } = await import('@web/services/scanWebSocketSyncService');
+    const service = getScanWebSocketSyncService();
+    const sessionId = 'scan-overlapping-gaps';
+    const config = {
+      enabled: true, url: 'https://sync.example.com', apiKey: '', username: '', password: '',
+      syncScanned: true, syncGenerated: true, autoSyncHistory: true,
+    };
+    for (const [chunkId, indexes] of [
+      [1, [0]],
+      [0, [11, 6, 4, 10, 1, 8, 2, 7, 9, 0xffffffff]],
+    ] as const) {
+      for (const packetIndex of indexes) {
+        service.queuePacket(new Uint8Array([1]), { sessionId, isStreaming: true, chunkId, packetIndex }, config);
+      }
+    }
+
+    const first = MockWebSocket.getLastInstance()!;
+    triggerReadyScanSocket(first);
+    expect(getBinaryFrames(first)).toHaveLength(11);
+    first.triggerClose({ code: 1006, wasClean: false });
+    await vi.advanceTimersByTimeAsync(500);
+
+    const resumed = MockWebSocket.getLastInstance()!;
+    expect(resumed).not.toBe(first);
+    resumed.triggerOpen();
+    resumed.triggerJsonMessage({ type: 'welcome', packetAck: true });
+    resumed.triggerJsonMessage({ type: 'producerClaimed' });
+    resumed.triggerJsonMessage({ type: 'metaAck' });
+    resumed.triggerJsonMessage({
+      type: 'resumeState',
+      chunkStates: [{
+        chunkId: 0,
+        lastContiguous: 1,
+        receivedCount: 2,
+        // Nine reported positions including overlaps put the known bound at 10.
+        missing: [[8, 8], [4, 4], [2, 6], [3, 3], [1, 1], [-1, 999], [9, 8]],
+      }],
+    });
+    expect(getPacketCoordinates(resumed)).toEqual([
+      [0, 2], [0, 4], [0, 6], [0, 8], [0, 11], [0, 0xffffffff], [1, 0],
+    ]);
+    expect(scanSessionDBMocks.deletePendingScanPacketOutboxRecord.mock.calls).toEqual([
+      [sessionId, 0, 10], [sessionId, 0, 1], [sessionId, 0, 7], [sessionId, 0, 9],
+    ]);
+    expect(service.getDebugSnapshot(sessionId)).toMatchObject({
+      bufferedPackets: 7,
+      recentEvents: expect.arrayContaining([expect.objectContaining({
+        type: 'resume-queue-rebuilt',
+        details: {
+          replayPackets: 7,
+          chunkStates: 1,
+          prunedAckedPackets: 4,
+          missingReplayPackets: 4,
+          unsentTailPackets: 3,
+        },
+      })]),
+    });
+  });
+
+  it('replays the entire legacy tail once, including sparse packets outside missing ranges', async () => {
+    const { getScanWebSocketSyncService } = await import('@web/services/scanWebSocketSyncService');
+    const service = getScanWebSocketSyncService();
+    const sessionId = 'scan-legacy-sparse';
+    const config = {
+      enabled: true, url: 'https://sync.example.com', apiKey: '', username: '', password: '',
+      syncScanned: true, syncGenerated: true, autoSyncHistory: true,
+    };
+    for (const [chunkId, packetIndex] of [[0, 0xffffffff], [1, 2], [0, 1], [0, 2], [1, 0]]) {
+      service.queuePacket(new Uint8Array([1]), { sessionId, isStreaming: true, chunkId, packetIndex }, config);
+    }
+    const socket = MockWebSocket.getLastInstance()!;
+    socket.triggerOpen();
+    socket.triggerJsonMessage({ type: 'welcome', packetAck: true });
+    socket.triggerJsonMessage({ type: 'producerClaimed' });
+    socket.triggerJsonMessage({ type: 'metaAck' });
+    socket.triggerJsonMessage({
+      type: 'resumeState', lastContiguous: 1, missing: [[1, 2], [0, 100000]],
+    });
+    expect(getPacketCoordinates(socket)).toEqual([[1, 2], [0, 2], [0, 0xffffffff]]);
+    expect(scanSessionDBMocks.deletePendingScanPacketOutboxRecord.mock.calls).toEqual([
+      [sessionId, 0, 1], [sessionId, 1, 0],
+    ]);
   });
 
   it('drops replay packets for chunks that already reached their target frame count', async () => {

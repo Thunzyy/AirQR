@@ -84,10 +84,9 @@ type SessionState =
 type ResumeRange = [number, number];
 
 interface ResumeChunkState {
-  chunkId: number;
   lastContiguous: number;
+  maxKnownPacketIndex: number;
   missing: ResumeRange[];
-  receivedCount: number;
   targetFrameCount?: number;
 }
 
@@ -1369,7 +1368,7 @@ class ScanSessionTransport {
       let missingReplayPackets = 0;
       let unsentTailPackets = 0;
 
-      for (const [packetKey, packet] of Array.from(this.packetStore.entries())) {
+      for (const [packetKey, packet] of this.packetStore) {
         const chunkState = chunkStates.get(packet.chunkId);
         if (!chunkState) {
           replayPackets.push(packet);
@@ -1377,33 +1376,19 @@ class ScanSessionTransport {
           continue;
         }
 
-        if (chunkState.targetFrameCount === 0) {
+        if (chunkState.targetFrameCount === 0 || packet.packetIndex <= chunkState.lastContiguous) {
           this.forgetAcknowledgedPacket(packetKey, packet);
           prunedAckedPackets += 1;
-          continue;
-        }
-
-        const maxKnownPacketIndex = getResumeChunkMaxKnownPacketIndex(chunkState);
-        if (packet.packetIndex <= chunkState.lastContiguous) {
+        } else if (packet.packetIndex > chunkState.maxKnownPacketIndex) {
+          replayPackets.push(packet);
+          unsentTailPackets += 1;
+        } else if (isPacketIndexInResumeRanges(packet.packetIndex, chunkState.missing)) {
+          replayPackets.push(packet);
+          missingReplayPackets += 1;
+        } else {
           this.forgetAcknowledgedPacket(packetKey, packet);
           prunedAckedPackets += 1;
-          continue;
         }
-
-        if (packet.packetIndex <= maxKnownPacketIndex) {
-          if (isPacketIndexInResumeRanges(packet.packetIndex, chunkState.missing)) {
-            replayPackets.push(packet);
-            missingReplayPackets += 1;
-            continue;
-          }
-
-          this.forgetAcknowledgedPacket(packetKey, packet);
-          prunedAckedPackets += 1;
-          continue;
-        }
-
-        replayPackets.push(packet);
-        unsentTailPackets += 1;
       }
 
       replayPackets
@@ -1427,39 +1412,23 @@ class ScanSessionTransport {
     }
 
     const lastContiguous = parseInteger(message.lastContiguous, -1);
-    const missingRanges = normalizeMissingRanges(message.missing);
-    const replayPacketKeys = new Set<string>();
-
-    for (const [packetKey, packet] of Array.from(this.packetStore.entries())) {
+    // Legacy resume replays every stored packet after the prefix, including all gaps.
+    const replayPackets: PendingPacket[] = [];
+    for (const [packetKey, packet] of this.packetStore) {
       if (packet.packetIndex <= lastContiguous) {
         this.forgetAcknowledgedPacket(packetKey, packet);
+      } else {
+        replayPackets.push(packet);
       }
     }
 
-    for (const [packetKey, packet] of this.packetStore.entries()) {
-      if (packet.packetIndex > lastContiguous) {
-        replayPacketKeys.add(packetKey);
-      }
-    }
-
-    for (const [start, end] of missingRanges) {
-      for (let packetIndex = start; packetIndex <= end; packetIndex += 1) {
-        const packetKey = buildPacketKey(0, packetIndex);
-        if (this.packetStore.has(packetKey)) {
-          replayPacketKeys.add(packetKey);
-        }
-      }
-    }
-
-    Array.from(replayPacketKeys)
-      .map((packetKey) => this.packetStore.get(packetKey))
-      .filter((packet): packet is PendingPacket => Boolean(packet))
+    replayPackets
       .sort((left, right) => left.packetIndex - right.packetIndex)
       .forEach((packet) => {
         this.enqueuePacketKey(packet.packetKey);
       });
     this.recordDebugEvent('resume-queue-rebuilt', {
-      replayPackets: replayPacketKeys.size,
+      replayPackets: replayPackets.length,
       chunkStates: 0,
     });
   }
@@ -1786,24 +1755,41 @@ function parseInteger(value: WireValue | undefined, fallback: number): number {
   return parsed !== undefined ? parsed : fallback;
 }
 
-function normalizeMissingRanges(value: WireValue | undefined): ResumeRange[] {
+function indexMissingRanges(value: WireValue | undefined) {
+  const ranges: ResumeRange[] = [];
+  let count = 0;
   if (!isWireArray(value)) {
-    return [];
+    return { ranges, count };
   }
-  return value
-    .map((entry) => {
-      if (!isWireArray(entry) || entry.length < 2) {
-        return null;
-      }
-      const start = parseInteger(entry[0], -1);
-      const end = parseInteger(entry[1], -1);
-      if (start < 0 || end < start) {
-        return null;
-      }
-      const range: ResumeRange = [start, end];
-      return range;
-    })
-    .filter((entry): entry is ResumeRange => entry !== null);
+
+  for (const entry of value) {
+    if (!isWireArray(entry) || entry.length < 2) {
+      continue;
+    }
+    const start = parseInteger(entry[0], -1);
+    const end = parseInteger(entry[1], -1);
+    if (start < 0 || end < start) {
+      continue;
+    }
+    // Preserve the reported lengths for the inferred bound, even for overlapping gaps.
+    count += end - start + 1;
+    ranges.push([start, end]);
+  }
+
+  if (ranges.length < 2) {
+    return { ranges, count };
+  }
+  ranges.sort((left, right) => left[0] - right[0]);
+  const merged: ResumeRange[] = [];
+  for (const range of ranges) {
+    const previous = merged.at(-1);
+    if (previous && range[0] <= previous[1]) {
+      previous[1] = Math.max(previous[1], range[1]);
+    } else {
+      merged.push(range);
+    }
+  }
+  return { ranges: merged, count };
 }
 
 function normalizeChunkStates(value: WireValue | undefined): Map<number, ResumeChunkState> {
@@ -1822,11 +1808,13 @@ function normalizeChunkStates(value: WireValue | undefined): Map<number, ResumeC
       return;
     }
     const targetFrameCount = parseInteger(entry.targetFrameCount, -1);
+    const lastContiguous = parseInteger(entry.lastContiguous, -1);
+    const receivedCount = parseInteger(entry.receivedCount, 0);
+    const { ranges, count } = indexMissingRanges(entry.missing);
     const chunkState: ResumeChunkState = {
-      chunkId,
-      lastContiguous: parseInteger(entry.lastContiguous, -1),
-      missing: normalizeMissingRanges(entry.missing),
-      receivedCount: parseInteger(entry.receivedCount, 0),
+      lastContiguous,
+      maxKnownPacketIndex: Math.max(lastContiguous, receivedCount + count - 1),
+      missing: ranges,
     };
     if (targetFrameCount >= 0) {
       chunkState.targetFrameCount = targetFrameCount;
@@ -1839,16 +1827,20 @@ function normalizeChunkStates(value: WireValue | undefined): Map<number, ResumeC
 }
 
 function isPacketIndexInResumeRanges(packetIndex: number, ranges: ResumeRange[]): boolean {
-  return ranges.some(([start, end]) => packetIndex >= start && packetIndex <= end);
-}
-
-function getResumeChunkMaxKnownPacketIndex(chunkState: ResumeChunkState): number {
-  const missingPacketCount = chunkState.missing.reduce(
-    (count, [start, end]) => count + Math.max(0, end - start + 1),
-    0
-  );
-  const inferredMaxKnownPacketIndex = chunkState.receivedCount + missingPacketCount - 1;
-  return Math.max(chunkState.lastContiguous, inferredMaxKnownPacketIndex);
+  let low = 0;
+  let high = ranges.length - 1;
+  while (low <= high) {
+    const mid = Math.floor((low + high) / 2);
+    const [start, end] = ranges[mid];
+    if (packetIndex < start) {
+      high = mid - 1;
+    } else if (packetIndex > end) {
+      low = mid + 1;
+    } else {
+      return true;
+    }
+  }
+  return false;
 }
 
 function normalizeWindowSize(value: WireValue | undefined): number {
