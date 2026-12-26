@@ -14,6 +14,8 @@ export default defineConfig({
   resolve: {
     alias: [
       { find: "@web", replacement: webSrc },
+      { find: "react", replacement: resolve(__dirname, "node_modules/react") },
+      { find: "react-dom", replacement: resolve(__dirname, "node_modules/react-dom") },
       { find: "./lazyTabs", replacement: eagerLazyTabs },
       { find: "./lazyTabs.ts", replacement: eagerLazyTabs },
       {
