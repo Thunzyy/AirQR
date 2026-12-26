@@ -356,20 +356,52 @@ export interface BulkDownloadArchiveSource {
   data: Uint8Array;
 }
 
+// Match the non-Unicode /i pattern in getVersionedHistoryTitle. It uppercases
+// one UTF-16 unit at a time, excluding expansions and non-ASCII to ASCII folds.
+const versionKey = (name: string): string => {
+  if (!/[\u0080-\uffff]/.test(name)) return name.toUpperCase();
+  return name.replace(/[a-z\u0080-\uffff]/g, (unit) => {
+    const upper = unit.toUpperCase();
+    if (upper.length !== 1 || (unit.charCodeAt(0) >= 128 && upper.charCodeAt(0) < 128)) {
+      return unit;
+    }
+    return upper;
+  });
+};
+
 export const buildBulkDownloadArchiveEntries = (sources: BulkDownloadArchiveSource[]) => {
   // No prototype, so a title like "__proto__" stays a plain entry.
   const entries: Record<string, Uint8Array> = Object.create(null);
-  const usedNames: Array<Pick<HistoryItem, 'title'>> = [];
+  const usedNames = new Set<string>();
+  const maxVersions = new Map<string, number>();
 
   for (const source of sources) {
     // Archive entries must stay flat: drop any folder part of the title.
     const lastSegment = source.title.split(/[\\/]/).pop()?.trim() ?? '';
     const baseName = lastSegment === '' || /^\.+$/.test(lastSegment) ? 'file' : lastSegment;
-    const name = getVersionedHistoryTitle(
-      usedNames,
-      resolveHistoryDownloadFilename(baseName, source.mimeType)
-    );
-    usedNames.push({ title: name });
+    const desired = resolveHistoryDownloadFilename(baseName, source.mimeType);
+    const lastDot = desired.lastIndexOf('.');
+    const stem = lastDot > 0 ? desired.slice(0, lastDot) : desired;
+    const extension = desired.slice(stem.length);
+
+    let name = desired;
+    if (usedNames.has(desired.toLowerCase())) {
+      const key = versionKey(desired);
+      const next = (maxVersions.get(key) ?? 1) + 1;
+      name = `${stem} (${next})${extension}`;
+      maxVersions.set(key, next);
+    } else {
+      // An explicit version raises its parent's maximum without reserving the parent.
+      const suffix = / \((\d+)\)$/.exec(stem);
+      if (suffix) {
+        const version = Number(suffix[1]);
+        const key = versionKey(stem.slice(0, suffix.index) + extension);
+        if (Number.isFinite(version) && version > (maxVersions.get(key) ?? 1)) {
+          maxVersions.set(key, version);
+        }
+      }
+    }
+    usedNames.add(name.toLowerCase());
     entries[name] = source.data;
   }
 
