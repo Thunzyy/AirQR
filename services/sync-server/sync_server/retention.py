@@ -23,6 +23,7 @@ class RetentionSweepResult:
 
 HISTORY_RETENTION_MIN_DAYS = 1
 HISTORY_RETENTION_MAX_DAYS = 3650
+HISTORY_RETENTION_BATCH_SIZE = 256
 
 
 def _is_valid_history_days(value: Any) -> bool:
@@ -95,6 +96,8 @@ def apply_retention(
         )
 
     history_cutoff = current_time - timedelta(days=max(retention_history_days, 0))
+    delete_batch = getattr(storage, "delete_history_batch", None)
+    batch: list[tuple[str, str, str]] = []
     for item in storage.list_history_items():
         history_id = _history_id(item)
         if not history_id:
@@ -104,8 +107,19 @@ def apply_retention(
         if timestamp is None or timestamp >= history_cutoff:
             continue
 
-        if storage.delete_history_item(history_id):
-            deleted_history_items += 1
+        if delete_batch is None:
+            if storage.delete_history_item(history_id):
+                deleted_history_items += 1
+            continue
+
+        # Keep both raw timestamps because createdAt is the fallback for an empty updatedAt.
+        batch.append((history_id, item["updatedAt"], item["createdAt"]))
+        if len(batch) == HISTORY_RETENTION_BATCH_SIZE:
+            deleted_history_items += delete_batch(batch)
+            batch = []
+
+    if batch:
+        deleted_history_items += delete_batch(batch)
 
     return RetentionSweepResult(
         deleted_incomplete_sessions=deleted_incomplete_sessions,

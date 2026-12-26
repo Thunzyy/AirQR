@@ -137,6 +137,20 @@ class SqliteStorage:
             )
             return cursor.rowcount > 0
 
+    def delete_history_batch(self, batch: list[tuple[str, str, str]]) -> int:
+        """Soft-delete only items whose timestamps still match the retention scan."""
+        now = utc_now()
+        with self.db.connection() as conn:
+            cursor = conn.executemany(
+                """
+                UPDATE history_items
+                SET deleted_at = ?
+                WHERE id = ? AND updated_at = ? AND created_at = ? AND deleted_at IS NULL
+                """,
+                ((now, *snapshot) for snapshot in batch),
+            )
+            return cursor.rowcount
+
     def _row_to_history_item(self, row) -> Dict[str, Any]:
         """Convert database row to history item dict."""
         # Deserialize chunkMinFrames from JSON string
