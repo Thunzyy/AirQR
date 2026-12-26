@@ -2,9 +2,9 @@ const DEV_SERVICE_WORKER_RELOAD_KEY = 'airqr:service-worker-cleanup-reload';
 
 const LOOPBACK_HOSTNAMES = new Set(['localhost', '127.0.0.1', '[::1]']);
 
-type BrowserLocationLike = Pick<Location, 'hostname' | 'port'>;
+const AIRQR_CACHE = /^airqr-v\d+(?:-[a-f0-9]+)?$/;
 
-type ServiceWorkerRegistrationLike = Pick<ServiceWorkerRegistration, 'unregister'>;
+type BrowserLocationLike = Pick<Location, 'hostname' | 'port'>;
 
 type ServiceWorkerContainerLike = Pick<ServiceWorkerContainer, 'controller' | 'getRegistrations'>;
 
@@ -53,33 +53,25 @@ export function shouldDisableServiceWorkerForLocation(
   return (
     isLoopbackHostname(location.hostname) ||
     isIpLiteralHostname(location.hostname) ||
+    location.port === '4173' ||
     location.port === '5173'
   );
 }
 
-async function unregisterAllServiceWorkers(
-  registrations: readonly ServiceWorkerRegistrationLike[],
-): Promise<boolean> {
-  const unregisterResults = await Promise.all(
-    registrations.map(async (registration) => {
-      try {
-        return await registration.unregister();
-      } catch {
-        return false;
-      }
-    }),
-  );
-
-  return unregisterResults.some(Boolean);
+function isAirQrRegistration(registration: ServiceWorkerRegistration): boolean {
+  if (registration.scope !== location.origin + '/') return false;
+  const workers = [registration.active, registration.waiting, registration.installing];
+  return workers.some(Boolean) &&
+    workers.every(worker => !worker || worker.scriptURL === location.origin + '/sw.js');
 }
 
-async function clearAllCaches(cacheStorage?: CacheStorageLike): Promise<boolean> {
+async function clearAirQrCaches(cacheStorage?: CacheStorageLike): Promise<boolean> {
   if (!cacheStorage) {
     return false;
   }
 
   try {
-    const keys = await cacheStorage.keys();
+    const keys = (await cacheStorage.keys()).filter(key => AIRQR_CACHE.test(key));
     if (keys.length === 0) {
       return false;
     }
@@ -111,15 +103,16 @@ export async function cleanupServiceWorkers({
 
   try {
     const registrations = await serviceWorker.getRegistrations();
-    didUnregisterAny = await unregisterAllServiceWorkers(registrations);
+    const registration = registrations.find(isAirQrRegistration);
+    if (registration) didUnregisterAny = await registration.unregister();
   } catch {
     didUnregisterAny = false;
   }
 
-  didDeleteAnyCache = await clearAllCaches(cacheStorage);
+  didDeleteAnyCache = await clearAirQrCaches(cacheStorage);
 
   const didChangeAnything = didUnregisterAny || didDeleteAnyCache;
-  const hasController = serviceWorker.controller != null;
+  const hasController = serviceWorker.controller?.scriptURL === location.origin + '/sw.js';
   const hasReloadGuard =
     sessionStorage?.getItem(DEV_SERVICE_WORKER_RELOAD_KEY) === '1';
 
