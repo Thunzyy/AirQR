@@ -63,6 +63,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: airqr-macos
+          compression-level: 0
           path: |
             apps/flutter/build/macos/package/AirQR-macos-universal.zip
             apps/flutter/macos-launch.log
