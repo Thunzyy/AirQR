@@ -6,6 +6,7 @@ import logging
 import socket
 import ssl
 import threading
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from typing import Any, Optional
 from urllib.parse import urlparse
@@ -50,10 +51,11 @@ class AsyncServerConnectionAdapter:
     def __init__(
         self,
         connection: ServerConnection,
+        writer: ThreadPoolExecutor,
         request_headers: Optional[dict[str, str]] = None,
     ) -> None:
         self._connection = connection
-        self._send_lock = threading.Lock()
+        self._writer = writer
         self.request_headers = request_headers or {}
 
     @property
@@ -61,18 +63,10 @@ class AsyncServerConnectionAdapter:
         return self._connection.state.name == "CLOSED"
 
     async def send(self, message: Any) -> None:
-        def _send() -> None:
-            with self._send_lock:
-                self._connection.send(message)
-
-        await asyncio.to_thread(_send)
+        await asyncio.get_running_loop().run_in_executor(self._writer, self._connection.send, message)
 
     async def close(self, code: int = 1000, reason: str = "") -> None:
-        def _close() -> None:
-            with self._send_lock:
-                self._connection.close(code, reason)
-
-        await asyncio.to_thread(_close)
+        await asyncio.get_running_loop().run_in_executor(self._writer, self._connection.close, code, reason)
 
     def __aiter__(self) -> "AsyncServerConnectionAdapter":
         return self
@@ -249,22 +243,25 @@ def handle_same_port_websocket(
         ping_timeout=None,
     )
     connection.handshake(server_header="AirQR Sync Server")
-    adapter = AsyncServerConnectionAdapter(connection, request_headers=target.request_headers)
+    # Different event loops can publish to this socket. Queue writes in submission
+    # order, before competing worker threads can reorder progress and state.
+    with ThreadPoolExecutor(max_workers=1, thread_name_prefix="ws-writer") as writer:
+        adapter = AsyncServerConnectionAdapter(connection, writer, request_headers=target.request_headers)
 
-    if target.session_id is None:
-        asyncio.run(handle_events_client(adapter, ws_hub, auth_manager))
-        return
+        if target.session_id is None:
+            asyncio.run(handle_events_client(adapter, ws_hub, auth_manager))
+            return
 
-    asyncio.run(
-        handle_scan_client(
-            adapter,
-            target.session_id,
-            scan_session_store,
-            auth_manager,
-            storage=storage,
-            emit_event=lambda event_type, payload: ws_hub.broadcast_threadsafe(
-                event_type, payload
-            ),
-            emit_history_event=lambda payload: event_hub.publish("history", payload),
+        asyncio.run(
+            handle_scan_client(
+                adapter,
+                target.session_id,
+                scan_session_store,
+                auth_manager,
+                storage=storage,
+                emit_event=lambda event_type, payload: ws_hub.broadcast_threadsafe(
+                    event_type, payload
+                ),
+                emit_history_event=lambda payload: event_hub.publish("history", payload),
+            )
         )
-    )
