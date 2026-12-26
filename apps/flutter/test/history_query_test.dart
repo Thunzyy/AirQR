@@ -67,6 +67,33 @@ void main() {
     });
   });
 
+  test('date and size sorts do not read paths or reorder the input', () {
+    final a = _TrackedItem(timestamp: 2, size: 10);
+    final b = _TrackedItem(timestamp: 1, size: 30);
+    final c = _TrackedItem(timestamp: 3, size: 20);
+    final input = [a, b, c];
+    for (final entry in {
+      HistorySortOption.dateAsc: [b, a, c],
+      HistorySortOption.dateDesc: [c, a, b],
+      HistorySortOption.sizeAsc: [a, c, b],
+      HistorySortOption.sizeDesc: [b, c, a],
+    }.entries) {
+      expect(sortHistoryItems(input, sortBy: entry.key), entry.value);
+      expect(input, [a, b, c]);
+      expect(input.map((item) => item.pathReads), everyElement(0));
+    }
+  });
+
+  test('name sorts compare only the basename, ignoring case', () {
+    final a = HistoryItem(path: r'C:\z\alpha.bin', timestamp: 1, size: 1);
+    final b = HistoryItem(path: '/a/BRAVO.bin', timestamp: 1, size: 1);
+    expect(sortHistoryItems([b, a], sortBy: HistorySortOption.nameAsc), [a, b]);
+    expect(sortHistoryItems([a, b], sortBy: HistorySortOption.nameDesc), [
+      b,
+      a,
+    ]);
+  });
+
   group('groupHistoryItems', () {
     test('groups filtered items by category and older date keys', () {
       final grouped = groupHistoryItems(items);
@@ -151,4 +178,17 @@ void main() {
       }
     });
   });
+}
+
+class _TrackedItem extends HistoryItem {
+  _TrackedItem({required super.timestamp, required super.size})
+    : super(path: 'unused');
+
+  int pathReads = 0;
+
+  @override
+  String get path {
+    pathReads++;
+    return super.path;
+  }
 }
