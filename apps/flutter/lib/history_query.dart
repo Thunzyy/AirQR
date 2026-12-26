@@ -98,8 +98,6 @@ List<HistoryItem> sortHistoryItems(
 }) {
   final sorted = [...items];
   sorted.sort((a, b) {
-    final aName = _historyFileName(a.path).toLowerCase();
-    final bName = _historyFileName(b.path).toLowerCase();
     switch (sortBy) {
       case HistorySortOption.dateDesc:
         return b.timestamp.compareTo(a.timestamp);
@@ -110,9 +108,12 @@ List<HistoryItem> sortHistoryItems(
       case HistorySortOption.sizeAsc:
         return a.size.compareTo(b.size);
       case HistorySortOption.nameAsc:
-        return aName.compareTo(bName);
       case HistorySortOption.nameDesc:
-        return bName.compareTo(aName);
+        final aName = _historyFileName(a.path).toLowerCase();
+        final bName = _historyFileName(b.path).toLowerCase();
+        return sortBy == HistorySortOption.nameAsc
+            ? aName.compareTo(bName)
+            : bName.compareTo(aName);
     }
   });
   return sorted;

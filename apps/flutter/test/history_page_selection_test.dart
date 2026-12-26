@@ -139,6 +139,40 @@ void main() {
       expect(find.text('0 selected'), findsOneWidget);
     });
 
+    testWidgets('selection excludes scans hidden by search after refresh', (
+      tester,
+    ) async {
+      final controller = _threeItemsAndScan()
+        ..scans = [_scan('partial-scan', filename: 'partial.bin')];
+      await tester.pumpWidget(
+        _app(controller, refreshInterval: const Duration(seconds: 5)),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Search files...'));
+      await tester.pump();
+      await tester.enterText(find.byType(TextField), '.bin');
+      await tester.pump();
+      await tester.longPress(find.text('partial.bin'));
+      await tester.pumpAndSettle();
+      expect(find.text('1 selected'), findsOneWidget);
+      expect(find.byTooltip('Download'), findsNothing);
+
+      controller.scans = [_scan('partial-scan', filename: 'partial.txt')];
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pump();
+      expect(find.text('0 selected'), findsOneWidget);
+      final bar = tester.widget<HistorySelectionBar>(
+        find.byType(HistorySelectionBar),
+      );
+      expect(bar.onDelete, isNull);
+      expect(bar.onDownload, isNull);
+      await tester.tap(find.text('Select all'));
+      await tester.pump();
+      expect(find.text('2 selected'), findsOneWidget);
+      expect(find.text('Deselect all'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+
     testWidgets('selection is pruned when items disappear after refresh', (
       tester,
     ) async {

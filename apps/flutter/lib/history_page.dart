@@ -373,25 +373,26 @@ class _HistoryPageState extends State<HistoryPage> with WidgetsBindingObserver {
   /// Only visible entries count, so actions never reach hidden ones.
   int get _selectedCount => _selectedItems.length + _selectedScans.length;
 
+  bool _isItemSelected(HistoryItem item) =>
+      _selectedItemPaths.contains(item.path);
+  bool _isScanSelected(IncompleteScan scan) =>
+      _selectedScanIds.contains(scan.id);
+
   /// Selected completed items, in display order.
-  List<HistoryItem> get _selectedItems => _filteredItems
-      .where((item) => _selectedItemPaths.contains(item.path))
-      .toList();
+  List<HistoryItem> get _selectedItems =>
+      _filteredItems.where(_isItemSelected).toList();
 
   /// Selected incomplete scans, in display order.
-  List<IncompleteScan> get _selectedScans => _filteredIncompleteScans
-      .where((scan) => _selectedScanIds.contains(scan.id))
-      .toList();
+  List<IncompleteScan> get _selectedScans =>
+      _filteredIncompleteScans.where(_isScanSelected).toList();
 
   bool _allVisibleSelected(
     List<HistoryItem> visibleItems,
     List<IncompleteScan> visibleScans,
   ) {
     if (visibleItems.isEmpty && visibleScans.isEmpty) return false;
-    return visibleItems.every(
-          (item) => _selectedItemPaths.contains(item.path),
-        ) &&
-        visibleScans.every((scan) => _selectedScanIds.contains(scan.id));
+    return visibleItems.every(_isItemSelected) &&
+        visibleScans.every(_isScanSelected);
   }
 
   void _pruneSelection() {
@@ -1232,8 +1233,8 @@ class _HistoryPageState extends State<HistoryPage> with WidgetsBindingObserver {
     final grouped = groupHistoryItems(filteredItems);
     final filteredIncompleteScans = _filteredIncompleteScans;
     final sectionKeys = historySectionKeys(grouped, sortBy: _sortBy);
-    final hasContent =
-        filteredItems.isNotEmpty || filteredIncompleteScans.isNotEmpty;
+    final visibleCount = filteredItems.length + filteredIncompleteScans.length;
+    final hasContent = visibleCount > 0;
     final hasAnyHistory = _items.isNotEmpty || _incompleteScans.isNotEmpty;
     final presentationEntries = <_HistoryPresentationEntry>[];
     if (filteredIncompleteScans.isNotEmpty) {
@@ -1255,11 +1256,15 @@ class _HistoryPageState extends State<HistoryPage> with WidgetsBindingObserver {
     presentationEntries.add(const _HistoryPresentationEntry.gap(100));
 
     final selectedItems = _selectionMode
-        ? _selectedItems
+        ? filteredItems.where(_isItemSelected).toList()
         : const <HistoryItem>[];
+    final selectedCount = _selectionMode
+        ? selectedItems.length +
+              filteredIncompleteScans.where(_isScanSelected).length
+        : 0;
     final selectionBar = HistorySelectionBar(
-      selectedLabel: l10n.history_selectedCount(_selectedCount),
-      allSelected: _allVisibleSelected(filteredItems, filteredIncompleteScans),
+      selectedLabel: l10n.history_selectedCount(selectedCount),
+      allSelected: hasContent && selectedCount == visibleCount,
       selectAllLabel: l10n.history_selectAll,
       deselectAllLabel: l10n.history_deselectAll,
       closeTooltip: l10n.history_exitSelection,
@@ -1268,8 +1273,8 @@ class _HistoryPageState extends State<HistoryPage> with WidgetsBindingObserver {
           ? () => _toggleSelectAll(filteredItems, filteredIncompleteScans)
           : null,
       deleteTooltip: l10n.common_delete,
-      onDelete: _selectedCount > 0 ? _confirmBulkDelete : null,
-      showDownload: _selectedCount == 0 || selectedItems.isNotEmpty,
+      onDelete: selectedCount > 0 ? _confirmBulkDelete : null,
+      showDownload: selectedCount == 0 || selectedItems.isNotEmpty,
       downloadTooltip: l10n.common_download,
       onDownload: selectedItems.isNotEmpty ? _bulkDownload : null,
       syncTooltip: l10n.history_syncToServer,
