@@ -355,9 +355,13 @@ fn test_streaming_multi_chunk_decode() {
         .chain(packets3.iter())
     {
         match decoder.add_packet(packet) {
-            StreamDecodeResult::AllCompleted { filename: f, .. } => {
+            StreamDecodeResult::AllCompleted {
+                filename: f, data, ..
+            } => {
                 assert_eq!(f, filename);
-                return; // Success
+                assert_eq!(chunks_completed, 2);
+                assert_eq!(data, [&chunk1[..], chunk2, chunk3].concat());
+                return;
             }
             StreamDecodeResult::ChunkCompleted { .. } => {
                 chunks_completed += 1;
@@ -367,11 +371,118 @@ fn test_streaming_multi_chunk_decode() {
         }
     }
 
-    // If we get here, check that at least some chunks completed
-    assert!(
-        chunks_completed >= 2,
-        "Should have completed at least 2 chunks"
-    );
+    panic!("Expected the complete file");
+}
+
+#[test]
+fn completed_chunk_only_reports_progress_until_the_file_is_ready() {
+    let config = StreamingConfig {
+        packet_size: 64,
+        ..Default::default()
+    };
+    let head = [42; 100]; // Two source symbols, including the header.
+    let first = encode_chunk_to_packets(&head, "x", 7, 0, 2, 0, &config);
+    let last = encode_chunk_to_packets(b"!", "x", 7, 1, 2, 100, &config);
+    let mut decoder = StreamingDecoder::new();
+
+    // A legacy header may be followed by v2 packets with the exact total.
+    let mut legacy = last[0].clone();
+    legacy[0] = 1;
+    legacy.drain(27..31);
+    match decoder.add_packet(&legacy) {
+        StreamDecodeResult::ChunkCompleted {
+            chunk_id: 1,
+            chunk_data,
+            packets_total_chunk: None,
+            overall_percent: 50.0,
+            ..
+        } => assert_eq!(chunk_data, b"!"),
+        other => panic!("Expected one chunk, got {other:?}"),
+    }
+
+    for (packet, id, unique, total, overall) in [
+        (&last[0], 1, 1, 1, 50.0), // Duplicate with v2 header
+        (&last[1], 1, 2, 2, 50.0), // Repair
+        (&first[0], 0, 1, 3, 75.0),
+        (&first[0], 0, 1, 3, 75.0),
+        (&last[1], 1, 2, 3, 75.0),
+        (&last[2], 1, 3, 4, 75.0),
+    ] {
+        match decoder.add_packet(packet) {
+            StreamDecodeResult::Progress {
+                session_id: 7,
+                chunk_id,
+                chunks_completed: 1,
+                chunk_percent,
+                overall_percent,
+                packets_received_chunk,
+                packets_expected_chunk,
+                packets_total_chunk,
+                packets_received_total,
+                filename,
+                ..
+            } => {
+                let (percent, expected, count) = if id == 1 {
+                    (100.0, 1, last.len())
+                } else {
+                    (50.0, 2, first.len())
+                };
+                assert_eq!(chunk_id, id);
+                assert_eq!(chunk_percent, percent);
+                assert_eq!(overall_percent, overall);
+                assert_eq!(packets_received_chunk, unique);
+                assert_eq!(packets_received_total, total);
+                assert_eq!(packets_expected_chunk, expected);
+                assert_eq!(packets_total_chunk, Some(count as u32));
+                assert_eq!(filename.as_deref(), Some("x"));
+            }
+            other => panic!("Expected progress without chunk data, got {other:?}"),
+        }
+    }
+
+    // Resuming with another packet must still yield the complete file.
+    for (packet, count) in [(&first[1], 5), (&last[0], 5), (&first[2], 6)] {
+        match decoder.add_packet(packet) {
+            StreamDecodeResult::AllCompleted {
+                data,
+                filename,
+                total_packets,
+                ..
+            } => {
+                assert_eq!(data, [&head[..], b"!"].concat());
+                assert_eq!(filename, "x");
+                assert_eq!(total_packets, count);
+            }
+            other => panic!("Expected complete file, got {other:?}"),
+        }
+    }
+}
+
+#[test]
+fn completed_chunk_is_forgotten_on_reset_and_session_change() {
+    let config = StreamingConfig::default();
+    let mut decoder = StreamingDecoder::new();
+    let check = |decoder: &mut StreamingDecoder, session, name: &str, bytes: &[u8]| {
+        let packets = encode_chunk_to_packets(bytes, name, session, 0, 2, 0, &config);
+        match decoder.add_packet(&packets[0]) {
+            StreamDecodeResult::ChunkCompleted {
+                session_id,
+                filename,
+                chunk_data,
+                packets_received_total: 1,
+                ..
+            } => {
+                assert_eq!(session_id, session);
+                assert_eq!(filename.as_deref(), Some(name));
+                assert_eq!(chunk_data, bytes);
+            }
+            other => panic!("Expected fresh chunk, got {other:?}"),
+        }
+    };
+    check(&mut decoder, 7, "a", b"one");
+    decoder.reset();
+    check(&mut decoder, 7, "b", b"two");
+    check(&mut decoder, 8, "c", b"new");
 }
 
 #[test]
