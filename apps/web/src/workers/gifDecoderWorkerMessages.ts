@@ -15,7 +15,9 @@ import {
 
 export interface GifDecoderFrameTask {
   frameId: number;
-  imageData: ImageData;
+  width: number;
+  height: number;
+  pixels: ImageData["data"];
 }
 
 export interface GifDecoderFrameResult {
