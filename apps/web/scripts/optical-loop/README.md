@@ -26,6 +26,20 @@ Divide each layer's `errors` by `compared × modules²`. The `distinct` count ex
 
 The four `views` counts cover full frame with fresh corners, full frame with tracked corners, crop with fresh corners and crop with tracked corners. Each has three corresponding `viewErrors` counts. The three `paths` counts cover direct sampling, band classification and module refinement. Compare the same sequence on both pages to isolate camera framing from encoder differences.
 
+### Rebuild the decoder for an optical trial
+
+When only the scan worker or its imports change, run the following command from `apps/web`. Supply a new directory under the existing state directory. The command prints the hashed worker filename and leaves the running trial untouched.
+
+```sh
+node scripts/optical-loop/build-worker.mjs "$state/trial-2"
+```
+
+Copy both files from `trial-2/assets` into `web/assets` before updating the configuration as described below. Keep the full build for the initial preview, changes to the app or tracker, type checking and releases. To check parity against a fresh full build of the same revision, run the following command before copying the files.
+
+```sh
+for file in "$state/trial-2/assets/"*; do cmp "$file" "$state/web/assets/$(basename "$file")" || exit 1; done
+```
+
 For another trial, build into a separate directory and copy the new hashed assets into `web/assets` before changing the configuration. Atomically replace `optical.json` in the state directory with an incremented version, matching worker filename, strip height and palette. Set `freeze` to a frame index or null for playback. Both screens poll the configuration. If the preview restarts, the continuous scanner refreshes its reporting token after a rejected request.
 
 The private `metrics.jsonl` log is capped at 32 MiB. Group by run and version and count each sequence number once. For each layer divide summed errors by 16641 times summed compared frames. Report accepted packets separately. A camera frame missing the primary packet or strip cannot enter the grid comparison. Separate synthetic camera runs from physical devices when reporting results.
