@@ -359,6 +359,7 @@ def _apply_history_response(
     etag_entries: list[dict[str, Any]] | None = None,
     etag_scope: str | None = None,
     extra_headers: dict[str, str] | None = None,
+    enrich_completed_scans: bool = False,
 ) -> None:
     # The ETag covers the whole filtered list, so a change outside the
     # requested page (a delete further down) still invalidates page one.
@@ -387,6 +388,11 @@ def _apply_history_response(
         headers.update(extra_headers)
     if latest_dt:
         headers["Last-Modified"] = format_datetime(latest_dt)
+
+    if enrich_completed_scans:
+        for index, entry in enumerate(entries):
+            if entry.get("origin") == "scanned" and entry.get("completed"):
+                entries[index] = _augment_history_scan_session(handler, entry)
 
     handler._send_json(HTTPStatus.OK, entries, headers)
 
@@ -456,26 +462,19 @@ def handle_history_all(handler: "SyncRequestHandler") -> None:
         since_dt = since_dt.replace(tzinfo=timezone.utc)
 
     entries: list[dict[str, Any]] = []
-    for entry in handler.context.storage.list_sessions():
-        session_id = entry.get("sessionId")
-        entry["id"] = session_id
-        entry["origin"] = "scanned"
-        entry = _augment_history_scan_session(handler, entry)
-        entries.append(entry)
-    for entry in handler.context.storage.list_history_items():
-        history_id = entry.get("historyId")
-        entry["id"] = history_id
-        entry["origin"] = "generated"
-        entries.append(entry)
+    if origin_filter != "generated":
+        for entry in handler.context.storage.list_sessions():
+            if not include_incomplete and not entry.get("completed"):
+                continue
+            entry["id"] = entry.get("sessionId")
+            entry["origin"] = "scanned"
+            entries.append(entry)
+    if origin_filter != "scanned":
+        for entry in handler.context.storage.list_history_items():
+            entry["id"] = entry.get("historyId")
+            entry["origin"] = "generated"
+            entries.append(entry)
 
-    if origin_filter in ("scanned", "generated"):
-        entries = [entry for entry in entries if entry.get("origin") == origin_filter]
-    if not include_incomplete:
-        entries = [
-            entry
-            for entry in entries
-            if entry.get("origin") != "scanned" or entry.get("completed")
-        ]
     if since_dt:
         entries = [
             entry
@@ -489,10 +488,13 @@ def handle_history_all(handler: "SyncRequestHandler") -> None:
     )
     total_count = len(entries)
     origin_counts = {"scanned": 0, "generated": 0}
-    for entry in entries:
-        origin = entry.get("origin")
-        if origin in origin_counts:
-            origin_counts[origin] += 1
+    for index, entry in enumerate(entries):
+        origin = entry["origin"]
+        origin_counts[origin] += 1
+        # Only incomplete scans can change receivedCount during enrichment.
+        # Their progress affects the ETag even outside the requested page.
+        if origin == "scanned" and not entry.get("completed"):
+            entries[index] = _augment_history_scan_session(handler, entry)
     offset = _parse_history_offset(params)
     page = entries[offset : offset + limit] if limit else entries[offset:]
 
@@ -502,6 +504,7 @@ def handle_history_all(handler: "SyncRequestHandler") -> None:
         total_count=total_count,
         etag_entries=entries,
         etag_scope=f"{offset}:{limit}",
+        enrich_completed_scans=True,
         extra_headers={
             "X-Total-Count-Scanned": str(origin_counts["scanned"]),
             "X-Total-Count-Generated": str(origin_counts["generated"]),

@@ -787,18 +787,17 @@ class TestWebSocketAuthentication:
         assert sent["code"] == "auth_failed"
 
     @pytest.mark.asyncio
-    async def test_hello_without_credentials_when_auth_disabled_succeeds(self) -> None:
+    async def test_hello_without_credentials_when_auth_disabled_succeeds(self, tmp_path) -> None:
         """Should accept connection without credentials when auth is disabled."""
         from sync_server.ws_events import handle_events_client
         from sync_server.auth import AuthManager
-        from pathlib import Path
 
         hub = WebSocketEventHub()
         mock_ws = AsyncMock()
         mock_ws.closed = False
 
         # No users file = auth disabled
-        auth = AuthManager(Path("/nonexistent/users.json"))
+        auth = AuthManager(tmp_path / "users.json")
 
         async def msg_generator():
             yield json.dumps({

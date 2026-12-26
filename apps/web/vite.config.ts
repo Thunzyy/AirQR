@@ -1,4 +1,5 @@
 /// <reference types="vitest" />
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import https from "node:https";
 import path from "node:path";
@@ -47,6 +48,27 @@ export default defineConfig({
     ...(hasCustomCert ? [] : [basicSsl()]),
     wasm(),
     topLevelAwait(),
+    {
+      name: "airqr-offline-encoder",
+      apply: "build",
+      enforce: "post",
+      generateBundle(_, bundle) {
+        // Worker URLs are emitted separately from the page's static imports.
+        // Include both core variants, but leave the scanner-only WASM on demand.
+        const assets = Object.keys(bundle)
+          .filter(name => /\.(js|css)$/.test(name) || /^assets\/airqr_core_bg-.*\.wasm$/.test(name))
+          .sort()
+          .map(name => "/" + name);
+        const worker = fs.readFileSync(path.resolve(__dirname, "scripts/service-worker.js"), "utf8");
+        const manifest = JSON.stringify(assets);
+        const version = createHash("sha256").update(manifest).update(worker).digest("hex").slice(0, 16);
+        this.emitFile({
+          type: "asset",
+          fileName: "sw.js",
+          source: `const CACHE_NAME = "airqr-v4-${version}";\nconst BUILD_ASSETS = ${manifest};\n${worker}`,
+        });
+      },
+    },
   ],
   server: {
     host: true, // Listen on all local IPs

@@ -150,6 +150,59 @@ describe("history utils", () => {
     expect(entries["notes.txt"]).toBeInstanceOf(Uint8Array);
   });
 
+  it.each([
+    ["explicit and nested versions", [
+      "A (007).PDF", "a.pdf", "A.pdf", "a (8).pdf", "a (8).pdf", "a.pdf",
+      "a (0).txt", "a.txt", "a.txt", "a (99).txt", "A.TXT",
+    ]],
+    ["extensions and literal punctuation", [
+      ".env (4)", ".env", ".ENV", ".env.local", ".env.local",
+      "a+b[1].tar (3).gz", "A+B[1].tar.gz", "a+b[1].tar.gz", "a.", "a.",
+      "readme", "README", "readme (2)", "readme",
+    ]],
+    ["Unicode case matching", [
+      "ς (7).pdf", "σ.pdf", "Σ.PDF", "K (8)", "K", "k",
+      "ß (3)", "SS", "ss", "İ", "i\u0307", "ı (9)", "I", "i",
+    ]],
+    ["large numeric suffixes", [
+      "a (" + "9".repeat(310) + ")", "a", "a", "b (1000000000000000000000)", "b", "b", "b",
+    ]],
+  ] as const)("matches sequential history naming for %s", (_, titles) => {
+    const sources = titles.map((title, index) => ({ title, data: Uint8Array.of(index) }));
+    const used: { title: string }[] = [];
+    const expected = new Map<string, Uint8Array>();
+    for (const source of sources) {
+      const title = getVersionedHistoryTitle(used, source.title);
+      used.push({ title });
+      expected.set(title, source.data);
+    }
+
+    const entries = buildBulkDownloadArchiveEntries(sources);
+    expect(Object.keys(entries)).toEqual([...expected.keys()]);
+    for (const [title, data] of expected) expect(entries[title]).toBe(data);
+  });
+
+  it("indexes only flat, resolved names and keeps prototype keys safe", () => {
+    const entries = buildBulkDownloadArchiveEntries([
+      { title: "..\\dir\\ photo (5).gif ", data: Uint8Array.of(1) },
+      { title: "../photo", mimeType: "image/gif", data: Uint8Array.of(2) },
+      { title: "Photo.gif", data: Uint8Array.of(3) },
+      { title: "bundle.pdf", mimeType: "application/zip", data: Uint8Array.of(4) },
+      { title: "bundle.zip", data: Uint8Array.of(5) },
+      { title: "path/", data: Uint8Array.of(6) },
+      { title: "...", data: Uint8Array.of(7) },
+      { title: "__proto__", data: Uint8Array.of(8) },
+      { title: "__proto__", data: Uint8Array.of(9) },
+      { title: "constructor", data: Uint8Array.of(10) },
+    ]);
+
+    expect(Object.getPrototypeOf(entries)).toBeNull();
+    expect(Object.keys(entries)).toEqual([
+      "photo (5).gif", "photo.gif", "Photo (6).gif", "bundle.zip", "bundle (2).zip",
+      "file", "file (2)", "__proto__", "__proto__ (2)", "constructor",
+    ]);
+  });
+
   it("strips folder separators from archive entry names", () => {
     const entries = buildBulkDownloadArchiveEntries([
       { title: "../evil/name.txt", mimeType: "text/plain", data: new Uint8Array([1]) },

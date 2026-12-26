@@ -315,7 +315,8 @@ impl StreamingEncoder {
             packets_to_generate
         )));
 
-        let packets: Vec<EncodingPacket> = crate::packets::with_budget(&encoder, packets_to_generate);
+        let packets: Vec<EncodingPacket> =
+            crate::packets::with_budget(&encoder, packets_to_generate);
 
         progress_cb(StreamEncodeProgress::Info(format!(
             "Generated {} packets, now encoding to GIF...",
@@ -492,21 +493,30 @@ pub enum StreamDecodeResult {
 
 struct ChunkDecoder {
     decoder: Decoder,
-    total_size: u32,
-    packet_size: u16,
+    packets_expected: u32,
     exact_packets_total: Option<u32>,
-    packets_received: u32,
     seen_packets: HashSet<u32>,
+}
+
+impl ChunkDecoder {
+    fn partial_percent(&self) -> f32 {
+        let percent = self.seen_packets.len() as f32 / self.packets_expected as f32 * 100.0;
+        // Repair symbols can take us past the threshold before decoding succeeds.
+        if percent >= 100.0 {
+            99.9
+        } else {
+            percent
+        }
+    }
 }
 
 pub struct StreamingDecoder {
     session_id: Option<u32>,
     total_chunks: u32,
     chunk_decoders: HashMap<u32, ChunkDecoder>,
-    completed_chunks: HashSet<u32>,
+    completed_chunks: HashMap<u32, Vec<u8>>,
     filename: Option<String>,
     file_size: u64,
-    temp_chunks: HashMap<u32, Vec<u8>>,
     start_time: Option<Instant>,
 }
 
@@ -516,10 +526,9 @@ impl StreamingDecoder {
             session_id: None,
             total_chunks: 0,
             chunk_decoders: HashMap::new(),
-            completed_chunks: HashSet::new(),
+            completed_chunks: HashMap::new(),
             filename: None,
             file_size: 0,
-            temp_chunks: HashMap::new(),
             start_time: None,
         }
     }
@@ -645,85 +654,53 @@ impl StreamingDecoder {
             }
         }
 
-        // Get or create chunk decoder
-        self.chunk_decoders.entry(chunk_id).or_insert_with(|| {
+        let chunk = self.chunk_decoders.entry(chunk_id).or_insert_with(|| {
             let config =
                 ObjectTransmissionInformation::with_defaults(total_size as u64, packet_size);
-
             ChunkDecoder {
                 decoder: Decoder::new(config),
-                total_size,
-                packet_size,
+                packets_expected: total_size.div_ceil(u32::from(packet_size)),
                 exact_packets_total,
-                packets_received: 0,
                 seen_packets: HashSet::new(),
             }
         });
+        chunk.exact_packets_total = chunk.exact_packets_total.or(exact_packets_total);
+        chunk.seen_packets.insert(symbol_id);
+        let packets_received_chunk = chunk.seen_packets.len() as u32;
+        let packets_expected_chunk = chunk.packets_expected;
+        let packets_total_chunk = chunk.exact_packets_total;
 
-        // Process packet
-        // Process packet and capture logic
-        let (
-            decode_result,
+        #[cfg(target_os = "android")]
+        log::info!(
+            "RustCore: Chunk {} packet +1. Total: {}/{}. SymbolID: {}",
+            chunk_id,
             packets_received_chunk,
             packets_expected_chunk,
-            chunk_percent,
-            _total_size,
-            _packet_size,
-        ) = {
-            let Some(chunk_decoder) = self.chunk_decoders.get_mut(&chunk_id) else {
-                return StreamDecodeResult::Error(
-                    CoreDecodeError::InternalDecoderStateMissing { chunk_id }.to_string(),
-                );
+            symbol_id
+        );
+
+        // While other chunks are pending, count late symbols without returning the
+        // same bytes for persistence again. After completion, replays must still
+        // produce AllCompleted so a resumed scan can recover the entire file.
+        let already_complete = self.completed_chunks.contains_key(&chunk_id);
+        let decode_result =
+            if already_complete && self.completed_chunks.len() < self.total_chunks as usize {
+                None
+            } else {
+                let payload_id = PayloadId::deserialize(&symbol_id_bytes);
+                chunk
+                    .decoder
+                    .decode(EncodingPacket::new(payload_id, payload.to_vec()))
             };
-            if chunk_decoder.exact_packets_total.is_none() && exact_packets_total.is_some() {
-                chunk_decoder.exact_packets_total = exact_packets_total;
-            }
-
-            // Track unique packets
-            if !chunk_decoder.seen_packets.contains(&symbol_id) {
-                chunk_decoder.seen_packets.insert(symbol_id);
-                chunk_decoder.packets_received += 1;
-            }
-
-            let payload_id = PayloadId::deserialize(&symbol_id_bytes);
-            let packet = EncodingPacket::new(payload_id, payload.to_vec());
-
-            let result = chunk_decoder.decoder.decode(packet);
-
-            // Calculate chunk stats
-            let expected_packets =
-                (chunk_decoder.total_size as f32 / chunk_decoder.packet_size as f32).ceil();
-
-            #[cfg(target_os = "android")]
-            log::info!(
-                "RustCore: Chunk {} packet +1. Total: {}/{}. SymbolID: {}",
-                chunk_id,
-                chunk_decoder.packets_received,
-                expected_packets,
-                symbol_id
-            );
-
-            let mut chunk_percent =
-                (chunk_decoder.packets_received as f32 / expected_packets) * 100.0;
-            if chunk_percent >= 100.0 {
-                chunk_percent = 99.9;
-            }
-
-            (
-                result,
-                chunk_decoder.packets_received,
-                expected_packets as u32,
-                chunk_percent,
-                chunk_decoder.total_size,
-                chunk_decoder.packet_size,
-            )
+        let chunk_percent = if already_complete {
+            100.0
+        } else {
+            chunk.partial_percent()
         };
-
-        // Calculate global stats (now safe)
-        let packets_received_total: u32 = self
+        let packets_received_total = self
             .chunk_decoders
             .values()
-            .map(|d| d.packets_received)
+            .map(|d| d.seen_packets.len() as u32)
             .sum();
 
         match decode_result {
@@ -808,15 +785,14 @@ impl StreamingDecoder {
                         }
 
                         // Store chunk data
-                        self.temp_chunks.insert(chunk_id, chunk_data);
-                        self.completed_chunks.insert(chunk_id);
+                        self.completed_chunks.insert(chunk_id, chunk_data);
 
                         // Check if all chunks are complete
                         if self.completed_chunks.len() == self.total_chunks as usize {
                             // Reassemble all chunks
                             let mut final_data = Vec::new();
                             for i in 0..self.total_chunks {
-                                if let Some(chunk_data) = self.temp_chunks.get(&i) {
+                                if let Some(chunk_data) = self.completed_chunks.get(&i) {
                                     final_data.extend_from_slice(chunk_data);
                                 } else {
                                     return StreamDecodeResult::Error(
@@ -843,26 +819,18 @@ impl StreamingDecoder {
                         } else {
                             // Chunk completed but more to go
                             let chunks_completed = self.completed_chunks.len() as u32;
-                            let overall_percent =
-                                (chunks_completed as f32 / self.total_chunks as f32) * 100.0;
 
                             StreamDecodeResult::ChunkCompleted {
                                 session_id,
                                 chunk_id,
                                 total_chunks: self.total_chunks,
                                 chunks_completed,
-                                overall_percent,
-                                chunk_data: match self.temp_chunks.get(&chunk_id) {
-                                    Some(d) => d.clone(),
-                                    None => Vec::new(),
-                                },
+                                overall_percent: self.overall_percent(),
+                                chunk_data: self.completed_chunks[&chunk_id].clone(),
                                 filename: self.filename.clone(),
                                 packets_received_chunk,
                                 packets_expected_chunk,
-                                packets_total_chunk: self
-                                    .chunk_decoders
-                                    .get(&chunk_id)
-                                    .and_then(|decoder| decoder.exact_packets_total),
+                                packets_total_chunk,
                                 packets_received_total,
                             }
                         }
@@ -875,34 +843,31 @@ impl StreamingDecoder {
                     ),
                 }
             }
-            None => {
-                // Still decoding chunk
-
-                // Calculate overall progress
-                let chunks_completed = self.completed_chunks.len() as u32;
-                let current_chunk_contribution = chunk_percent / 100.0;
-                let overall_percent = ((chunks_completed as f32 + current_chunk_contribution)
-                    / self.total_chunks as f32)
-                    * 100.0;
-
-                StreamDecodeResult::Progress {
-                    session_id,
-                    chunk_id,
-                    total_chunks: self.total_chunks,
-                    chunk_percent,
-                    overall_percent,
-                    chunks_completed,
-                    filename: self.filename.clone(),
-                    packets_received_chunk,
-                    packets_expected_chunk,
-                    packets_total_chunk: self
-                        .chunk_decoders
-                        .get(&chunk_id)
-                        .and_then(|decoder| decoder.exact_packets_total),
-                    packets_received_total,
-                }
-            }
+            None => StreamDecodeResult::Progress {
+                session_id,
+                chunk_id,
+                total_chunks: self.total_chunks,
+                chunk_percent,
+                overall_percent: self.overall_percent(),
+                chunks_completed: self.completed_chunks.len() as u32,
+                filename: self.filename.clone(),
+                packets_received_chunk,
+                packets_expected_chunk,
+                packets_total_chunk,
+                packets_received_total,
+            },
         }
+    }
+
+    fn overall_percent(&self) -> f32 {
+        // Count each chunk once, including partial work on interleaved chunks.
+        let partial: f32 = self
+            .chunk_decoders
+            .iter()
+            .filter(|(id, _)| !self.completed_chunks.contains_key(id))
+            .map(|(_, chunk)| chunk.partial_percent())
+            .sum();
+        (self.completed_chunks.len() as f32 * 100.0 + partial) / self.total_chunks as f32
     }
 
     pub fn reset(&mut self) {
@@ -912,7 +877,6 @@ impl StreamingDecoder {
         self.completed_chunks.clear();
         self.filename = None;
         self.file_size = 0;
-        self.temp_chunks.clear();
         self.start_time = None;
     }
 }

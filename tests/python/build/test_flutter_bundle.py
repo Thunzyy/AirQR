@@ -59,8 +59,8 @@ def test_collect_target_renames_android_apk_and_windows_exe(tmp_path):
     assert (output_root / "Android" / "AirQR.apk").read_text(encoding="ascii") == "apk"
     assert copied == [
         {
-            "source": "apps\\flutter\\build\\app\\outputs\\flutter-apk\\app-release.apk",
-            "destination": "dist\\Android\\AirQR.apk",
+            "source": str(Path("apps/flutter/build/app/outputs/flutter-apk/app-release.apk")),
+            "destination": str(Path("dist/Android/AirQR.apk")),
         }
     ]
 
@@ -84,8 +84,8 @@ def test_collect_target_renames_android_apk_and_windows_exe(tmp_path):
     assert (output_root / "Windows" / "AirQR" / "flutter_windows.dll").read_text(encoding="ascii") == "dll"
     assert copied == [
         {
-            "source": "apps\\flutter\\build\\windows\\x64\\runner\\Release",
-            "destination": "dist\\Windows\\AirQR",
+            "source": str(Path("apps/flutter/build/windows/x64/runner/Release")),
+            "destination": str(Path("dist/Windows/AirQR")),
         }
     ]
 
