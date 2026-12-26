@@ -61,7 +61,6 @@ const GifDecoder: React.FC = () => {
   } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [_previewUrl, setPreviewUrl] = useState<string | null>(null);
 
   const poolRef = useRef<GifDecoderPool | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -121,13 +120,6 @@ const GifDecoder: React.FC = () => {
     setError(null);
     setResult(null);
     setProgress(0);
-
-    if (file.type === "image/gif" || file.name.endsWith(".gif")) {
-      const url = URL.createObjectURL(file);
-      setPreviewUrl(url);
-    } else {
-      setPreviewUrl(null);
-    }
 
     setStats({
       totalFrames: 0,
@@ -210,7 +202,8 @@ const GifDecoder: React.FC = () => {
     ) {
       const batchEnd = Math.min(batchStart + batchSize, frames.length);
       const batchPromises = Array.from({ length: batchEnd - batchStart }, (_, index) =>
-        poolRef.current!.decodeFrame(batchStart + index, frames.next())
+        // Each snapshot owns its pixels. The GIF reader keeps a separate canvas.
+        poolRef.current!.decodeFrame(batchStart + index, frames.next(), { transfer: true })
       );
       const results = await Promise.all(batchPromises);
       workerDecodeTimeMs += results.reduce(

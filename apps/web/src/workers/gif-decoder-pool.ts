@@ -8,7 +8,7 @@ import {
 
 export class GifDecoderPool {
   private workers: Worker[] = [];
-  private pendingTasks: GifDecoderFrameTask[] = [];
+  private pendingTasks: (GifDecoderFrameTask & { transfer: boolean })[] = [];
   private pendingResolvers: Map<number, (result: GifDecoderFrameResult) => void> =
     new Map();
   private inFlightTasks: Map<number, GifDecoderFrameTask> = new Map();
@@ -17,11 +17,10 @@ export class GifDecoderPool {
 
   constructor(workerCount: number = Math.min(8, navigator.hardwareConcurrency || 4)) {
     this.workerCount = workerCount;
-    this.initializeWorkers();
   }
 
-  private initializeWorkers() {
-    for (let i = 0; i < this.workerCount; i++) {
+  private ensureWorkers(count: number) {
+    for (let i = this.workers.length; i < Math.min(count, this.workerCount); i++) {
       const worker = new Worker(
         new URL("./gif-decoder.worker.ts", import.meta.url),
         { type: "module" }
@@ -87,28 +86,32 @@ export class GifDecoderPool {
       const workerId = Array.from(this.availableWorkers)[0];
       this.availableWorkers.delete(workerId);
 
-      const task = this.pendingTasks.shift();
-      if (!task) {
+      const pending = this.pendingTasks.shift();
+      if (!pending) {
         this.availableWorkers.add(workerId);
         break;
       }
 
+      const { transfer, ...task } = pending;
       this.inFlightTasks.set(workerId, task);
       const message: GifDecoderWorkerRequest = {
         type: "DECODE_FRAME",
         payload: task,
       };
-      this.workers[workerId].postMessage(message);
+      this.workers[workerId].postMessage(message, transfer ? [task.pixels.buffer] : []);
     }
   }
 
   public async decodeFrame(
     frameId: number,
-    imageData: ImageData
+    imageData: ImageData,
+    options?: { transfer?: boolean }
   ): Promise<GifDecoderFrameResult> {
+    // Short GIFs need fewer workers. Reuse idle workers across files in a ZIP.
+    this.ensureWorkers(this.inFlightTasks.size + 1);
     return new Promise((resolve) => {
-      const task: GifDecoderFrameTask = { frameId, imageData };
-      this.pendingTasks.push(task);
+      const { width, height, data: pixels } = imageData;
+      this.pendingTasks.push({ frameId, width, height, pixels, transfer: options?.transfer === true });
       this.pendingResolvers.set(frameId, resolve);
       this.processQueue();
     });

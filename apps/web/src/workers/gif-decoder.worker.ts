@@ -20,11 +20,11 @@ self.onmessage = async (e: MessageEvent<GifDecoderWorkerRequest>) => {
     return;
   }
 
-  const { frameId, imageData } = message.payload;
+  const { frameId, pixels, width, height } = message.payload;
   const startedAt = performance.now();
 
   try {
-    const { width, height } = imageData;
+    const imageData = new ImageData(pixels, width, height);
     const edge = width - 4;
     // Our GIF grids are at one pixel per module with a four-module quiet
     // zone. Read the palette with the same sampler as the optical scanner.
