@@ -17,6 +17,7 @@ from sync_server.routes_history import (
     handle_history_item_download,
 )
 from sync_server.packet_assembler import WS_BINARY_ENCODING
+from sync_server.scan_session_state import build_scan_session_state
 from sync_server.sqlite_storage import SqliteStorage
 from sync_server.storage import Storage
 from sync_server.ws_scan_handler import _begin_session_commit, _commit_binary_packet
@@ -831,6 +832,76 @@ def test_handle_history_all_pages_with_offset_and_reports_origin_totals(
     assert headers["X-Total-Count"] == "4"
     assert headers["X-Total-Count-Scanned"] == "3"
     assert headers["X-Total-Count-Generated"] == "1"
+
+
+@pytest.mark.parametrize(
+    "origin, excluded, ids",
+    [
+        ("GENERATED", "list_sessions", ["history-1"]),
+        ("scanned", "list_history_items", ["scan-2", "scan-1", "scan-0"]),
+    ],
+)
+def test_history_skips_excluded_source(
+    tmp_path: Path, origin: str, excluded: str, ids: list[str]
+) -> None:
+    storage = _make_storage(tmp_path)
+    _seed_paged_history(storage)
+    handler = _history_handler(storage, f"/api/history?origin={origin}")
+    with patch.object(storage, excluded, wraps=getattr(storage, excluded)) as read:
+        handle_history_all(handler)
+    read.assert_not_called()
+    _, payload, headers = handler._send_json.call_args.args
+    assert [entry["id"] for entry in payload] == ids
+    assert headers["X-Total-Count"] == str(len(ids))
+
+
+def test_history_only_builds_completed_scan_state_for_returned_page(tmp_path: Path) -> None:
+    storage = _make_storage(tmp_path)
+    _seed_paged_history(storage)
+    since = "2026-04-02T10:00:00Z"
+    storage.write_history_item("tied", {"createdAt": since})
+    storage.write_session("active", {"completed": False, "updatedAt": since})
+    path = f"/api/history?origin=unknown&since={since}&includeIncomplete=0&offset=2&limit=2"
+    handler = _history_handler(storage, path)
+    with patch(
+        "sync_server.routes_history.build_scan_session_state", wraps=build_scan_session_state
+    ) as build:
+        handle_history_all(handler)
+        _, payload, headers = handler._send_json.call_args.args
+        assert [entry["id"] for entry in payload] == ["scan-1", "tied"]
+        assert payload[0]["scanState"]["sessionId"] == "scan-1"
+        assert headers["X-Total-Count"] == "4"
+        assert headers["X-Total-Count-Scanned"] == headers["X-Total-Count-Generated"] == "2"
+        assert [call.args[0] for call in build.call_args_list] == ["scan-1"]
+
+        build.reset_mock()
+        cached = _history_handler(storage, path, {"If-None-Match": headers["ETag"]})
+        handle_history_all(cached)
+        cached.send_response.assert_called_once_with(HTTPStatus.NOT_MODIFIED)
+        cached._send_json.assert_not_called()
+        build.assert_not_called()
+
+
+def test_history_etag_tracks_live_progress_outside_page(tmp_path: Path) -> None:
+    storage = _make_storage(tmp_path)
+    _seed_paged_history(storage)
+    storage.write_session("active", {"completed": False, "updatedAt": "2026-04-01T10:00:00Z"})
+    sessions = ScanSessionStore()
+    live = sessions.get_or_create("active")
+    handler = _history_handler(storage, "/api/history?limit=1")
+    handler.server = MagicMock(scan_session_store=sessions)
+    handle_history_all(handler)
+    _, page, headers = handler._send_json.call_args.args
+
+    assert live.record_packet(0, 0)
+    handler.headers = {"If-None-Match": headers["ETag"]}
+    handler._send_json.reset_mock()
+    handle_history_all(handler)
+    handler._send_json.assert_called_once()
+    status, updated_page, updated_headers = handler._send_json.call_args.args
+    assert status == HTTPStatus.OK
+    assert updated_page == page
+    assert updated_headers["ETag"] != headers["ETag"]
 
 
 def test_handle_history_all_offset_past_end_returns_empty_page(tmp_path: Path) -> None:
