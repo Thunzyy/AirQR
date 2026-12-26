@@ -1,7 +1,13 @@
-const CACHE_NAME = 'airqr-v3';
+// Vite supplies CACHE_NAME and BUILD_ASSETS for this build.
 const STATIC_ASSETS = [
   '/',
   '/site.webmanifest',
+  '/fonts.css',
+  '/assets/fonts/manrope-400.woff2',
+  '/assets/fonts/manrope-500.woff2',
+  '/assets/fonts/manrope-700.woff2',
+  '/assets/fonts/material-symbols.woff2',
+  ...BUILD_ASSETS,
   '/favicon-32x32.png',
   '/android-chrome-192x192.png',
 ];
@@ -82,12 +88,12 @@ if (shouldDisableOnThisOrigin()) {
   });
 
   self.addEventListener('activate', (event) => {
-    event.waitUntil(
-      caches.keys().then((keys) =>
-        Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))),
-      ),
-    );
-    self.clients.claim();
+    event.waitUntil((async () => {
+      const keys = await caches.keys();
+      const obsolete = keys.filter(key => key.startsWith('airqr-v') && key !== CACHE_NAME);
+      await Promise.all(obsolete.map(key => caches.delete(key)));
+      await self.clients.claim();
+    })());
   });
 
   self.addEventListener('fetch', (event) => {
@@ -112,7 +118,18 @@ if (shouldDisableOnThisOrigin()) {
       return;
     }
 
-    // Network-first for executable assets to avoid stale app logic on mobile PWA.
+    // Match the exact precache URL for build assets and fonts, even when
+    // the browser sends a different Origin header for module or font requests.
+    const precached = BUILD_ASSETS.includes(url.pathname) ||
+      (request.destination === "font" && STATIC_ASSETS.includes(url.pathname));
+    if (url.origin === self.location.origin && !url.search && precached) {
+      event.respondWith(
+        caches.match(url.pathname, { cacheName: CACHE_NAME }).then(cached => cached || fetch(request)),
+      );
+      return;
+    }
+
+    // Keep unversioned scripts and styles network-first.
     const isExecutableAsset = /\.(js|css|wasm)$/.test(url.pathname);
     if (isExecutableAsset) {
       event.respondWith(

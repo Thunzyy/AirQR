@@ -17,6 +17,7 @@ Options:
 
 import argparse
 import os
+import re
 import sys
 import threading
 import webbrowser
@@ -58,6 +59,9 @@ SECURITY_HEADERS = {
 
 # Cache settings (cache files smaller than this threshold)
 CACHE_MAX_SIZE = 5 * 1024 * 1024  # 5MB
+
+# Vite emits /assets/<name>-<eight URL-safe hash characters>.<extension>.
+VITE_ASSET = re.compile(r'/assets/[A-Za-z0-9_.-]+-[A-Za-z0-9_-]{8}\.(?:js|css|wasm)')
 
 # =============================================================================
 # MEMORY CACHE
@@ -112,17 +116,25 @@ class AirQRRequestHandler(SimpleHTTPRequestHandler):
         if self.verbose:
             super().log_message(format, *args)
 
+    def send_response(self, code, message=None):
+        """Only successful requests for fingerprinted build files are cacheable."""
+        super().send_response(code, message)
+        if (
+            code == 200
+            and VITE_ASSET.fullmatch(self.path.partition('?')[0])
+            and os.path.isfile(self.translate_path(self.path))
+        ):
+            self.send_header('Cache-Control', 'public, max-age=31536000, immutable')
+        else:
+            self.send_header('Cache-Control', 'no-cache, no-store, must-revalidate')
+            self.send_header('Pragma', 'no-cache')
+            self.send_header('Expires', '0')
+
     def end_headers(self):
         """Add security headers before ending response."""
         # Add COOP/COEP headers for SharedArrayBuffer
         for header, value in SECURITY_HEADERS.items():
             self.send_header(header, value)
-
-        # Add cache control (no cache for now to ensure updates are visible)
-        self.send_header('Cache-Control', 'no-cache, no-store, must-revalidate')
-        self.send_header('Pragma', 'no-cache')
-        self.send_header('Expires', '0')
-
         super().end_headers()
 
     def guess_type(self, path):
