@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import {
   configureSyncHttpProxy,
+  createSyncWebSocketProxy,
   forwardHttpProxyHeaders,
   configureSyncWebSocketProxy,
   extractWebSocketProxyLogContext,
@@ -10,6 +11,16 @@ import {
 } from '../vite.syncProxy';
 
 describe('vite.syncProxy', () => {
+  it('preserves the browser host when upgrading a same-origin WebSocket', () => {
+    const target = 'ws://127.0.0.1:8082';
+    expect(createSyncWebSocketProxy(target)).toMatchObject({
+      target,
+      ws: true,
+      changeOrigin: false,
+      configure: configureSyncWebSocketProxy,
+    });
+  });
+
   it('defaults to the unified local dev target when no env override is provided', () => {
     expect(resolveSyncProxyTargets({})).toEqual({
       syncServerTarget: 'http://127.0.0.1:8081',

@@ -10,7 +10,7 @@ import wasm from "vite-plugin-wasm";
 import topLevelAwait from "vite-plugin-top-level-await";
 import {
   configureSyncHttpProxy,
-  configureSyncWebSocketProxy,
+  createSyncWebSocketProxy,
   resolveSyncProxyTargets,
 } from "./vite.syncProxy";
 
@@ -79,23 +79,8 @@ export default defineConfig({
       "Cross-Origin-Embedder-Policy": "require-corp",
     },
     proxy: {
-      // Browser clients stay same-origin in dev. The proxy defaults to the explicit
-      // local split listeners (8081 API / 8082 WS), but an explicit
-      // VITE_SYNC_SERVER_URL without a WS override is treated as a same-origin target.
-      "/api/v1/ws": {
-        target: syncServerEventsWsProxyTarget,
-        changeOrigin: true,
-        secure: false,
-        ws: true,
-        configure: configureSyncWebSocketProxy,
-      },
-      "/api/ws": {
-        target: syncServerEventsWsProxyTarget,
-        changeOrigin: true,
-        secure: false,
-        ws: true,
-        configure: configureSyncWebSocketProxy,
-      },
+      "/api/v1/ws": createSyncWebSocketProxy(syncServerEventsWsProxyTarget),
+      "/api/ws": createSyncWebSocketProxy(syncServerEventsWsProxyTarget),
       // Proxy API requests to the internal sync-server HTTP listener.
       "/api": {
         target: syncServerApiProxyTarget,

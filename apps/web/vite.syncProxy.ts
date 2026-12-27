@@ -237,6 +237,17 @@ export function forwardHttpProxyHeaders(
   }
 }
 
+export function createSyncWebSocketProxy(target: string): ProxyOptions {
+  return {
+    target,
+    // The sync server compares the browser Origin with Host before accepting cookies.
+    changeOrigin: false,
+    secure: false,
+    ws: true,
+    configure: configureSyncWebSocketProxy,
+  };
+}
+
 export function configureSyncWebSocketProxy(
   proxy: ViteProxyServer,
   loggerOrOptions: SyncProxyLoggerOrOptions = console,
