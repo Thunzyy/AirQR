@@ -107,3 +107,7 @@ tools/sysinternals/
 # Published documentation animation
 !docs/blog/assets/benchmark-5560/benchmark_gif.gif
 !docs/blog/assets/benchmark-5560/ltcodes.gif
+
+# Local CI configurations
+/.github/workflows/
+/codemagic.yaml
