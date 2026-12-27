@@ -8,7 +8,7 @@
 
 <p align="center">
   <a href="https://get-airqr.pgnrd.fr/assets/airqr-en-1d3bde8b4a61.mp4">
-    <img src="apps/get-airqr/assets/poster-2f2665c073cc.jpg" width="800" alt="Watch AirQR send a file from a computer to a phone using animated QR codes" />
+    <img src="apps/get-airqr/assets/poster-83fa98a8996f.png" width="800" alt="Watch AirQR send a file from a computer to a phone using animated QR codes" />
   </a>
   <br />
   <a href="https://get-airqr.pgnrd.fr/assets/airqr-en-1d3bde8b4a61.mp4"><strong>▶ Watch the AirQR demo</strong> · 38 seconds · 1080p</a>
