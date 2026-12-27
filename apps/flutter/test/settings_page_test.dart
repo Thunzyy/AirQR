@@ -1992,6 +1992,14 @@ void main() {
       await tester.tap(find.text('Synchronization'));
       await tester.pumpAndSettle();
       expect(find.text('UNAVAILABLE'), findsOneWidget);
+      final syncCard = find.ancestor(
+        of: find.text('Enable synchronization'),
+        matching: find.byType(SettingsCard),
+      );
+      expect(
+        tester.getBottomRight(find.text('UNAVAILABLE')).dy,
+        lessThan(tester.getTopLeft(syncCard).dy),
+      );
 
       await tester.tap(find.text('Launch local server'));
       await tester.pumpAndSettle();
