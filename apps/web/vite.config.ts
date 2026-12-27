@@ -54,9 +54,9 @@ export default defineConfig({
       enforce: "post",
       generateBundle(_, bundle) {
         // Worker URLs are emitted separately from the page's static imports.
-        // Include both core variants, but leave the scanner-only WASM on demand.
+        // Both the scanner and GIF decoder need ZXing on their first offline read.
         const assets = Object.keys(bundle)
-          .filter(name => /\.(js|css)$/.test(name) || /^assets\/airqr_core_bg-.*\.wasm$/.test(name))
+          .filter(name => /\.(js|css)$/.test(name) || /^assets\/(?:airqr_core_bg|zxing_reader)-.*\.wasm$/.test(name))
           .sort()
           .map(name => "/" + name);
         const worker = fs.readFileSync(path.resolve(__dirname, "scripts/service-worker.js"), "utf8");

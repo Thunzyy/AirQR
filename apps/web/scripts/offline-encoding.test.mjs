@@ -6,11 +6,11 @@ import test from "node:test";
 import { chromium } from "@playwright/test";
 import { preview } from "vite";
 
-test("the first GIF encodes offline, including after a reload", { timeout: 90000 }, async t => {
+test("the first GIF encodes and decodes offline, including after a reload", { timeout: 90000 }, async t => {
   const server = await preview({
     preview: { host: "127.0.0.1", port: 0, open: false },
   });
-  t.after(() => server.close());
+  t.after(() => server.httpServer.listening && server.close());
   // AirQR deliberately disables service workers on loopback hostnames.
   // Trust only this preview's development certificate for service worker requests.
   const cert = new X509Certificate(server.config.preview.https.cert);
@@ -31,7 +31,11 @@ test("the first GIF encodes offline, including after a reload", { timeout: 90000
     bytes[i] = seed >>> 24;
   }
 
-  for (const reload of [false, true]) {
+  for (const { reload, offlineDecode } of [
+    { reload: false, offlineDecode: false },
+    { reload: true, offlineDecode: false },
+    { reload: true, offlineDecode: true },
+  ]) {
     const context = await browser.newContext({ locale: "en-US" });
     try {
       const page = await context.newPage();
@@ -46,6 +50,9 @@ test("the first GIF encodes offline, including after a reload", { timeout: 90000
       await page.locator('input[type="file"]').first().waitFor({ state: "attached" });
       await page.waitForFunction(() => navigator.serviceWorker.controller?.state === "activated");
       await context.setOffline(true);
+      // Chromium can still issue service worker requests in offline mode.
+      // Shut down the preview for the last, fully disconnected round trip.
+      if (offlineDecode) await server.close();
       if (reload) await page.reload();
       assert.equal(await page.evaluate(() => navigator.onLine), false);
       await page.locator('input[type="file"]').first().setInputFiles({
@@ -57,8 +64,7 @@ test("the first GIF encodes offline, including after a reload", { timeout: 90000
       const [gif] = await Promise.all([page.waitForEvent("download"), button("Download GIF").click()]);
       assert.deepEqual(failedAssets, []);
 
-      // Validate the exported bytes with the normal decoder, which may need its own assets.
-      await context.setOffline(false);
+      if (!offlineDecode) await context.setOffline(false);
       await page.getByText("Decoder", { exact: true }).first().click();
       await page.locator('input[accept=".gif,.zip"]').setInputFiles({
         name: "transfer.gif", mimeType: "image/gif", buffer: await readFile(await gif.path()),
@@ -66,6 +72,7 @@ test("the first GIF encodes offline, including after a reload", { timeout: 90000
       await button("Decode GIF").click();
       const [decoded] = await Promise.all([page.waitForEvent("download"), button("Save File").click()]);
       assert.deepEqual(await readFile(await decoded.path()), bytes);
+      if (offlineDecode) assert.deepEqual(failedAssets, []);
     } finally {
       await context.close();
     }
