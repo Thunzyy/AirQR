@@ -13,6 +13,7 @@ const STATIC_ASSETS = [
 ];
 
 const LOOPBACK_HOSTNAMES = new Set(['localhost', '127.0.0.1', '[::1]']);
+const AIRQR_CACHE = /^airqr-v\d+(?:-[a-f0-9]+)?$/;
 const DEV_LIKE_PORTS = new Set(['4173', '5173']);
 
 function isLoopbackHostname(hostname) {
@@ -45,14 +46,13 @@ function shouldDisableOnThisOrigin() {
   );
 }
 
-async function clearAllCaches() {
-  const keys = await caches.keys();
+async function clearAirQrCaches() {
+  const keys = (await caches.keys()).filter(key => AIRQR_CACHE.test(key));
   await Promise.all(keys.map((key) => caches.delete(key)));
 }
 
 async function reloadOpenClients() {
   const openClients = await self.clients.matchAll({
-    includeUncontrolled: true,
     type: 'window',
   });
 
@@ -73,7 +73,7 @@ if (shouldDisableOnThisOrigin()) {
   self.addEventListener('activate', (event) => {
     event.waitUntil(
       (async () => {
-        await clearAllCaches();
+        await clearAirQrCaches();
         await self.registration.unregister();
         await reloadOpenClients();
       })(),
@@ -89,8 +89,8 @@ if (shouldDisableOnThisOrigin()) {
 
   self.addEventListener('activate', (event) => {
     event.waitUntil((async () => {
-      const keys = await caches.keys();
-      const obsolete = keys.filter(key => key.startsWith('airqr-v') && key !== CACHE_NAME);
+      const keys = (await caches.keys()).filter(key => AIRQR_CACHE.test(key));
+      const obsolete = keys.filter(key => key !== CACHE_NAME);
       await Promise.all(obsolete.map(key => caches.delete(key)));
       await self.clients.claim();
     })());
