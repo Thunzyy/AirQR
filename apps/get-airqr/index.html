@@ -27,8 +27,8 @@
     <link rel="icon" href="./assets/favicon-32x32.png" sizes="32x32" />
     <link rel="apple-touch-icon" href="./assets/apple-touch-icon.png" />
     <link rel="manifest" href="./site.webmanifest" />
-    <link rel="stylesheet" href="./styles.css?v=video-1d3bde8b" />
-    <script src="./main.js?v=1.2.2" defer></script>
+    <link rel="stylesheet" href="./styles.css?v=f950f731" />
+    <script src="./main.js?v=45b1b26e" defer></script>
     <title>AirQR: Offline File Transfer via Animated QR Codes</title>
   </head>
   <body>
@@ -173,7 +173,7 @@
                   Install from Google Play for automatic updates.
                 </p>
               </div>
-              <div class="platform-actions mobile-download-actions">
+              <div class="platform-actions">
                 <a
                   class="store-link"
                   target="_blank" href="https://play.google.com/store/apps/details?id=com.airqr.mobile"
@@ -187,8 +187,13 @@
                     alt="Get it on Google Play"
                   />
                 </a>
-                <a class="button button-row" href="https://github.com/Thunzyy/AirQR/releases/download/v1.2.2/AirQR.apk" target="_blank" rel="noopener noreferrer">
-                  Download APK
+                <a
+                  class="button button-row"
+                  aria-label="Download AirQR for Android (.apk)"
+                  target="_blank" href="https://github.com/Thunzyy/AirQR/releases/download/v1.2.2/AirQR.apk"
+                  rel="noopener noreferrer"
+                >
+                  .apk
                 </a>
               </div>
             </article>
@@ -210,7 +215,7 @@
                   Signing is required before installing the IPA directly.
                 </p>
               </div>
-              <div class="platform-actions mobile-download-actions">
+              <div class="platform-actions">
                 <a
                   class="store-link"
                   target="_blank" href="https://apps.apple.com/app/airqr/id6840980709"
@@ -224,8 +229,13 @@
                     alt="Download on the App Store"
                   />
                 </a>
-                <a class="button button-row" href="https://github.com/Thunzyy/AirQR/releases/download/v1.2.2/AirQR.ipa" target="_blank" rel="noopener noreferrer">
-                  Download IPA
+                <a
+                  class="button button-row"
+                  aria-label="Download AirQR for iPhone (.ipa)"
+                  target="_blank" href="https://github.com/Thunzyy/AirQR/releases/download/v1.2.2/AirQR.ipa"
+                  rel="noopener noreferrer"
+                >
+                  .ipa
                 </a>
               </div>
             </article>
@@ -243,8 +253,8 @@
               </div>
               <div class="platform-copy">
                 <p>
-                  Install from Microsoft Store for automatic updates, or download
-                  the setup executable or portable ZIP directly.
+                  Get automatic updates from the Microsoft Store, or choose
+                  the .exe installer or portable .zip file.
                 </p>
               </div>
               <div class="platform-actions">
@@ -263,17 +273,19 @@
                 </a>
                 <a
                   class="button button-row"
+                  aria-label="Download AirQR installer for Windows (.exe)"
                   target="_blank" href="https://github.com/Thunzyy/AirQR/releases/download/v1.2.2/AirQR-windows-x64-setup.exe"
                   rel="noopener noreferrer"
                 >
-                  Setup .exe
+                  .exe
                 </a>
                 <a
                   class="button button-row"
+                  aria-label="Download AirQR portable edition for Windows (.zip)"
                   target="_blank" href="https://github.com/Thunzyy/AirQR/releases/download/v1.2.2/AirQR-windows-x64.zip"
                   rel="noopener noreferrer"
                 >
-                  Portable ZIP
+                  .zip
                 </a>
               </div>
             </article>
@@ -298,10 +310,11 @@
               <div class="platform-actions">
                 <a
                   class="button button-row"
+                  aria-label="Download AirQR for Debian or Ubuntu (.deb)"
                   target="_blank" href="https://github.com/Thunzyy/AirQR/releases/download/v1.2.2/AirQR-linux-x64.deb"
                   rel="noopener noreferrer"
                 >
-                  Download .deb
+                  .deb
                 </a>
               </div>
             </article>
@@ -338,8 +351,13 @@
                     alt="Download on the Mac App Store"
                   />
                 </a>
-                <a class="button button-row" href="https://github.com/Thunzyy/AirQR/releases/download/v1.2.2/AirQR-macos-universal.zip" target="_blank" rel="noopener noreferrer">
-                  Download ZIP
+                <a
+                  class="button button-row"
+                  aria-label="Download AirQR for macOS (.zip)"
+                  target="_blank" href="https://github.com/Thunzyy/AirQR/releases/download/v1.2.2/AirQR-macos-universal.zip"
+                  rel="noopener noreferrer"
+                >
+                  .zip
                 </a>
               </div>
             </article>
@@ -364,10 +382,11 @@
               <div class="platform-actions">
                 <a
                   class="button button-row"
+                  aria-label="Download AirQR for offline use (.html)"
                   target="_blank" href="https://github.com/Thunzyy/AirQR/releases/download/v1.2.2/AirQR-portable.html"
                   rel="noopener noreferrer"
                 >
-                  Download offline HTML
+                  .html
                 </a>
               </div>
             </article>
@@ -436,17 +455,33 @@
       <section class="trust-strip" aria-label="Privacy and availability">
         <div class="wrap">
           <div class="trust-inner">
-            <h2>Your files stay between your devices.</h2>
             <div class="trust-copy">
+              <h2>Your files stay between your devices.</h2>
               <p>
-                Encoding and decoding stay on the devices you control. There is no
-                transfer cloud, and the offline HTML file can run with the network
-                off. The data is on screen until the other camera has enough packets.
+                Your camera reads the QR codes directly from the other screen.
+                AirQR rebuilds the file on your device without uploading it.
+                The offline HTML version works the same way.
               </p>
-              <a class="button button-secondary" href="./privacy">
-                Read the privacy policy
-              </a>
             </div>
+            <svg class="trust-visual" viewBox="0 0 380 160" fill="none" aria-hidden="true">
+              <g stroke="currentColor" stroke-width="2">
+                <rect x="14" y="23" width="160" height="108" rx="9" />
+                <path d="M3 131h182q-2 10-13 10H16Q5 141 3 131Z" />
+                <path d="M77 131v3h34v-3" />
+                <rect x="298" y="9" width="76" height="142" rx="14" />
+                <path d="M326 17h20m-23 125h26" stroke-linecap="round" />
+              </g>
+              <image href="./assets/logo.svg" x="44" y="27" width="100" height="100" />
+              <g fill="var(--signal)">
+                <path opacity=".4" d="M153 61h5v5h-5zM194 96h4v4h-4zM206 70h6v6h-6zM232 52h4v4h-4zM267 98h5v5h-5zM279 68h5v5h-5z" />
+                <path opacity=".75" d="M155 83h7v7h-7zM187 64h7v7h-7zM216 89h6v6h-6zM245 65h6v6h-6zM283 87h5v5h-5z" />
+                <path d="M184 78h5v5h-5zM202 81h5v5h-5zM226 70h8v8h-8zM239 86h6v6h-6zM262 76h7v7h-7z" />
+              </g>
+              <g stroke="var(--signal)" stroke-linejoin="round" stroke-linecap="round">
+                <path d="M336 54q8 6 21 8v14q0 17-21 28-21-11-21-28V62q13-2 21-8Z" fill="var(--signal-soft)" stroke-width="2" />
+                <path d="m327 78 6 6 12-13" stroke-width="3" />
+              </g>
+            </svg>
           </div>
         </div>
       </section>

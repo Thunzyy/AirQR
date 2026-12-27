@@ -7,7 +7,7 @@ const recommendations = {
   ios: {
     label: "Download on the App Store",
     href: "https://apps.apple.com/app/airqr/id6840980709",
-    device: "an iPhone or iPad",
+    device: "iPhone or iPad",
   },
   windows: {
     label: "Get it from Microsoft Store",
@@ -55,9 +55,6 @@ function applyRecommendation() {
   const row = document.querySelector(`[data-platform="${platform}"]`);
   if (!row) return;
   row.classList.add("is-recommended");
-  // The visitor's own build comes first, in the DOM too, so tab order
-  // and reading order match what is on screen.
-  row.parentElement?.prepend(row);
 
   const titleLine = row.querySelector(".platform-title-line");
   if (titleLine) {
@@ -69,7 +66,7 @@ function applyRecommendation() {
 
   const note = document.querySelector("[data-detect-note]");
   if (note) {
-    note.textContent = `This looks like ${recommendation.device}, so its build comes first. Every other build is listed too.`;
+    note.textContent = `Highlighted for ${recommendation.device}.`;
   }
 }
 

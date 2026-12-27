@@ -8,7 +8,7 @@ Reading this as: a product download page for technical users who move files betw
 
 - **Theme: dark only.** Every product screenshot on the page is the dark AirQR UI, and a light page would frame them as foreign objects. A QR code is also read best as a white square on a dark field, so the dark page leaves the QR as the brightest thing on screen.
 - **Palette:** near-black ground `#111213`, one warm off-white for text `#f5f5f4`, white for the primary action. Grey comes only from alpha steps of the text color.
-- **Accent: logo cyan `#48c2e1`.** It is the only color in the AirQR logo, so the one accent on the page ties back to the mark in the header. On this page it marks one thing only: the build that fits the visitor's device (a "Your device" tag, the card ring and a soft cyan wash at the top of that card, which is also moved to the first slot). It never decorates.
+- **Accent: logo cyan `#48c2e1`.** It is the only color in the AirQR logo, so the one accent on the page ties back to the mark in the header. It highlights the matching build in place, the transfer between the illustrated devices.
 - **Demo.** The 16:9 player shows a computer and phone on a dark background with the original AirQR accent color. Keep the entire picture visible at every viewport size.
 - **Type:** the system UI stack, heavy (800) and tightly tracked for display, regular for body. The reason is speed and a native feel on every platform AirQR ships to, with no web font request and no CSP exception.
 - **Radius:** 14 px controls, 22 to 28 px cards, pills only for the nav action and the recommendation tag.
@@ -16,7 +16,7 @@ Reading this as: a product download page for technical users who move files betw
 ## Layout rules
 
 - No eyebrow labels, no numbered counters, no pill chips repeating the copy.
-- Sections do not share one template: a split heading for the "why", a stacked heading over one download panel (the visitor's build as a featured row, every other build as an aligned compact row), a title above the three screenshots, and a two-column closing card.
+- Sections do not share one template: a split heading for the "why", a stacked heading over one download panel (fixed platform order, store badges beside a shared column of download icons and file extensions), a title above the three screenshots, and a closing privacy card with a laptop and phone illustration. The policy link stays in the footer.
 - Hover feedback only on things you can click.
 
 ## Motion
