@@ -72,12 +72,7 @@ export function normalizeIncompleteProgress(
     total,
     totalIsEstimate,
     progressPercent,
-    totalLabel:
-      denominator > 0
-        ? totalIsEstimate
-          ? `${denominator}`
-          : `${denominator}`
-        : "?",
+    totalLabel: denominator > 0 ? `${denominator}` : "?",
   };
 }
 

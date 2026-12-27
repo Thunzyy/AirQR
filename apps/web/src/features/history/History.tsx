@@ -822,11 +822,7 @@ const History: React.FC<HistoryProps> = ({
                         )
                       : 0;
                 const totalLabel =
-                  item.total && item.total > 0
-                    ? item.totalIsEstimate
-                      ? `${item.total}`
-                      : `${item.total}`
-                    : "?";
+                  item.total && item.total > 0 ? `${item.total}` : "?";
                 const showCloudIcon =
                   item.source === 'server' || Boolean(item.remoteSessionId);
                 const serverReceived = Number(item.serverReceived);

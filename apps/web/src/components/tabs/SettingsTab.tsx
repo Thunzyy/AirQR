@@ -930,7 +930,7 @@ const SettingsTab: React.FC = () => {
                 >
                   <span className="text-xl">{preset.emoji}</span>
                   <div className="flex-1">
-                    <div className={`font-bold ${scannerPreset === presetKey ? "text-[var(--airqr-text-primary)]" : "text-[var(--airqr-text-primary)]"}`}>
+                    <div className="font-bold text-[var(--airqr-text-primary)]">
                       {presetName}
                     </div>
                     <div className="text-xs text-[var(--airqr-text-muted)]">
