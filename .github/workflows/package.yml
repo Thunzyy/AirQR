@@ -5,9 +5,57 @@ on:
 permissions:
   contents: read
 jobs:
-  windows:
-    runs-on: windows-2022
-    timeout-minutes: 45
+  build-ios:
+    runs-on: macos-15-intel
+    timeout-minutes: 35
+    env:
+      # device_info_plus 12.4.0 uses NSProcessInfo APIs from the iOS 26.1 SDK.
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+    defaults:
+      run:
+        working-directory: apps/flutter
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.38.6'
+          channel: stable
+          cache: true
+
+      - name: Set up the Rust target for iPhone
+        run: rustup target add aarch64-apple-ios
+
+      - name: Build Flutter for iPhone without signing
+        run: |
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+          flutter pub get --enforce-lockfile
+          flutter build ios --release --no-codesign
+
+      - name: Package and verify the unsigned IPA
+        run: |
+          cd build/ios/iphoneos
+          test -f Runner.app/Info.plist
+          mkdir -p Payload
+          ditto Runner.app Payload/Runner.app
+          ditto -c -k --keepParent Payload airqr-ios-unsigned.ipa
+          unzip -tq airqr-ios-unsigned.ipa
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: airqr-ios-unsigned
+          compression-level: 0
+          path: apps/flutter/build/ios/iphoneos/airqr-ios-unsigned.ipa
+          if-no-files-found: error
+  build-macos:
+    runs-on: macos-15-intel
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: apps/flutter
     steps:
       - uses: actions/checkout@v6
         with:
@@ -15,43 +63,58 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.38.6'
-      - name: Build Windows installer and ZIP
+          channel: stable
+          cache: true
+      - name: Set up universal Rust targets
+        run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
+      - name: Build the release app
         run: |
-          if (!(Test-Path "C:\Program Files (x86)\Inno Setup 6\ISCC.exe")) {
-            choco install innosetup -y --no-progress
-          }
-          $env:PYTHONUTF8 = "1"
-          git config --local core.autocrlf false
-          git checkout-index --force --all
-          $path = "apps/flutter/assets/web/airqr-portable.html"
-          if ((git hash-object --no-filters $path) -ne (git rev-parse "HEAD:$path")) { throw "HTML export changed during checkout" }
-          $cm = 'apps/flutter/rust_builder/cargokit/cmake/cargokit.cmake'
-          (Get-Content $cm -Raw).Replace('COMMAND powershell ', 'COMMAND pwsh ') | Set-Content $cm -NoNewline
-          $cmd = 'apps/flutter/rust_builder/cargokit/run_build_tool.cmd'
-          (Get-Content $cmd -Raw) -replace "\r?\n", "`r`n" | Set-Content $cmd -NoNewline
-          Push-Location apps/flutter
           flutter pub get --enforce-lockfile
-          if ($LASTEXITCODE -ne 0) { exit 1 }
-          flutter build windows --release --no-pub -v
-          if ($LASTEXITCODE -ne 0) {
-            cargo build --manifest-path rust/Cargo.toml --release --locked
-            if ($LASTEXITCODE -ne 0) { exit 1 }
-            $lib = (Resolve-Path rust/target/release/rust_lib_airqr_mobile.dll).Path.Replace('\','/')
-            $plugin = 'rust_builder/windows/CMakeLists.txt'
-            (Get-Content $plugin -Raw) -replace 'apply_cargokit\([^\r\n]+', ('set(rust_lib_airqr_mobile_cargokit_lib "' + $lib + '")') | Set-Content $plugin -NoNewline
-            flutter build windows --release --no-pub -v
-            if ($LASTEXITCODE -ne 0) { exit 1 }
-          }
-          Pop-Location
-          Get-Item apps/flutter/build/windows/x64/runner/Release/rust_lib_airqr_mobile.dll -ErrorAction Stop
-          python build/flutter_bundle.py --only windows --collect-only
-          if ($LASTEXITCODE -ne 0) { exit 1 }
-          Get-Item dist/Windows/AirQR-windows-x64-setup.exe, dist/Windows/AirQR-windows-x64.zip -ErrorAction Stop
+          flutter build macos --release
+      - name: Verify, launch and package
+        run: |
+          app=build/macos/Build/Products/Release/AirQR.app
+          test -f "$app/Contents/Info.plist"
+          lipo "$app/Contents/MacOS/AirQR" -verify_arch arm64 x86_64
+          lipo "$app/Contents/MacOS/AirQR" -archs
+          codesign --force --deep --sign - --entitlements macos/Runner/Release.entitlements "$app"
+          codesign --verify --deep --strict "$app"
+          probe=build/macos/KeychainSmoke.app
+          mkdir -p "$probe/Contents/MacOS"
+          swiftc ../../tests/native/macos_keychain_smoke.swift -o "$probe/Contents/MacOS/KeychainSmoke"
+          /usr/libexec/PlistBuddy -c 'Add :CFBundleIdentifier string fr.pgnrd.airqr.keychain-smoke' "$probe/Contents/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Add :CFBundleExecutable string KeychainSmoke' "$probe/Contents/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Add :CFBundlePackageType string APPL' "$probe/Contents/Info.plist"
+          codesign --force --sign - --entitlements macos/Runner/Release.entitlements "$probe"
+          "$probe/Contents/MacOS/KeychainSmoke" > macos-keychain.log 2>&1
+          cat macos-keychain.log
+          "$app/Contents/MacOS/AirQR" > macos-launch.log 2>&1 &
+          app_pid=$!
+          sleep 10
+          if ! kill -0 "$app_pid"; then
+            cat macos-launch.log
+            /usr/bin/log show --last 2m --style compact --predicate 'process == "amfid" OR process == "AirQR"' || true
+            exit 1
+          fi
+          screencapture -x macos-launch.png || true
+          kill "$app_pid"
+          mkdir -p build/macos/package
+          ditto -c -k --sequesterRsrc --keepParent "$app" build/macos/package/AirQR-macos-universal.zip
+          unzip -tq build/macos/package/AirQR-macos-universal.zip
+          shasum -a 256 build/macos/package/AirQR-macos-universal.zip
       - uses: actions/upload-artifact@v7
         with:
-          name: airqr-windows
-          path: |
-            dist/Windows/AirQR-windows-x64-setup.exe
-            dist/Windows/AirQR-windows-x64.zip
+          name: airqr-macos
           compression-level: 0
+          path: |
+            apps/flutter/build/macos/package/AirQR-macos-universal.zip
+            apps/flutter/macos-launch.log
+            apps/flutter/macos-keychain.log
+            apps/flutter/macos-launch.png
           if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: airqr-macos-diagnostics
+          path: apps/flutter/macos-*.log
+          if-no-files-found: ignore
