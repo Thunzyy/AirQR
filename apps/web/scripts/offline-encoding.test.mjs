@@ -46,6 +46,14 @@ test("the first GIF encodes and decodes offline, including after a reload", { ti
           failedAssets.push(request.url());
         }
       });
+      if (offlineDecode) {
+        // Another app cached the same root URL before AirQR was installed.
+        await page.goto(url + "/favicon-32x32.png");
+        await page.evaluate(async () => {
+          const cache = await caches.open("other-app");
+          await cache.put("/", new Response("Other app"));
+        });
+      }
       await page.goto(url);
       await page.locator('input[type="file"]').first().waitFor({ state: "attached" });
       await page.waitForFunction(() => navigator.serviceWorker.controller?.state === "activated");
@@ -54,6 +62,11 @@ test("the first GIF encodes and decodes offline, including after a reload", { ti
       // Shut down the preview for the last, fully disconnected round trip.
       if (offlineDecode) await server.close();
       if (reload) await page.reload();
+      if (offlineDecode) {
+        assert.notEqual(await page.locator("body").innerText(), "Other app");
+        assert.equal(await page.evaluate(async () =>
+          (await caches.match("/", { cacheName: "other-app" }))?.text()), "Other app");
+      }
       assert.equal(await page.evaluate(() => navigator.onLine), false);
       await page.locator('input[type="file"]').first().setInputFiles({
         name: "payload.bin", mimeType: "application/octet-stream", buffer: bytes,
