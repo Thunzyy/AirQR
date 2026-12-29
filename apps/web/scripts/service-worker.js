@@ -113,7 +113,7 @@ if (shouldDisableOnThisOrigin()) {
     // Network-first for HTML pages (always get latest)
     if (request.mode === 'navigate') {
       event.respondWith(
-        fetch(request).catch(() => caches.match('/')),
+        fetch(request).catch(() => caches.match('/', { cacheName: CACHE_NAME })),
       );
       return;
     }
@@ -141,14 +141,14 @@ if (shouldDisableOnThisOrigin()) {
             }
             return response;
           })
-          .catch(() => caches.match(request)),
+          .catch(() => caches.match(request, { cacheName: CACHE_NAME })),
       );
       return;
     }
 
     // Cache-first for passive assets (images/fonts) with network fill.
     event.respondWith(
-      caches.match(request).then((cached) => {
+      caches.match(request, { cacheName: CACHE_NAME }).then((cached) => {
         if (cached) return cached;
         return fetch(request).then((response) => {
           if (response.ok && (url.pathname.match(/\.(png|jpg|jpeg|gif|webp|svg|woff2?)$/))) {
