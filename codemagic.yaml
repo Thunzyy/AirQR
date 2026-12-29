@@ -187,3 +187,22 @@ workflows:
         submit_to_app_store: true
         cancel_previous_submissions: false
         release_type: AFTER_APPROVAL
+  airqr-status:
+    name: Check AirQR store versions
+    instance_type: mac_mini_m2
+    max_build_duration: 5
+    integrations:
+      app_store_connect: AirQR
+    scripts:
+      - name: Read AirQR version states
+        script: |
+          set -euo pipefail
+          app-store-connect apps app-store-versions 6840980709 --json | python3 -c '
+          import json,sys
+          versions=json.load(sys.stdin)
+          if isinstance(versions,dict):
+              versions=versions.get("data",[versions])
+          for entry in versions:
+              a=entry.get("attributes",entry)
+              print("AirQR status",a.get("platform"),a.get("versionString"),a.get("appStoreState"),a.get("appVersionState"),a.get("releaseType"))
+          '
