@@ -5,49 +5,41 @@ on:
 permissions:
   contents: read
 jobs:
-  windows:
-    runs-on: windows-2022
+  android:
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.38.6'
-      - name: Build Windows installer and ZIP
+      - name: Build unsigned Android packages for offline signing
+        working-directory: apps/flutter
         run: |
-          if (!(Test-Path "C:\Program Files (x86)\Inno Setup 6\ISCC.exe")) {
-            choco install innosetup -y --no-progress
-          }
-          $env:PYTHONUTF8 = "1"
-          $cm = 'apps/flutter/rust_builder/cargokit/cmake/cargokit.cmake'
-          (Get-Content $cm -Raw).Replace('COMMAND powershell ', 'COMMAND pwsh ') | Set-Content $cm -NoNewline
-          $cmd = 'apps/flutter/rust_builder/cargokit/run_build_tool.cmd'
-          (Get-Content $cmd -Raw) -replace "\r?\n", "`r`n" | Set-Content $cmd -NoNewline
-          Push-Location apps/flutter
+          rustup target add aarch64-linux-android x86_64-linux-android
+          chmod +x rust_builder/cargokit/run_build_tool.sh
+          sed -i 's/signingConfigs.getByName("debug")/null/' android/app/build.gradle.kts
+          sed -i 's/-Xmx8G/-Xmx4G/' android/gradle.properties
           flutter pub get --enforce-lockfile
-          if ($LASTEXITCODE -ne 0) { exit 1 }
-          flutter build windows --release --no-pub -v
-          if ($LASTEXITCODE -ne 0) {
-            cargo build --manifest-path rust/Cargo.toml --release --locked
-            if ($LASTEXITCODE -ne 0) { exit 1 }
-            $lib = (Resolve-Path rust/target/release/rust_lib_airqr_mobile.dll).Path.Replace('\','/')
-            $plugin = 'rust_builder/windows/CMakeLists.txt'
-            (Get-Content $plugin -Raw) -replace 'apply_cargokit\([^\r\n]+', ('set(rust_lib_airqr_mobile_cargokit_lib "' + $lib + '")') | Set-Content $plugin -NoNewline
-            flutter build windows --release --no-pub -v
-            if ($LASTEXITCODE -ne 0) { exit 1 }
-          }
-          Pop-Location
-          Get-Item apps/flutter/build/windows/x64/runner/Release/rust_lib_airqr_mobile.dll -ErrorAction Stop
-          python build/flutter_bundle.py --only windows --collect-only
-          if ($LASTEXITCODE -ne 0) { exit 1 }
-          Get-Item dist/Windows/AirQR-windows-x64-setup.exe, dist/Windows/AirQR-windows-x64.zip -ErrorAction Stop
+          flutter build appbundle --release --target-platform android-arm64,android-x64
+          ! grep -q IntegrationTestPlugin android/app/src/main/java/io/flutter/plugins/GeneratedPluginRegistrant.java
+          cd android
+          ./gradlew :app:assembleRelease -Ptarget-platform=android-arm64,android-x64 --max-workers=3
+          cd ..
+          mkdir -p unsigned
+          cp build/app/outputs/apk/release/*unsigned.apk unsigned/AirQR.apk
+          cp build/app/outputs/bundle/release/*.aab unsigned/AirQR.aab
+          unzip -tq unsigned/AirQR.apk
+          unzip -tq unsigned/AirQR.aab
       - uses: actions/upload-artifact@v7
         with:
-          name: airqr-windows
-          path: |
-            dist/Windows/AirQR-windows-x64-setup.exe
-            dist/Windows/AirQR-windows-x64.zip
+          name: airqr-android-unsigned
+          path: apps/flutter/unsigned/
           compression-level: 0
           if-no-files-found: error
