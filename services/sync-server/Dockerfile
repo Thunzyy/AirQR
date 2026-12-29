@@ -10,7 +10,7 @@ RUN npm run build
 
 FROM python:3.12-slim AS runtime
 
-ARG AIRQR_VERSION=1.2.2
+ARG AIRQR_VERSION=1.2.3
 ARG AIRQR_COMMIT=unknown
 ARG AIRQR_BUILD_TIME=unknown
 
