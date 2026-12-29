@@ -266,12 +266,4 @@ export class QRWorkerPool {
   getPoolSize(): number {
     return this.poolSize;
   }
-
-  getActiveWorkerCount(): number {
-    return this.activeWorkers.size;
-  }
-
-  getQueueSize(): number {
-    return this.taskQueue.length;
-  }
 }
