@@ -977,17 +977,17 @@ class SettingsSyncSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        Padding(
+          padding: const EdgeInsets.only(right: 16, bottom: 8),
+          child: Align(
+            alignment: Alignment.centerRight,
+            child: _ServerConnectivityBadge(connected: isServerConnected),
+          ),
+        ),
         SettingsCard(
           backgroundColor: palette.cardBackgroundColor,
           borderColor: palette.subtleBorderColor,
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
-              child: Align(
-                alignment: Alignment.centerRight,
-                child: _ServerConnectivityBadge(connected: isServerConnected),
-              ),
-            ),
             SettingsSwitchTile(
               label: l10n.settings_enableSync,
               subtitle: l10n.settings_enableSyncDesc,

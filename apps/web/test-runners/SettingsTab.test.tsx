@@ -561,6 +561,16 @@ describe('SettingsTab server auth flow', () => {
     expect(screen.getByText('Signed out from this browser.')).toBeInTheDocument();
   });
 
+  it('shows Local Only above the synchronization card', async () => {
+    useSettingsStore.getState().setUploadConfig({ enabled: false });
+    render(<SettingsTab />);
+    await openSettingsSection(/Synchronization/i);
+
+    const toggle = activeSection().getByRole('switch', { name: 'Enable synchronization' });
+    const card = toggle.closest('.airqr-settings-group');
+    expect(card?.previousElementSibling).toContainElement(screen.getByText('Local Only'));
+  });
+
   it('exposes accessible names for the sync and selector controls', async () => {
     fetchMock.mockResolvedValueOnce(
       new Response(JSON.stringify({ enabled: true, authorized: false }), {

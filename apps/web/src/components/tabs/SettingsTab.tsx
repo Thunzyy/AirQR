@@ -1138,15 +1138,16 @@ const SettingsTab: React.FC = () => {
       </div>
 
       {/* SYNCHRONIZATION SECTION */}
-      <div id="sync-section" className={`airqr-settings-group scroll-mt-4 ${selectedSettingsSection === 'sync' ? '' : 'hidden'}`}>
-        <div className="mb-4 flex justify-end">
+      {selectedSettingsSection === 'sync' && (
+        <div className="-mb-2 flex justify-end pr-5">
           <span
             className={`inline-flex items-center rounded-full border px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide ${syncStatusBadge.className}`}
           >
             {syncStatusBadge.label}
           </span>
         </div>
-
+      )}
+      <div id="sync-section" className={`airqr-settings-group scroll-mt-14 ${selectedSettingsSection === 'sync' ? '' : 'hidden'}`}>
         <Toggle
           label={t('settings.enableSync')}
           description={t('settings.enableSyncDesc')}
