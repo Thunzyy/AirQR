@@ -206,3 +206,41 @@ workflows:
               a=entry.get("attributes",entry)
               print("AirQR status",a.get("platform"),a.get("versionString"),a.get("appStoreState"),a.get("appVersionState"),a.get("releaseType"))
           '
+  airqr-submit-existing-mac:
+    name: Submit the processed AirQR Mac build 19
+    instance_type: mac_mini_m2
+    max_build_duration: 5
+    integrations:
+      app_store_connect: AirQR
+    scripts:
+      - name: Submit AirQR Mac build 19 after the preceding release
+        script: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, subprocess
+          from pathlib import Path
+          def query(*args):
+              return json.loads(subprocess.check_output(["app-store-connect", *args, "--json"]))
+          app = "6840980709"
+          builds = query("builds", "list", "--app-id", app, "--platform", "MAC_OS",
+                         "--pre-release-version", "1.2.3", "--build-version-number", "19",
+                         "--processing-state", "VALID", "--not-expired")
+          if len(builds) != 1 or str(builds[0]["attributes"]["version"]) != "19":
+              raise SystemExit("AirQR result: cannot identify a valid Mac build 19")
+          print("AirQR result: Mac 1.2.3 build 19 is valid")
+          versions = query("apps", "app-store-versions", app, "--platform", "MAC_OS")
+          states = {v["attributes"]["versionString"]: v["attributes"]["appStoreState"] for v in versions}
+          print("AirQR status", states)
+          if states.get("1.2.0") != "READY_FOR_SALE" or "1.2.3" in states or any(
+              s not in ("READY_FOR_SALE", "REPLACED_WITH_NEW_VERSION") for s in states.values()
+          ):
+              raise SystemExit("AirQR result: hold, preserving current reviews and drafts")
+          notes = json.loads(Path("release_notes.json").read_text())
+          localized = [{"locale": n["language"], "whats_new": n["text"]} for n in notes]
+          if len({n["locale"] for n in localized}) != 13:
+              raise SystemExit("Incomplete release notes")
+          subprocess.run(["app-store-connect", "builds", "submit-to-app-store", builds[0]["id"],
+                          "--platform", "MAC_OS", "--release-type", "AFTER_APPROVAL",
+                          "--version-string", "1.2.3", "--app-store-version-localizations",
+                          json.dumps(localized)], check=True)
+          PY
