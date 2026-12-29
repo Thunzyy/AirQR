@@ -23,7 +23,7 @@ flutter_bundle = load_build_module("flutter_bundle")
 def test_release_versions_match_canonical_version():
     project_root = Path(__file__).resolve().parents[2]
 
-    assert version_check.read_release_version(project_root) == "1.2.2"
+    assert version_check.read_release_version(project_root) == "1.2.3"
     assert version_check.version_errors(project_root) == []
 
 
@@ -33,11 +33,11 @@ def test_flutter_artifact_metadata_uses_release_version():
         project_root / "apps" / "flutter" / "pubspec.yaml"
     )
 
-    assert (version, build_number) == ("1.2.2", "18")
+    assert (version, build_number) == ("1.2.3", "19")
     pubspec = (
         project_root / "apps" / "flutter" / "pubspec.yaml"
     ).read_text(encoding="utf-8")
-    assert "msix_version: 1.2.18.0" in pubspec
+    assert "msix_version: 1.2.19.0" in pubspec
 
     script = flutter_bundle.build_inno_setup_script(
         source_dir=Path("staging"),

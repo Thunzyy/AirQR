@@ -64,10 +64,12 @@ def test_hero_plays_the_local_film_on_request() -> None:
     assert {"controls", "playsinline", 'preload="metadata"'} <= set(player)
     assert "autoplay" not in player
     assert "data-qr-player" not in html
-    for attr, suffix in (("src", ".mp4"), ("poster", ".jpg")):
+    for attr, suffix in (("src", ".mp4"), ("poster", ".png")):
         path = next(prop.split('"')[1] for prop in player if prop.startswith(attr + "="))
         assert path.startswith("./assets/") and path.endswith(suffix)
         assert (SITE / path).stat().st_size > 0
+        if attr == "poster":
+            assert (SITE / path).read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
 
 
 def test_static_site_has_no_inline_code_and_all_local_assets_exist() -> None:
