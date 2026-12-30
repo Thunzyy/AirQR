@@ -1195,6 +1195,31 @@ class AppLocalizationsFr extends AppLocalizations {
   String get settings_serverSyncSection => 'SYNCHRONISATION';
 
   @override
+  String get settings_headersApplied => 'En-têtes appliqués';
+
+  @override
+  String get settings_headersInvalid =>
+      'Vérifiez l’adresse HTTPS, les noms et les valeurs.';
+
+  @override
+  String get settings_httpHeaders => 'En-têtes HTTP';
+
+  @override
+  String get settings_addHeader => 'Ajouter un en-tête';
+
+  @override
+  String get settings_headerName => 'Nom de l’en-tête';
+
+  @override
+  String get settings_headerValue => 'Valeur';
+
+  @override
+  String get settings_removeHeader => 'Retirer';
+
+  @override
+  String get settings_applyHeaders => 'Appliquer';
+
+  @override
   String get settings_enableSync => 'Activer la synchronisation';
 
   @override

@@ -27,6 +27,7 @@ import 'settings_page_sections.dart';
 import 'settings_page_widgets.dart';
 import 'settings_sync_controller.dart';
 import 'sync_settings.dart';
+import 'sync_headers.dart';
 import 'websocket_sync.dart';
 
 enum SettingsPageSectionTarget { offlineWeb }
@@ -318,6 +319,7 @@ class _SettingsPageState extends State<SettingsPage> {
           _shouldReplaceWithRestoredLocalServerUrl(
             _serverUrlController.text.trim(),
           )) {
+        SyncHeaders.clear();
         _serverUrlController.text = restoredLocalServerUrl;
         _syncSettings = _syncSettings.copyWith(
           serverUrl: restoredLocalServerUrl,
@@ -705,6 +707,7 @@ class _SettingsPageState extends State<SettingsPage> {
       return;
     }
 
+    SyncHeaders.clear();
     _serverUrlController.text = result.serverUrl!;
     _usernameController.text = request.username.trim();
     _passwordController.text = request.password;
@@ -1073,12 +1076,19 @@ class _SettingsPageState extends State<SettingsPage> {
         setState(() {
           _syncSettings = _syncSettings.copyWith(enabled: v);
           if (!v) {
+            SyncHeaders.clear();
             _serverConnectivityStatus = _ServerConnectivityStatus.unavailable;
           }
         });
         await _saveSyncSettings();
         if (mounted && _syncSettings.isConfigured && !_hasSyncDraftChanges) {
           unawaited(_loadExportConfig());
+        }
+      },
+      onHeadersChanged: () {
+        if (_syncSettings.isConfigured) {
+          widget.settingsChangedNotifier.value++;
+          if (!_hasSyncDraftChanges) unawaited(_loadExportConfig());
         }
       },
       onSyncDraftChanged: () {

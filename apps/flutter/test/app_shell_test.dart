@@ -562,7 +562,8 @@ void main() {
       of: details,
       matching: find.byType(TextField),
     );
-    expect(fields, findsNWidgets(3));
+    expect(fields, findsNWidgets(4));
+    expect(tester.widget<TextField>(fields.last).enabled, isFalse);
     final nav = find.byKey(const Key('airqr-bottom-nav'));
     final navElement = tester.element(nav);
     final navRect = tester.getRect(nav);
@@ -605,7 +606,7 @@ void main() {
         values[index],
       );
     }
-    expect(tester.widget<TextField>(fields.last).obscureText, isTrue);
+    expect(tester.widget<TextField>(fields.at(2)).obscureText, isTrue);
     expect(tester.takeException(), isNull);
   });
 

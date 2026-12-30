@@ -2123,6 +2123,54 @@ abstract class AppLocalizations {
   /// **'SYNCHRONIZATION'**
   String get settings_serverSyncSection;
 
+  /// No description provided for @settings_headersApplied.
+  ///
+  /// In en, this message translates to:
+  /// **'Headers applied'**
+  String get settings_headersApplied;
+
+  /// No description provided for @settings_headersInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the HTTPS address, names and values.'**
+  String get settings_headersInvalid;
+
+  /// No description provided for @settings_httpHeaders.
+  ///
+  /// In en, this message translates to:
+  /// **'HTTP headers'**
+  String get settings_httpHeaders;
+
+  /// No description provided for @settings_addHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'Add header'**
+  String get settings_addHeader;
+
+  /// No description provided for @settings_headerName.
+  ///
+  /// In en, this message translates to:
+  /// **'Header name'**
+  String get settings_headerName;
+
+  /// No description provided for @settings_headerValue.
+  ///
+  /// In en, this message translates to:
+  /// **'Value'**
+  String get settings_headerValue;
+
+  /// No description provided for @settings_removeHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get settings_removeHeader;
+
+  /// No description provided for @settings_applyHeaders.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply'**
+  String get settings_applyHeaders;
+
   /// No description provided for @settings_enableSync.
   ///
   /// In en, this message translates to:
