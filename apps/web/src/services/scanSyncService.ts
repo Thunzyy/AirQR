@@ -1,3 +1,4 @@
+import { syncFetch } from './syncHeaders';
 /**
  * Fetch history and files from the scan sync server.
  */
@@ -263,7 +264,7 @@ export async function fetchServerHistory(
     headers['If-None-Match'] = options.etag;
   }
 
-  const response = await fetch(endpoint, {
+  const response = await syncFetch(endpoint, {
     headers,
     credentials,
     cache: 'no-store',
@@ -315,7 +316,7 @@ export async function fetchServerFile(
     baseUrl,
     `api/scan/session/${encodeURIComponent(sessionId)}/file`
   );
-  const response = await fetch(endpoint, {
+  const response = await syncFetch(endpoint, {
     headers: buildAuthHeaders(config),
     credentials: resolveFetchCredentials(endpoint),
     cache: 'no-store',
@@ -355,7 +356,7 @@ export async function fetchServerHistoryFile(
     baseUrl,
     `api/history/item/${encodeURIComponent(historyId)}/file`
   );
-  const response = await fetch(endpoint, {
+  const response = await syncFetch(endpoint, {
     headers: buildAuthHeaders(config),
     credentials: resolveFetchCredentials(endpoint),
     cache: 'no-store',
@@ -392,7 +393,7 @@ export async function deleteServerSession(
   }
 
   const endpoint = buildServerEndpoint(baseUrl, `api/scan/session/${encodeURIComponent(sessionId)}`);
-  const response = await fetch(endpoint, {
+  const response = await syncFetch(endpoint, {
     method: 'DELETE',
     headers: buildAuthHeaders(config),
     credentials: resolveFetchCredentials(endpoint),
@@ -417,7 +418,7 @@ export async function deleteServerHistoryItem(
   }
 
   const endpoint = buildServerEndpoint(baseUrl, `api/history/item/${encodeURIComponent(historyId)}`);
-  const response = await fetch(endpoint, {
+  const response = await syncFetch(endpoint, {
     method: 'DELETE',
     headers: buildAuthHeaders(config),
     credentials: resolveFetchCredentials(endpoint),
@@ -460,7 +461,7 @@ export async function fetchServerPackets(
       query.size > 0 ? `?${query.toString()}` : ''
     }`
   );
-  const response = await fetch(endpoint, {
+  const response = await syncFetch(endpoint, {
     headers: {
       ...buildAuthHeaders(config),
       Accept: `${PACKET_PAGE_CONTENT_TYPE}, application/json`,
@@ -519,7 +520,7 @@ export async function fetchServerSession(
     baseUrl,
     `api/scan/session/${encodeURIComponent(sessionId)}`
   );
-  const response = await fetch(endpoint, {
+  const response = await syncFetch(endpoint, {
     headers: buildAuthHeaders(config),
     credentials: resolveFetchCredentials(endpoint),
     cache: 'no-store',

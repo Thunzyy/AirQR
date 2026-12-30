@@ -19,6 +19,8 @@ import {
 const logger = createLogger('ui:settingsTab');
 
 import { Button, Toggle, Icon, HelpTip } from '../ui';
+import { SyncHeaders } from '../settings/SyncHeaders';
+import { clearHeaders } from '../../services/syncHeaders';
 import HistoryRetentionSetting from '../settings/HistoryRetentionSetting';
 import LiveColorSettings from '../encoder/LiveColorSettings';
 import { useConfirmDialog } from '../ui/useConfirmDialog';
@@ -1153,6 +1155,7 @@ const SettingsTab: React.FC = () => {
           description={t('settings.enableSyncDesc')}
           checked={uploadConfig.enabled}
           onChange={(enabled) => {
+            if (!enabled) clearHeaders();
             // Set default URL when enabling sync for the first time
             if (enabled && !uploadConfig.url) {
               setUploadConfig({
@@ -1184,6 +1187,7 @@ const SettingsTab: React.FC = () => {
                 type="url"
                 value={uploadConfig.url}
                 onChange={(e) => {
+                  clearHeaders();
                   setUploadConfig({ url: e.target.value });
                   clearSyncTestResult();
                 }}
@@ -1202,6 +1206,12 @@ const SettingsTab: React.FC = () => {
                 </span>
               </div>
             </div>
+
+            <SyncHeaders
+              key={uploadConfig.url}
+              origin={syncBaseUrl ?? ''}
+              onChange={clearSyncTestResult}
+            />
 
             {/* Username */}
             <div>

@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import SettingsTab from '@web/components/tabs/SettingsTab';
 import { useSettingsSync } from '@web/hooks/useSettingsSync';
+import { headersFor } from '@web/services/syncHeaders';
 import * as serverAuth from '@web/services/serverAuth';
 import { resetServerAuthStatusCache } from '@web/services/serverAuth';
 import { useEncoderStore, useScannerStore, useSettingsStore, useToastStore } from '@web/store';
@@ -569,6 +570,30 @@ describe('SettingsTab server auth flow', () => {
     const toggle = activeSection().getByRole('switch', { name: 'Enable synchronization' });
     const card = toggle.closest('.airqr-settings-group');
     expect(card?.previousElementSibling).toContainElement(screen.getByText('Local Only'));
+  });
+
+  it('applies gateway headers in memory and clears them on a server change', async () => {
+    fetchMock.mockImplementation(async () =>
+      Response.json({ enabled: true, authorized: false })
+    );
+    render(<SettingsTab />);
+    await openSettingsSection(/Synchronization/i);
+    await userEvent.click(screen.getByRole('switch', { name: 'HTTP headers' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Cloudflare Access' }));
+    const values = screen.getAllByLabelText('Value');
+    await userEvent.type(values[0], 'id-for-test');
+    await userEvent.type(values[1], 'secret-for-test');
+    await userEvent.click(screen.getByRole('button', { name: 'Apply' }));
+    expect(headersFor('https://sync.example.test')?.[1].name).toBe('CF-Access-Client-Secret');
+    expect(JSON.stringify(localStorage)).not.toContain('secret-for-test');
+    await waitFor(() => {
+      expect(fetchMock.mock.calls.some(([, init]) =>
+        new Headers(init?.headers).get('CF-Access-Client-Secret') === 'secret-for-test'
+      )).toBe(true);
+    });
+    await userEvent.clear(screen.getByLabelText('Server URL'));
+    expect(headersFor('https://sync.example.test')).toBeUndefined();
+    expect(screen.getByRole('switch', { name: 'HTTP headers' })).not.toBeChecked();
   });
 
   it('exposes accessible names for the sync and selector controls', async () => {

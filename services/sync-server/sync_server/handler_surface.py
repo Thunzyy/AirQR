@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from http import HTTPStatus
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -22,6 +23,17 @@ def _is_api_path(path: str) -> bool:
 def _is_auth_enabled(handler: "SyncRequestHandler") -> bool:
     auth = getattr(handler.context, "auth", None)
     return bool(getattr(auth, "enabled", False))
+
+
+def allowed_headers(handler, required: str) -> str:
+    # Preserve the existing origin policy. Only add bounded, syntactically
+    # valid header names on the preflight, never any of their values.
+    requested = handler.headers.get("Access-Control-Request-Headers", "")
+    names = [name.strip() for name in requested.split(",")]
+    known = set(required.lower().split(", "))
+    extra = [name for name in names if name.lower() not in known
+             and re.fullmatch(r"[a-zA-Z][a-zA-Z0-9_-]{0,63}", name)]
+    return ", ".join([required, *extra[:8]])
 
 
 def apply_surface_headers(handler: "SyncRequestHandler") -> None:
@@ -53,7 +65,7 @@ def apply_surface_headers(handler: "SyncRequestHandler") -> None:
             handler.send_header("Vary", "Origin")
         handler.send_header(
             "Access-Control-Allow-Headers",
-            "Authorization, Content-Type, X-API-Key, X-AirQR-CSRF",
+            allowed_headers(handler, "Authorization, Content-Type, X-API-Key, X-AirQR-CSRF"),
         )
         handler.send_header(
             "Access-Control-Allow-Methods",

@@ -4,6 +4,12 @@ Simple backend used to receive scanned packets and store reconstructed files.
 The core server stays Python, but packet-based scan reconstruction now uses a
 packaged Node.js + WASM runtime under `sync_server/runtime/packet_assembler/`.
 
+## HTTP gateway headers in the web client
+
+In **Settings → Synchronization**, enter the server URL, enable **HTTP headers** and enter a name and a value. **Cloudflare Access** fills in the two [service token](https://developers.cloudflare.com/cloudflare-one/access-controls/service-credentials/service-tokens/) header names. Fill in the values, select **Apply**, then use **Connection**. For a cross-origin deployment, the gateway must handle the browser’s CORS preflight before an authenticated request can reach the server.
+
+The page keeps up to eight custom headers in memory. It sends them only to the selected API origin and rejects redirects on these requests. Changing the address, disabling sync or reloading the page clears them. The browser sends scan packets and completions through the HTTP API while these headers are active. WebSocket event notifications still need a separate working connection. The client never puts the header values in a WebSocket URL.
+
 ## Quick Start
 
 ```bash

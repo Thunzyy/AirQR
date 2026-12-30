@@ -1,3 +1,4 @@
+import { syncFetch, headersFor } from './syncHeaders';
 /**
  * Upload decoded scan packets to a server endpoint.
  */
@@ -78,6 +79,7 @@ interface UploadTask {
   bodyString?: string;
   buildBody?: () => Promise<BodyInit>;
   failureKey: string;
+  packetSession?: string;
   estimatedPayloadSize?: number;
   onSuccess?: () => void | Promise<void>;
   onFailure?: (error: string) => void | Promise<void>;
@@ -174,6 +176,7 @@ function markSessionCompleted(sessionId: string): void {
 }
 
 async function sendTask(task: UploadTask): Promise<void> {
+  if (task.packetSession && completedSessions.has(task.packetSession)) return;
   const headers = {
     ...buildAuthHeaders(task.config),
     ...task.headers,
@@ -204,7 +207,7 @@ async function sendTask(task: UploadTask): Promise<void> {
 
   try {
     const credentials = resolveFetchCredentials(task.endpoint);
-    const response = await fetch(task.endpoint, {
+    const response = await syncFetch(task.endpoint, {
       method: 'POST',
       headers,
       body,
@@ -347,16 +350,26 @@ export function queueScanPacket(
   const dedupeKey = `${meta.sessionId}:${packetHash}:${packet.length}`;
   if (!options.replay && seenPackets.has(dedupeKey)) return;
 
-  const wsAccepted = getScanWebSocketSyncService().queuePacket(
-    packet,
-    meta,
-    {
-      ...config,
-      url: baseUrl,
+  // Browser WebSockets cannot carry gateway headers. The HTTP packet API
+  // uses the same session id, retry queue and completion endpoint.
+  if (headersFor(baseUrl)) {
+    // Limit pending packet copies on slow connections. History can replay
+    // missing packets and the final upload always takes priority.
+    if (queue.length >= 256) return;
+    let binary = '';
+    for (let i = 0; i < packet.length; i += 8192) {
+      binary += String.fromCharCode(...packet.subarray(i, i + 8192));
     }
-  );
-
-  if (!wsAccepted) {
+    queue.push({
+      endpoint: buildServerEndpoint(baseUrl, 'api/scan/packet'),
+      config,
+      attempts: 0,
+      failureKey: dedupeKey,
+      packetSession: meta.sessionId,
+      bodyString: JSON.stringify({ ...meta, packetBase64: btoa(binary) }),
+    });
+    pumpQueue();
+  } else if (!getScanWebSocketSyncService().queuePacket(packet, meta, { ...config, url: baseUrl })) {
     logger.warn('Scan WebSocket packet transport unavailable; skipping packet upload', {
       sessionId: meta.sessionId,
       packetIndex: meta.packetIndex,
@@ -405,7 +418,7 @@ export function queueScanComplete(
     }
   };
 
-  const wsAccepted = getScanWebSocketSyncService().queueComplete(
+  const wsAccepted = !headersFor(baseUrl) && getScanWebSocketSyncService().queueComplete(
     completeMeta,
     normalizedConfig,
     completeSuccess,
@@ -609,7 +622,7 @@ export async function deleteServerSessionAfterComplete(
       baseUrl,
       `api/scan/session/${encodeURIComponent(sessionId)}`
     );
-    const response = await fetch(endpoint, {
+    const response = await syncFetch(endpoint, {
       method: 'DELETE',
       headers,
       credentials: resolveFetchCredentials(endpoint),

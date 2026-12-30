@@ -175,3 +175,17 @@ def test_apply_surface_headers_exposes_history_paging_headers_to_cors_clients() 
         "X-Total-Count-Generated",
     ):
         assert header in exposed
+
+
+def test_gateway_preflight_keeps_api_headers_and_valid_custom_names() -> None:
+    handler = _surface_handler(path="/api/history", origin="https://app.local",
+                               allowed_origins=["https://app.local"])
+    handler.headers["Access-Control-Request-Headers"] = (
+        "content-type, cf-access-client-id, cf-access-client-secret, bad name, x-proxy-key"
+    )
+    apply_surface_headers(handler)
+    values = dict(call.args for call in handler.send_header.call_args_list)
+    assert values["Access-Control-Allow-Headers"] == (
+        "Authorization, Content-Type, X-API-Key, X-AirQR-CSRF, "
+        "cf-access-client-id, cf-access-client-secret, x-proxy-key"
+    )
