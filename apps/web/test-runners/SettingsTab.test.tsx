@@ -579,16 +579,19 @@ describe('SettingsTab server auth flow', () => {
     render(<SettingsTab />);
     await openSettingsSection(/Synchronization/i);
     await userEvent.click(screen.getByRole('switch', { name: 'HTTP headers' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Cloudflare Access' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add header' }));
+    const names = screen.getAllByLabelText('Header name');
+    await userEvent.type(names[0], 'X-Client-Id');
+    await userEvent.type(names[1], 'X-Access-Token');
     const values = screen.getAllByLabelText('Value');
     await userEvent.type(values[0], 'id-for-test');
     await userEvent.type(values[1], 'secret-for-test');
     await userEvent.click(screen.getByRole('button', { name: 'Apply' }));
-    expect(headersFor('https://sync.example.test')?.[1].name).toBe('CF-Access-Client-Secret');
+    expect(headersFor('https://sync.example.test')?.[1].name).toBe('X-Access-Token');
     expect(JSON.stringify(localStorage)).not.toContain('secret-for-test');
     await waitFor(() => {
       expect(fetchMock.mock.calls.some(([, init]) =>
-        new Headers(init?.headers).get('CF-Access-Client-Secret') === 'secret-for-test'
+        new Headers(init?.headers).get('X-Access-Token') === 'secret-for-test'
       )).toBe(true);
     });
     await userEvent.clear(screen.getByLabelText('Server URL'));

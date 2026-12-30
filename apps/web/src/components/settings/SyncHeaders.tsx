@@ -45,30 +45,6 @@ export function SyncHeaders({ origin, onChange }: { origin: string; onChange: ()
       />
       {enabled && (
         <div className="grid gap-3 pt-2">
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              className="airqr-settings-control min-h-11 px-4 py-2 text-sm font-bold"
-              onClick={() =>
-                change(
-                  ['CF-Access-Client-Id', 'CF-Access-Client-Secret'].map((name) => ({
-                    name,
-                    value: '',
-                  })),
-                )
-              }
-            >
-              Cloudflare Access
-            </button>
-            <button
-              type="button"
-              className="airqr-settings-control min-h-11 px-4 py-2 text-sm font-bold"
-              disabled={rows.length >= 8}
-              onClick={() => change([...rows, empty])}
-            >
-              {t('settings.addHeader')}
-            </button>
-          </div>
           {rows.map((row, i) => (
             <div className="grid items-end gap-2 sm:grid-cols-[1fr_1fr_auto]" key={i}>
               <label className="min-w-0 text-sm font-semibold">
@@ -118,13 +94,23 @@ export function SyncHeaders({ origin, onChange }: { origin: string; onChange: ()
               )}
             </div>
           ))}
-          <button
-            type="button"
-            className="airqr-settings-control min-h-11 px-4 py-2 text-sm font-bold"
-            onClick={apply}
-          >
-            {t('settings.applyHeaders')}
-          </button>
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              className="airqr-settings-control min-h-11 px-4 py-2 text-sm font-bold"
+              disabled={rows.length >= 8}
+              onClick={() => change([...rows, empty])}
+            >
+              {t('settings.addHeader')}
+            </button>
+            <button
+              type="button"
+              className="airqr-settings-control min-h-11 px-4 py-2 text-sm font-bold"
+              onClick={apply}
+            >
+              {t('settings.applyHeaders')}
+            </button>
+          </div>
           {notice && <small role="status">{notice}</small>}
         </div>
       )}

@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  testWidgets('Apply and remove the Cloudflare preset on a narrow phone', (
+  testWidgets('Apply and remove custom headers on a narrow phone', (
     tester,
   ) async {
     const address = 'https://proxy.example';
@@ -31,7 +31,7 @@ void main() {
     }
 
     await tap('HTTP headers');
-    await tap('Cloudflare Access');
+    await tap('Add header');
     final fields = find.byType(TextFormField);
     expect(fields, findsNWidgets(4));
     expect(
@@ -40,12 +40,14 @@ void main() {
           .where((field) => field.obscureText),
       hasLength(2),
     );
+    await tester.enterText(fields.at(0), 'X-Client-Id');
+    await tester.enterText(fields.at(2), 'X-Access-Token');
     await tester.enterText(fields.at(1), 'client');
     await tester.enterText(fields.at(3), 'secret');
     await tap('Apply');
     expect(SyncHeaders.forServer(address), {
-      'CF-Access-Client-Id': 'client',
-      'CF-Access-Client-Secret': 'secret',
+      'X-Client-Id': 'client',
+      'X-Access-Token': 'secret',
     });
     await tap('HTTP headers');
     expect(SyncHeaders.forServer(address), isEmpty);

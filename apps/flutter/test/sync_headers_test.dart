@@ -77,8 +77,8 @@ void main() {
       );
       expect(
         SyncHeaders.apply(address, const [
-          MapEntry('CF-Access-Client-Id', 'example'),
-          MapEntry('CF-Access-Client-Secret', 'secret'),
+          MapEntry('X-Client-Id', 'example'),
+          MapEntry('X-Access-Token', 'secret'),
         ]),
         isTrue,
       );
@@ -88,8 +88,8 @@ void main() {
       var redirect = false;
       server.listen((request) async {
         seen.add(request.uri.path);
-        expect(request.headers.value('cf-access-client-id'), 'example');
-        expect(request.headers.value('cf-access-client-secret'), 'secret');
+        expect(request.headers.value('x-client-id'), 'example');
+        expect(request.headers.value('x-access-token'), 'secret');
         if (WebSocketTransformer.isUpgradeRequest(request)) {
           final socket = await WebSocketTransformer.upgrade(request);
           socket.listen((Object? message) {

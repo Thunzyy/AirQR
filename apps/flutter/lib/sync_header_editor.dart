@@ -65,27 +65,6 @@ class _SyncHeaderEditorState extends State<SyncHeaderEditor> {
           },
         ),
         if (rows.isNotEmpty) ...[
-          Wrap(
-            spacing: 8,
-            runSpacing: 4,
-            children: [
-              TextButton(
-                onPressed: () => edit(() {
-                  rows
-                    ..clear()
-                    ..add(_Header('CF-Access-Client-Id'))
-                    ..add(_Header('CF-Access-Client-Secret'));
-                }),
-                child: const Text('Cloudflare Access'),
-              ),
-              TextButton(
-                onPressed: rows.length < SyncHeaders.limit
-                    ? () => edit(() => rows.add(_Header()))
-                    : null,
-                child: Text(l10n.settings_addHeader),
-              ),
-            ],
-          ),
           for (final row in rows)
             Padding(
               key: ObjectKey(row),
@@ -126,7 +105,12 @@ class _SyncHeaderEditorState extends State<SyncHeaderEditor> {
                 ],
               ),
             ),
-          const SizedBox(height: 10),
+          TextButton(
+            onPressed: rows.length < SyncHeaders.limit
+                ? () => edit(() => rows.add(_Header()))
+                : null,
+            child: Text(l10n.settings_addHeader),
+          ),
           FilledButton.tonal(
             onPressed: apply,
             child: Text(l10n.settings_applyHeaders),
