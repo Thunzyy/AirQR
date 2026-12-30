@@ -1750,7 +1750,7 @@ const SettingsTab: React.FC = () => {
           </div>
         </div>
 
-        <div className="mt-6 pt-4 border-t airqr-settings-divider">
+        <div className="mt-6">
           <Button
             variant="secondary"
             size="md"

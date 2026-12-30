@@ -2087,9 +2087,7 @@ class SettingsAboutSection extends StatelessWidget {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 22),
-                  Divider(height: 1, color: palette.subtleBorderColor),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 24),
                   SizedBox(
                     width: double.infinity,
                     child: FilledButton(
