@@ -4,6 +4,7 @@
 
 import React, { useEffect, useState, useCallback, useMemo, useRef, useId } from 'react';
 import { useTranslation } from 'react-i18next';
+import PortableDownloadText from '../encoder/PortableDownloadText';
 import { useLocation } from 'wouter';
 import { useTabBack } from '../../hooks/useTabBack';
 import { useSettingsStore, useEncoderStore, useScannerStore, useToastStore } from '../../store';
@@ -1642,7 +1643,7 @@ const SettingsTab: React.FC = () => {
                   ? t('encoder.copyingEncoderLinksite')
                   : t('encoder.copyEncoderLinksite')}
               </button>
-              <span> {t('encoder.encoderLinksiteSuffix')}</span>
+              <span> <PortableDownloadText /></span>
             </div>
 
             <button

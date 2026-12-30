@@ -237,6 +237,7 @@ void main() {
     );
 
     expect(find.text('Use AirQR from another device'), findsOneWidget);
+    expect(find.text('Download the HTML file').hitTestable(), findsOneWidget);
     expect(find.text('Open server settings'), findsOneWidget);
     expect(find.text('GitHub releases'), findsOneWidget);
 

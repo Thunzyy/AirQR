@@ -197,6 +197,7 @@
     }
   },
   "encoder_networkTitle": "Use AirQR from another device",
+  "downloadHtmlFile": "Download the HTML file",
   "encoder_networkBody": "Start the offline web app server in Settings to share the encoder and decoder on your local network. You can also download the desktop, mobile, or web version from GitHub.",
   "encoder_openOfflineWebSettings": "Open server settings",
   "encoder_openGithubReleases": "GitHub releases",

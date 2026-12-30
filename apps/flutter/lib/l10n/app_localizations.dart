@@ -890,6 +890,12 @@ abstract class AppLocalizations {
   /// **'Use AirQR from another device'**
   String get encoder_networkTitle;
 
+  /// No description provided for @downloadHtmlFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Download the HTML file'**
+  String get downloadHtmlFile;
+
   /// No description provided for @encoder_networkBody.
   ///
   /// In en, this message translates to:

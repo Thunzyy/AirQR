@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'airqr_icon.dart';
 import 'airqr_theme.dart';
+import 'widgets/portable_html_download.dart';
 import 'camera_preferences.dart';
 import 'l10n/app_localizations.dart';
 import 'scanner_config.dart';
@@ -1634,7 +1635,8 @@ class SettingsOfflineWebServerSection extends StatelessWidget {
                   ),
                 ],
               ),
-              const SizedBox(height: 18),
+              const PortableHtmlDownload(),
+              const SizedBox(height: 12),
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.symmetric(

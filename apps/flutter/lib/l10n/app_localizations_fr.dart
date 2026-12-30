@@ -452,6 +452,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get encoder_networkTitle => 'Utiliser AirQR depuis un autre appareil';
 
   @override
+  String get downloadHtmlFile => 'Télécharger le fichier HTML';
+
+  @override
   String get encoder_networkBody =>
       'Activez le serveur web hors ligne dans les paramètres pour partager l\'encodeur et le décodeur sur votre réseau local. Vous pouvez aussi télécharger la version desktop, mobile ou web depuis GitHub.';
 

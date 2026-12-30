@@ -11,7 +11,7 @@ describe("public AirQR download link", () => {
     expect(fr.encoder.openGithubReleases).toBe("Obtenir AirQR");
     expect(en.encoder.encoderLinksiteSuffix).toContain("AirQR download page");
     expect(fr.encoder.encoderLinksiteSuffix).toContain(
-      "page de telechargement AirQR",
+      "page de téléchargement AirQR",
     );
   });
 });

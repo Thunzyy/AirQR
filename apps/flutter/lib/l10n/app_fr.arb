@@ -160,6 +160,7 @@
   "encoder_totalFrames": "{count} images au total",
   "encoder_encodedIn": "Encodé en {seconds}s",
   "encoder_networkTitle": "Utiliser AirQR depuis un autre appareil",
+  "downloadHtmlFile": "Télécharger le fichier HTML",
   "encoder_networkBody": "Activez le serveur web hors ligne dans les paramètres pour partager l'encodeur et le décodeur sur votre réseau local. Vous pouvez aussi télécharger la version desktop, mobile ou web depuis GitHub.",
   "encoder_openOfflineWebSettings": "Ouvrir le serveur",
   "encoder_openGithubReleases": "Versions GitHub",

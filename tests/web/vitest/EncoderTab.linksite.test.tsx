@@ -31,6 +31,7 @@ describe('EncoderTab encoder linksite shortcut', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     localStorage.clear();
+    window.history.replaceState(null, '', '/');
     useSettingsStore.setState({
       activeTab: 0,
       showEncoderLinksiteNotice: true,
@@ -65,6 +66,21 @@ describe('EncoderTab encoder linksite shortcut', () => {
     });
 
     expect(writeText.mock.calls[0][0]).toContain('data:text/html;charset=utf-8;base64,');
+  });
+
+  it('downloads the full application directly from the encoder and settings text', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    const checkDownload = () => {
+      const link = screen.getByRole('link', { name: 'download the HTML file' });
+      expect(link).toHaveAttribute('href', '/airqr-portable.html');
+      expect(link).toHaveAttribute('download', 'airqr-portable.html');
+    };
+    checkDownload();
+    await user.click(screen.getByRole('button', { name: 'Settings' }));
+    await user.click(screen.getByRole('button', { name: /^Encoder [0-9]/ }));
+    checkDownload();
   });
 
   it('shows browser compatibility help with encoder and full-app HTML links', async () => {
