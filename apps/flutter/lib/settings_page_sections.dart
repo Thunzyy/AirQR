@@ -874,9 +874,9 @@ class _ServerConnectivityBadge extends StatelessWidget {
             : l10n.settings_serverUnavailable,
         style: TextStyle(
           color: foreground,
-          fontSize: 10,
+          fontSize: 12,
           fontWeight: FontWeight.w600,
-          letterSpacing: 0.2,
+          letterSpacing: 0,
         ),
       ),
     );

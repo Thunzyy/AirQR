@@ -2804,13 +2804,13 @@ abstract class AppLocalizations {
   /// No description provided for @settings_serverConnected.
   ///
   /// In en, this message translates to:
-  /// **'CONNECTED'**
+  /// **'Connected'**
   String get settings_serverConnected;
 
   /// No description provided for @settings_serverUnavailable.
   ///
   /// In en, this message translates to:
-  /// **'UNAVAILABLE'**
+  /// **'Unavailable'**
   String get settings_serverUnavailable;
 
   /// No description provided for @settings_loggingSection.

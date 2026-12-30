@@ -323,14 +323,13 @@ class HistorySearchToolbar extends StatelessWidget {
               final badgeStyle = Theme.of(context).textTheme.labelMedium!
                   .copyWith(
                     color: AirQrTheme.successText(context),
-                    fontSize: compact ? 9 : 10,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.5,
+                    fontSize: compact ? 11 : 12,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 0,
                     height: 1.5,
                   );
-              final badgeText = connectedLabel.toUpperCase();
               final badgePainter = TextPainter(
-                text: TextSpan(text: badgeText, style: badgeStyle),
+                text: TextSpan(text: connectedLabel, style: badgeStyle),
                 textDirection: Directionality.of(context),
                 textScaler: MediaQuery.textScalerOf(context),
               )..layout();
@@ -371,7 +370,7 @@ class HistorySearchToolbar extends StatelessWidget {
                     ).withValues(alpha: 0.22),
                   ),
                 ),
-                child: Text(badgeText, maxLines: 1, style: badgeStyle),
+                child: Text(connectedLabel, maxLines: 1, style: badgeStyle),
               );
               final actions = <Widget>[
                 _HistoryToolbarActionBox(

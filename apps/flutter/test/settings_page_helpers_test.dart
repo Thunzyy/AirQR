@@ -68,10 +68,10 @@ void main() {
     final en = lookupAppLocalizations(const Locale('en'));
     final fr = lookupAppLocalizations(const Locale('fr'));
 
-    expect(en.settings_serverConnected, 'CONNECTED');
-    expect(fr.settings_serverConnected, 'CONNECTÉ');
-    expect(en.settings_serverUnavailable, 'UNAVAILABLE');
-    expect(fr.settings_serverUnavailable, 'INDISPONIBLE');
+    expect(en.settings_serverConnected, 'Connected');
+    expect(fr.settings_serverConnected, 'Connecté');
+    expect(en.settings_serverUnavailable, 'Unavailable');
+    expect(fr.settings_serverUnavailable, 'Indisponible');
     expect(en.settings_loggingSection, 'LOGGING');
     expect(fr.settings_loggingSection, 'JOURNALISATION');
     expect(en.settings_resetToDefaults, 'Reset to defaults');

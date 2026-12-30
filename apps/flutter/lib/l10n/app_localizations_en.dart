@@ -1570,10 +1570,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get decoder_selectGifFile => 'Select a GIF file to decode';
 
   @override
-  String get settings_serverConnected => 'CONNECTED';
+  String get settings_serverConnected => 'Connected';
 
   @override
-  String get settings_serverUnavailable => 'UNAVAILABLE';
+  String get settings_serverUnavailable => 'Unavailable';
 
   @override
   String get settings_loggingSection => 'LOGGING';

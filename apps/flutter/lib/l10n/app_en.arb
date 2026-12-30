@@ -778,8 +778,8 @@
 
   "decoder_decoding": "Decoding...",
   "decoder_selectGifFile": "Select a GIF file to decode",
-  "settings_serverConnected": "CONNECTED",
-  "settings_serverUnavailable": "UNAVAILABLE",
+  "settings_serverConnected": "Connected",
+  "settings_serverUnavailable": "Unavailable",
   "settings_loggingSection": "LOGGING",
   "settings_logLevel": "Log level",
   "settings_modules": "Modules",

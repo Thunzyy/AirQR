@@ -1991,13 +1991,13 @@ void main() {
 
       await tester.tap(find.text('Synchronization'));
       await tester.pumpAndSettle();
-      expect(find.text('UNAVAILABLE'), findsOneWidget);
+      expect(find.text('Unavailable'), findsOneWidget);
       final syncCard = find.ancestor(
         of: find.text('Enable synchronization'),
         matching: find.byType(SettingsCard),
       );
       expect(
-        tester.getBottomRight(find.text('UNAVAILABLE')).dy,
+        tester.getBottomRight(find.text('Unavailable')).dy,
         lessThan(tester.getTopLeft(syncCard).dy),
       );
 
@@ -2008,15 +2008,15 @@ void main() {
       await tester.pump(const Duration(milliseconds: 450));
 
       expect(testConnectionCount, 1);
-      expect(find.text('CONNECTED'), findsOneWidget);
-      final connectedBadgeText = tester.widget<Text>(find.text('CONNECTED'));
-      expect(connectedBadgeText.style?.fontSize, 10);
+      expect(find.text('Connected'), findsOneWidget);
+      final connectedBadgeText = tester.widget<Text>(find.text('Connected'));
+      expect(connectedBadgeText.style?.fontSize, 12);
       expect(connectedBadgeText.style?.fontWeight, FontWeight.w600);
-      expect(connectedBadgeText.style?.letterSpacing, 0.2);
+      expect(connectedBadgeText.style?.letterSpacing, 0);
 
       final connectedBadge = tester.widget<AnimatedContainer>(
         find.ancestor(
-          of: find.text('CONNECTED'),
+          of: find.text('Connected'),
           matching: find.byType(AnimatedContainer),
         ),
       );

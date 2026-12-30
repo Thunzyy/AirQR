@@ -866,7 +866,6 @@ html, body, #root {
 
 .airqr-history-status {
   white-space: nowrap;
-  letter-spacing: 0.5px;
 }
 
 .airqr-history-actions {
@@ -887,6 +886,6 @@ html, body, #root {
 
 @container (max-width: 340px) {
   .airqr-history-toolbar { gap: 6px; }
-  .airqr-history-status { padding-inline: 8px; font-size: 9px; }
+  .airqr-history-status { padding-inline: 8px; font-size: 11px; }
   .airqr-history-actions { gap: 2px; }
 }

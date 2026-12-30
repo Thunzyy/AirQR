@@ -81,84 +81,15 @@ def add_zxing_wasm_assets(project_root: Path, assets: dict[str, Asset]) -> None:
             assets[web_path] = Asset(path=web_path, mime="application/wasm", data=file_path.read_bytes())
 
 
-def find_font_dir(project_root: Path) -> Path | None:
-    candidates = [
-        project_root / "dist" / "web-python" / "assets" / "fonts",
-        project_root / "dist" / "web-portable" / "assets" / "fonts",
-        project_root / "apps" / "web" / "dist" / "assets" / "fonts",
-    ]
-    for path in candidates:
-        if path.exists():
-            return path
-    return None
+def build_inline_font_css(assets: dict[str, Asset]) -> str:
+    """Embed the same font faces and weight ranges as the online app."""
+    css = assets["/fonts.css"].data.decode("utf-8")
 
+    def inline(match: re.Match[str]) -> str:
+        font = assets[match.group(1)]
+        return f'url("{data_uri(font.mime, font.data)}")'
 
-def build_inline_font_css(project_root: Path) -> str:
-    font_dir = find_font_dir(project_root)
-    if not font_dir:
-        return ""
-
-    required = {
-        "manrope-400.woff2": 400,
-        "manrope-500.woff2": 500,
-        "manrope-700.woff2": 700,
-    }
-
-    parts: list[str] = []
-
-    for filename, weight in required.items():
-        path = font_dir / filename
-        if not path.exists():
-            continue
-        uri = data_uri("font/woff2", path.read_bytes())
-        parts.append(
-            "\n".join(
-                [
-                    "@font-face {",
-                    "  font-family: 'Manrope';",
-                    "  font-style: normal;",
-                    f"  font-weight: {weight};",
-                    "  font-display: swap;",
-                    f"  src: url({uri}) format('woff2');",
-                    "}",
-                ]
-            )
-        )
-
-    material = font_dir / "material-symbols.woff2"
-    if material.exists():
-        uri = data_uri("font/woff2", material.read_bytes())
-        parts.append(
-            "\n".join(
-                [
-                    "@font-face {",
-                    "  font-family: 'Material Symbols Outlined';",
-                    "  font-style: normal;",
-                    "  font-weight: 400;",
-                    "  font-display: block;",
-                    f"  src: url({uri}) format('woff2');",
-                    "}",
-                    ".material-symbols-outlined {",
-                    "  font-family: 'Material Symbols Outlined';",
-                    "  font-weight: normal;",
-                    "  font-style: normal;",
-                    "  font-size: 24px;",
-                    "  line-height: 1;",
-                    "  letter-spacing: normal;",
-                    "  text-transform: none;",
-                    "  display: inline-block;",
-                    "  white-space: nowrap;",
-                    "  word-wrap: normal;",
-                    "  direction: ltr;",
-                    "  -webkit-font-feature-settings: 'liga';",
-                    "  font-feature-settings: 'liga';",
-                    "  -webkit-font-smoothing: antialiased;",
-                    "}",
-                ]
-            )
-        )
-
-    return "\n\n".join(parts)
+    return re.sub(r"""url\(["'](/assets/fonts/[^"']+)["']\)""", inline, css)
 
 
 def patch_aux_html(html: str, inline_font_css: str) -> str:
@@ -756,7 +687,7 @@ def main() -> int:
     assets = collect_dist_assets(dist_dir)
     add_zxing_wasm_assets(project_root, assets)
 
-    inline_font_css = build_inline_font_css(project_root)
+    inline_font_css = build_inline_font_css(assets)
 
     if "/multi-chunk.html" in assets:
         multi_chunk_html = assets["/multi-chunk.html"].data.decode("utf-8")

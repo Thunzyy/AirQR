@@ -510,8 +510,8 @@
 
   "decoder_decoding": "Décodage...",
   "decoder_selectGifFile": "Sélectionnez un fichier GIF à décoder",
-  "settings_serverConnected": "CONNECTÉ",
-  "settings_serverUnavailable": "INDISPONIBLE",
+  "settings_serverConnected": "Connecté",
+  "settings_serverUnavailable": "Indisponible",
   "settings_loggingSection": "JOURNALISATION",
   "settings_logLevel": "Niveau de journalisation",
   "settings_modules": "Modules",

@@ -1586,10 +1586,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get decoder_selectGifFile => 'Sélectionnez un fichier GIF à décoder';
 
   @override
-  String get settings_serverConnected => 'CONNECTÉ';
+  String get settings_serverConnected => 'Connecté';
 
   @override
-  String get settings_serverUnavailable => 'INDISPONIBLE';
+  String get settings_serverUnavailable => 'Indisponible';
 
   @override
   String get settings_loggingSection => 'JOURNALISATION';

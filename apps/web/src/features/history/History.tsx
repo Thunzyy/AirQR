@@ -571,7 +571,7 @@ const History: React.FC<HistoryProps> = ({
         <div data-testid="history-toolbar" className="airqr-history-toolbar">
           {syncStatusLabel ? (
             <span
-              className={`airqr-history-status inline-flex shrink-0 items-center rounded-full border px-3 py-2 text-[10px] font-bold uppercase tracking-wide ${
+              className={`airqr-history-status inline-flex shrink-0 items-center rounded-full border px-3 py-2 text-xs font-semibold ${
                 syncStatusClassName ||
                 "border-[var(--airqr-control-border)] bg-[var(--airqr-action-surface)] text-[var(--airqr-text-secondary)]"
               }`}

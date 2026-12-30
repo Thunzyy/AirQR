@@ -1144,7 +1144,7 @@ const SettingsTab: React.FC = () => {
       {selectedSettingsSection === 'sync' && (
         <div className="-mb-2 flex justify-end pr-5">
           <span
-            className={`inline-flex items-center rounded-full border px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide ${syncStatusBadge.className}`}
+            className={`inline-flex items-center rounded-full border px-2.5 py-1 text-xs font-semibold ${syncStatusBadge.className}`}
           >
             {syncStatusBadge.label}
           </span>

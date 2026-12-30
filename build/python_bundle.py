@@ -105,9 +105,7 @@ def validate_local_dependencies(output_dir: Path, log: Logger) -> bool:
 
     fonts_dir = output_dir / "assets" / "fonts"
     required_fonts = (
-        "manrope-400.woff2",
-        "manrope-500.woff2",
-        "manrope-700.woff2",
+        "manrope-variable.woff2",
         "material-symbols.woff2",
     )
     missing_fonts = [name for name in required_fonts if not (fonts_dir / name).exists()]
