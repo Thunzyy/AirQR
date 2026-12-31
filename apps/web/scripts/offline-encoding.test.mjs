@@ -72,6 +72,19 @@ test("the first GIF encodes and decodes offline, including after a reload", { ti
         name: "payload.bin", mimeType: "application/octet-stream", buffer: bytes,
       });
       const button = name => page.getByRole("button", { name, exact: true });
+      if (offlineDecode) {
+        // Missing glyphs render at different widths with different fallback fonts.
+        const widths = await page.evaluate(async () => {
+          const label = "Unavailable · Connecté · 0123456789";
+          await document.fonts.load("600 12px Manrope", label);
+          const ctx = document.createElement("canvas").getContext("2d");
+          return ["monospace", "serif"].map(fallback => {
+            ctx.font = "600 12px Manrope, " + fallback;
+            return ctx.measureText(label).width;
+          });
+        });
+        assert.equal(widths[0], widths[1], "Manrope must cover the entire label offline");
+      }
       await button("Generate QR GIF").click();
       await button("Download GIF").waitFor();
       const [gif] = await Promise.all([page.waitForEvent("download"), button("Download GIF").click()]);

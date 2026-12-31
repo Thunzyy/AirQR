@@ -6,6 +6,8 @@ import 'package:http/io_client.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'sync_settings.dart';
+import 'sync_http_client.dart';
+import 'sync_headers.dart';
 import 'history.dart';
 import 'safe_local_file_writer.dart';
 import 'server_history_item.dart';
@@ -81,6 +83,9 @@ class SyncService {
 
   /// Gets HTTP client based on environment and endpoint trust policy.
   static http.Client _httpClientFor(SyncSettings settings) {
+    if (SyncHeaders.forServer(settings.serverUrl).isNotEmpty) {
+      return SyncHttpClient(_strictClient ??= http.Client(), settings.serverUrl);
+    }
     if (_shouldAllowInsecureTls(settings)) {
       _insecureClient ??= _createTrustingClient();
       return _insecureClient!;

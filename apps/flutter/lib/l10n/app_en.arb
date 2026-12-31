@@ -197,6 +197,7 @@
     }
   },
   "encoder_networkTitle": "Use AirQR from another device",
+  "downloadHtmlFile": "Download the HTML file",
   "encoder_networkBody": "Start the offline web app server in Settings to share the encoder and decoder on your local network. You can also download the desktop, mobile, or web version from GitHub.",
   "encoder_openOfflineWebSettings": "Open server settings",
   "encoder_openGithubReleases": "GitHub releases",
@@ -618,6 +619,14 @@
   "settings_poweredBy": "Powered by RaptorQ fountain codes",
 
   "settings_serverSyncSection": "SYNCHRONIZATION",
+  "settings_headersApplied": "Headers applied",
+  "settings_headersInvalid": "Check the HTTPS address, names and values.",
+  "settings_httpHeaders": "HTTP headers",
+  "settings_addHeader": "Add header",
+  "settings_headerName": "Header name",
+  "settings_headerValue": "Value",
+  "settings_removeHeader": "Remove",
+  "settings_applyHeaders": "Apply",
   "settings_enableSync": "Enable synchronization",
   "settings_enableSyncDesc": "Sync history across devices and resume scans.",
   "settings_syncScanned": "Sync scanned history",
@@ -769,8 +778,8 @@
 
   "decoder_decoding": "Decoding...",
   "decoder_selectGifFile": "Select a GIF file to decode",
-  "settings_serverConnected": "CONNECTED",
-  "settings_serverUnavailable": "UNAVAILABLE",
+  "settings_serverConnected": "Connected",
+  "settings_serverUnavailable": "Unavailable",
   "settings_loggingSection": "LOGGING",
   "settings_logLevel": "Log level",
   "settings_modules": "Modules",

@@ -1,3 +1,4 @@
+import { syncFetch } from './syncHeaders';
 import type { WireValue } from "../parse/wire";
 
 export const SERVER_FETCH_TIMEOUT_MS = 10_000;
@@ -45,7 +46,7 @@ export async function fetchServerWithTimeout(
   }, timeoutMs);
 
   try {
-    return await fetch(input, {
+    return await syncFetch(input, {
       ...init,
       signal: controller.signal,
     });

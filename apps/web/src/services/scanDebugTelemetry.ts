@@ -1,3 +1,4 @@
+import { syncFetch } from './syncHeaders';
 import {
   asWireString,
   globalHas,
@@ -164,7 +165,7 @@ export async function uploadScanDebugSnapshot(
       baseUrl,
       `api/debug/scan-sessions/${encodeURIComponent(snapshot.sessionId)}/snapshots`
     );
-    const response = await fetch(endpoint, {
+    const response = await syncFetch(endpoint, {
       method: 'POST',
       headers: buildAuthHeaders(config),
       credentials: resolveFetchCredentials(endpoint),

@@ -6,6 +6,8 @@ import 'package:http/http.dart' as http;
 import 'package:http/io_client.dart';
 
 import 'sync_settings.dart';
+import 'sync_http_client.dart';
+import 'sync_headers.dart';
 import 'utils.dart';
 import 'parse/wire.dart';
 
@@ -60,6 +62,9 @@ class SettingsExportConfigController {
   }
 
   static http.Client _httpClientFor(SyncSettings settings) {
+    if (SyncHeaders.forServer(settings.serverUrl).isNotEmpty) {
+      return SyncHttpClient(_strictClient ??= http.Client(), settings.serverUrl);
+    }
     if (_shouldAllowInsecureTls(settings)) {
       _insecureClient ??= _createTrustingClient();
       return _insecureClient!;

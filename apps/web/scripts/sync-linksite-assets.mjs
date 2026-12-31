@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const appRoot = path.resolve(__dirname, "..");
 const distRoot = path.resolve(appRoot, "dist");
+const bundledWeb = path.resolve(appRoot, "..", "flutter", "assets", "web");
 const standaloneAssets = [
   {
     filename: "airqr-encoder-linksite.html",
@@ -19,7 +20,7 @@ const standaloneAssets = [
     targetDirs: [
       path.resolve(appRoot, "public"),
       distRoot,
-      path.resolve(appRoot, "..", "flutter", "assets", "web"),
+      bundledWeb,
     ],
     logPrefix: "singlefile",
   },
@@ -46,8 +47,20 @@ async function filesDiffer(sourceFile, targetFile, sourceStat, targetStat) {
   return !sourceBuffer.equals(targetBuffer);
 }
 
+// The single-file builder writes the version before the inline CSS.
+async function portableVersion(file) {
+  const handle = await fs.open(file, "r");
+  try {
+    const header = Buffer.alloc(2048);
+    await handle.read(header);
+    return header.toString().match(/<meta name="application-version" content="([^"]+)"/)?.[1];
+  } finally {
+    await handle.close();
+  }
+}
+
 async function syncStandaloneAsset({ filename, targetDirs, logPrefix }) {
-  const sourceFile = path.resolve(
+  let sourceFile = path.resolve(
     appRoot,
     "..",
     "..",
@@ -55,7 +68,20 @@ async function syncStandaloneAsset({ filename, targetDirs, logPrefix }) {
     "web-singlefile",
     filename,
   );
-  const sourceStat = await getStatOrNull(sourceFile);
+  let sourceStat = await getStatOrNull(sourceFile);
+  if (filename === "airqr-portable.html") {
+    // A clean checkout may only have the versioned Flutter bundle. An old
+    // generated file must not replace it when starting the web dev server.
+    const version = (await fs.readFile(path.join(appRoot, "../../VERSION"), "utf8")).trim();
+    if (!sourceStat || (await portableVersion(sourceFile)) !== version) {
+      const bundled = path.join(bundledWeb, filename);
+      const bundledStat = await getStatOrNull(bundled);
+      if (bundledStat && (await portableVersion(bundled)) === version) {
+        sourceFile = bundled;
+        sourceStat = bundledStat;
+      }
+    }
+  }
 
   if (!sourceStat) {
     let keptExisting = false;
@@ -81,6 +107,7 @@ async function syncStandaloneAsset({ filename, targetDirs, logPrefix }) {
   await Promise.all(
     targetDirs.map(async (targetDir) => {
       const targetFile = path.resolve(targetDir, filename);
+      if (targetFile === sourceFile) return;
       const targetStat = await getStatOrNull(targetFile);
       const shouldCopy = await filesDiffer(
         sourceFile,

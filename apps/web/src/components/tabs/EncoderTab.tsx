@@ -4,6 +4,7 @@
 
 import React, { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import PortableDownloadText from '../encoder/PortableDownloadText';
 import { useEncoderStore, useHistoryStore, useSettingsStore, useToastStore } from '../../store';
 import { APP_INFO, LIVE_SYMBOL_SIZE } from '../../constants';
 import { globalHas } from '../../parse/wire';
@@ -810,7 +811,7 @@ const EncoderTab: React.FC<EncoderTabProps> = ({
                 <div className="min-w-0 flex-1">
                   <p className="font-bold">{t('encoder.encoderLinksitePrompt')}</p>
                   <p className="mt-1 text-[var(--airqr-text-secondary)]">
-                    {t('encoder.encoderLinksiteSuffix')}
+                    <PortableDownloadText />
                   </p>
                 </div>
                 <div

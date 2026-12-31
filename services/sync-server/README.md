@@ -4,6 +4,14 @@ Simple backend used to receive scanned packets and store reconstructed files.
 The core server stays Python, but packet-based scan reconstruction now uses a
 packaged Node.js + WASM runtime under `sync_server/runtime/packet_assembler/`.
 
+## HTTP gateway headers on the web and in Flutter
+
+In **Settings → Synchronization**, enter the server URL, enable **HTTP headers** and enter a name and a value. Select **Add header** for each additional name and value. Select **Apply**, then use **Connection**. For a cross-origin deployment, the gateway must handle the browser’s CORS preflight before an authenticated request can reach the server.
+
+The page keeps up to eight custom headers in memory. It sends them only to the selected API origin and rejects redirects on these requests. Changing the address, disabling sync or reloading the page clears them. The browser sends scan packets and completions through the HTTP API while these headers are active. WebSocket event notifications still need a separate working connection. The client never puts the header values in a WebSocket URL.
+
+Flutter keeps the headers in memory until you change the server, disable synchronization, turn off **HTTP headers** or close the app. It sends them over HTTPS (or HTTP on loopback) for transfers, history, file export and the WebSocket handshake. When headers are active, route `/api/v1/ws/events` through the same origin and port as the HTTP API, including when you use a custom port. The client refuses redirects and uses the system trust store.
+
 ## Quick Start
 
 ```bash

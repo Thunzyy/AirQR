@@ -10,6 +10,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 import 'package:web_socket_channel/io.dart';
 import 'sync_settings.dart';
+import 'sync_headers.dart';
+import 'sync_http_client.dart';
 import 'utils.dart';
 import 'parse/wire.dart';
 
@@ -28,10 +30,7 @@ class DeviceInfo {
 
   const DeviceInfo({required this.deviceId, required this.deviceName});
 
-  WireObject toJson() => {
-    'deviceId': deviceId,
-    'deviceName': deviceName,
-  };
+  WireObject toJson() => {'deviceId': deviceId, 'deviceName': deviceName};
 }
 
 /// Event from WebSocket server.
@@ -65,6 +64,8 @@ class WebSocketSyncService {
   Timer? _pingTimer;
 
   SyncSettings? _settings;
+  Map<String, String> _access = const {};
+  final _handshake = SyncHandshakeClient();
   DeviceInfo? _deviceInfo;
   String? _clientId;
   bool _connected = false;
@@ -135,7 +136,9 @@ class WebSocketSyncService {
       return;
     }
 
+    final access = SyncHeaders.forServer(settings.serverUrl);
     final sameEndpoint =
+        mapEquals(_access, access) &&
         _settings?.serverUrl == settings.serverUrl &&
         _settings?.username == settings.username &&
         _settings?.password == settings.password;
@@ -153,6 +156,7 @@ class WebSocketSyncService {
     _reconnectTimer?.cancel();
     _reconnectTimer = null;
     _settings = settings;
+    _access = access;
     _reconnectAttempts = 0;
     await _initDeviceInfo();
     _connectWebSocket();
@@ -171,7 +175,12 @@ class WebSocketSyncService {
     // - Explicit port => legacy direct mode (HTTP X / WS X+1).
     // - No explicit port => same public origin path routing (reverse proxy / tunnel).
     final wsScheme = httpUri.scheme == 'https' ? 'wss' : 'ws';
-    final wsUri = httpUri.hasPort
+    // A protected endpoint is a reverse proxy, including on custom ports.
+    // Never forward access tokens to the legacy adjacent port.
+    _access = SyncHeaders.forServer(_settings!.serverUrl);
+    final wsUri = _access.isNotEmpty
+        ? httpUri.replace(scheme: wsScheme, path: '/api/v1/ws/events')
+        : httpUri.hasPort
         ? Uri(
             scheme: wsScheme,
             host: httpUri.host,
@@ -185,13 +194,19 @@ class WebSocketSyncService {
     try {
       final allowInsecureTls =
           kDebugMode && wsScheme == 'wss' && isLocalDevHost(httpUri.host);
-      final HttpClient? customClient = allowInsecureTls
+      final HttpClient? customClient = _access.isNotEmpty
+          ? _handshake
+          : allowInsecureTls
           ? (HttpClient()
               ..badCertificateCallback =
                   (X509Certificate cert, String host, int port) => true)
           : null;
 
-      _channel = IOWebSocketChannel.connect(wsUri, customClient: customClient);
+      _channel = IOWebSocketChannel.connect(
+        wsUri,
+        headers: _access,
+        customClient: customClient,
+      );
 
       _subscription = _channel!.stream.listen(
         (message) {
@@ -366,11 +381,13 @@ class WebSocketSyncService {
     _setConnected(false);
     _clientId = null;
     _settings = null;
+    _access = const {};
   }
 
   /// Dispose resources.
   void dispose() {
     disconnect();
+    _handshake.close(force: true);
     _eventController.close();
     _connectionStateController.close();
   }

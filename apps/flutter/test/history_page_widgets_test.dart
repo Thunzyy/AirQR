@@ -516,7 +516,7 @@ void main() {
                 searchQuery: '',
                 searchHint: 'Search',
                 connected: true,
-                connectedLabel: 'CONNECTED',
+                connectedLabel: 'Connected',
                 refreshTooltip: 'Refresh',
                 clearSearchTooltip: 'Clear search',
                 onToggleSearch: () {},
@@ -542,7 +542,7 @@ void main() {
           ),
         );
 
-        final badgeRect = tester.getRect(find.text('CONNECTED'));
+        final badgeRect = tester.getRect(find.text('Connected'));
         final actionRects = <String>[
           'Search',
           'Select',
@@ -632,7 +632,7 @@ void main() {
             searchQuery: '',
             searchHint: 'Search files...',
             connected: true,
-            connectedLabel: 'CONNECTED',
+            connectedLabel: 'Connected',
             refreshTooltip: 'Refresh',
             clearSearchTooltip: 'Clear search',
             onToggleSearch: () {},
@@ -666,7 +666,7 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.text('CONNECTED'), findsOneWidget);
+    expect(find.text('Connected'), findsOneWidget);
     expect(
       find.byWidgetPredicate(
         (widget) => widget is AirQrIcon && widget.name == 'delete',
@@ -697,7 +697,7 @@ void main() {
             searchQuery: '',
             searchHint: 'Search files',
             connected: false,
-            connectedLabel: 'CONNECTED',
+            connectedLabel: 'Connected',
             refreshTooltip: 'Refresh history',
             clearSearchTooltip: 'Clear search',
             onToggleSearch: () {},
@@ -778,7 +778,7 @@ void main() {
               searchQuery: '',
               searchHint: 'Search files',
               connected: false,
-              connectedLabel: 'CONNECTED',
+              connectedLabel: 'Connected',
               refreshTooltip: 'Refresh history',
               clearSearchTooltip: 'Clear search',
               onToggleSearch: () => searchActivations++,
@@ -878,7 +878,7 @@ void main() {
                   searchQuery: '',
                   searchHint: 'Search files',
                   connected: true,
-                  connectedLabel: 'CONNECTED',
+                  connectedLabel: 'Connected',
                   refreshTooltip: 'Refresh history',
                   clearSearchTooltip: 'Clear search',
                   onToggleSearch: () => searchTaps++,
@@ -913,7 +913,7 @@ void main() {
 
         expect(tester.takeException(), isNull);
         final badge = tester.renderObject<RenderParagraph>(
-          find.text('CONNECTED'),
+          find.text('Connected'),
         );
         expect(badge.didExceedMaxLines, isFalse);
 
@@ -968,7 +968,7 @@ void main() {
             searchQuery: 'note',
             searchHint: 'Search files...',
             connected: false,
-            connectedLabel: 'CONNECTED',
+            connectedLabel: 'Connected',
             refreshTooltip: 'Refresh',
             clearSearchTooltip: 'Clear search',
             onToggleSearch: () {},

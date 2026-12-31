@@ -452,6 +452,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get encoder_networkTitle => 'Utiliser AirQR depuis un autre appareil';
 
   @override
+  String get downloadHtmlFile => 'Télécharger le fichier HTML';
+
+  @override
   String get encoder_networkBody =>
       'Activez le serveur web hors ligne dans les paramètres pour partager l\'encodeur et le décodeur sur votre réseau local. Vous pouvez aussi télécharger la version desktop, mobile ou web depuis GitHub.';
 
@@ -1195,6 +1198,31 @@ class AppLocalizationsFr extends AppLocalizations {
   String get settings_serverSyncSection => 'SYNCHRONISATION';
 
   @override
+  String get settings_headersApplied => 'En-têtes appliqués';
+
+  @override
+  String get settings_headersInvalid =>
+      'Vérifiez l’adresse HTTPS, les noms et les valeurs.';
+
+  @override
+  String get settings_httpHeaders => 'En-têtes HTTP';
+
+  @override
+  String get settings_addHeader => 'Ajouter un en-tête';
+
+  @override
+  String get settings_headerName => 'Nom de l’en-tête';
+
+  @override
+  String get settings_headerValue => 'Valeur';
+
+  @override
+  String get settings_removeHeader => 'Retirer';
+
+  @override
+  String get settings_applyHeaders => 'Appliquer';
+
+  @override
   String get settings_enableSync => 'Activer la synchronisation';
 
   @override
@@ -1558,10 +1586,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get decoder_selectGifFile => 'Sélectionnez un fichier GIF à décoder';
 
   @override
-  String get settings_serverConnected => 'CONNECTÉ';
+  String get settings_serverConnected => 'Connecté';
 
   @override
-  String get settings_serverUnavailable => 'INDISPONIBLE';
+  String get settings_serverUnavailable => 'Indisponible';
 
   @override
   String get settings_loggingSection => 'JOURNALISATION';

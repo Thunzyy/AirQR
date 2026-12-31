@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import 'airqr_icon.dart';
 import 'airqr_theme.dart';
+import 'widgets/portable_html_download.dart';
 import 'encoder_inline_preview.dart';
 import 'l10n/app_localizations.dart';
 import 'note_detection.dart';
@@ -112,7 +113,8 @@ class EncoderNetworkAccessNotice extends StatelessWidget {
               height: 1.45,
             ),
           ),
-          const SizedBox(height: 12),
+          const PortableHtmlDownload(),
+          const SizedBox(height: 6),
           Wrap(
             spacing: 8,
             runSpacing: 8,

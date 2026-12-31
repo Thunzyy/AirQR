@@ -928,7 +928,7 @@ const BenchmarkPage: React.FC = () => {
         </button>
         <h1 className="min-w-0 truncate text-[clamp(1.25rem,3.5vw,1.6rem)] font-extrabold leading-[1.18] text-white">QR Benchmark</h1>
         <div className="flex-1" />
-        <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide border ${
+        <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold border ${
           wsConnected
             ? 'bg-emerald-400/10 text-emerald-200 border-emerald-300/20'
             : 'bg-red-500/10 text-red-200 border-red-300/20'

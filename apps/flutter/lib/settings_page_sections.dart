@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'airqr_icon.dart';
 import 'airqr_theme.dart';
+import 'widgets/portable_html_download.dart';
 import 'camera_preferences.dart';
 import 'l10n/app_localizations.dart';
 import 'scanner_config.dart';
@@ -10,6 +11,8 @@ import 'settings_page_widgets.dart';
 import 'settings_sync_controller.dart';
 import 'settings_export_config_controller.dart';
 import 'sync_settings.dart';
+import 'sync_header_editor.dart';
+import 'sync_headers.dart';
 
 Duration settingsAnimationDuration(BuildContext context, Duration duration) =>
     MediaQuery.disableAnimationsOf(context) ? Duration.zero : duration;
@@ -871,9 +874,9 @@ class _ServerConnectivityBadge extends StatelessWidget {
             : l10n.settings_serverUnavailable,
         style: TextStyle(
           color: foreground,
-          fontSize: 10,
+          fontSize: 12,
           fontWeight: FontWeight.w600,
-          letterSpacing: 0.2,
+          letterSpacing: 0,
         ),
       ),
     );
@@ -903,6 +906,7 @@ class SettingsSyncSection extends StatelessWidget {
   final bool exportConfigSaved;
   final ValueChanged<bool> onSyncEnabledChanged;
   final VoidCallback onSyncDraftChanged;
+  final VoidCallback onHeadersChanged;
   final ValueChanged<bool> onSyncScannedChanged;
   final ValueChanged<bool> onSyncGeneratedChanged;
   final ValueChanged<bool> onAutoSyncChanged;
@@ -939,6 +943,7 @@ class SettingsSyncSection extends StatelessWidget {
     required this.exportConfigSaved,
     required this.onSyncEnabledChanged,
     required this.onSyncDraftChanged,
+    required this.onHeadersChanged,
     required this.onSyncScannedChanged,
     required this.onSyncGeneratedChanged,
     required this.onAutoSyncChanged,
@@ -1013,12 +1018,31 @@ class SettingsSyncSection extends StatelessWidget {
                 label: l10n.settings_serverUrl,
                 controller: serverUrlController,
                 hint: 'https://airqr.example.com',
-                onChanged: (_) => onSyncDraftChanged(),
+                onChanged: (_) {
+                  final protected = SyncHeaders.forServer(
+                    syncSettings.serverUrl,
+                  ).isNotEmpty;
+                  SyncHeaders.clear();
+                  onSyncDraftChanged();
+                  if (protected) onHeadersChanged();
+                },
                 primaryTextColor: palette.primaryTextColor,
                 secondaryTextColor: palette.secondaryTextColor,
                 fieldBackgroundColor: AirQrTheme.controlSurface(context),
                 borderColor: palette.subtleBorderColor,
                 focusedBorderColor: palette.focusedBorderColor,
+              ),
+              SettingsCardDivider(color: palette.subtleBorderColor),
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 6,
+                ),
+                child: SyncHeaderEditor(
+                  key: ValueKey(serverUrlController.text),
+                  address: serverUrlController.text.trim(),
+                  onApplied: onHeadersChanged,
+                ),
               ),
               SettingsCardDivider(color: palette.subtleBorderColor),
               SettingsTextFieldTile(
@@ -1047,8 +1071,8 @@ class SettingsSyncSection extends StatelessWidget {
               ),
               SettingsCardDivider(color: palette.subtleBorderColor),
               SettingsSwitchTile(
-                label: l10n.settings_syncScannedFiles,
-                subtitle: l10n.settings_syncScannedFilesDesc,
+                label: l10n.settings_syncScanned,
+                subtitle: l10n.settings_syncScannedDesc,
                 value: syncSettings.syncScanned,
                 onChanged: onSyncScannedChanged,
                 primaryTextColor: palette.primaryTextColor,
@@ -1056,8 +1080,8 @@ class SettingsSyncSection extends StatelessWidget {
               ),
               SettingsCardDivider(color: palette.subtleBorderColor),
               SettingsSwitchTile(
-                label: l10n.settings_syncGeneratedFiles,
-                subtitle: l10n.settings_syncGeneratedFilesDesc,
+                label: l10n.settings_syncGenerated,
+                subtitle: l10n.settings_syncGeneratedDesc,
                 value: syncSettings.syncGenerated,
                 onChanged: onSyncGeneratedChanged,
                 primaryTextColor: palette.primaryTextColor,
@@ -1065,8 +1089,8 @@ class SettingsSyncSection extends StatelessWidget {
               ),
               SettingsCardDivider(color: palette.subtleBorderColor),
               SettingsSwitchTile(
-                label: l10n.settings_autoSyncShort,
-                subtitle: l10n.settings_autoSyncShortDesc,
+                label: l10n.settings_autoSync,
+                subtitle: l10n.settings_autoSyncDesc,
                 value: syncSettings.autoSync,
                 onChanged: onAutoSyncChanged,
                 primaryTextColor: palette.primaryTextColor,
@@ -1219,9 +1243,10 @@ class SettingsSyncSection extends StatelessWidget {
             ],
           ],
         ),
-        if (syncSettings.isConfigured && !hasDraftChanges) ...[
+        if (syncSettings.enabled) ...[
           const SizedBox(height: 16),
           SettingsFileExportSection(
+            available: syncSettings.isConfigured && !hasDraftChanges,
             palette: palette,
             exportConfig: exportConfig,
             exportDirController: exportDirController,
@@ -1240,6 +1265,7 @@ class SettingsSyncSection extends StatelessWidget {
 }
 
 class SettingsFileExportSection extends StatelessWidget {
+  final bool available;
   final SettingsSectionPalette palette;
   final SettingsExportConfig exportConfig;
   final TextEditingController exportDirController;
@@ -1252,6 +1278,7 @@ class SettingsFileExportSection extends StatelessWidget {
   final VoidCallback onSaveExportDirectory;
 
   const SettingsFileExportSection({
+    this.available = true,
     super.key,
     required this.palette,
     required this.exportConfig,
@@ -1268,7 +1295,7 @@ class SettingsFileExportSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final fieldEnabled = exportConfig.enabled && !isLoading;
+    final fieldEnabled = available && exportConfig.enabled && !isLoading;
 
     return SettingsCard(
       backgroundColor: palette.cardBackgroundColor,
@@ -1302,8 +1329,8 @@ class SettingsFileExportSection extends StatelessWidget {
         SettingsSwitchTile(
           label: l10n.settings_enableExport,
           subtitle: l10n.settings_enableExportDesc,
-          value: exportConfig.enabled,
-          onChanged: isLoading ? (_) {} : onExportEnabledChanged,
+          value: available && exportConfig.enabled,
+          onChanged: !available || isLoading ? (_) {} : onExportEnabledChanged,
           primaryTextColor: palette.primaryTextColor,
           secondaryTextColor: palette.secondaryTextColor,
         ),
@@ -1343,7 +1370,7 @@ class SettingsFileExportSection extends StatelessWidget {
                 children: [
                   Expanded(
                     child: TextField(
-                      controller: exportDirController,
+                      controller: available ? exportDirController : null,
                       enabled: fieldEnabled,
                       scrollPadding: EdgeInsets.fromLTRB(
                         20,
@@ -1427,27 +1454,27 @@ class SettingsFileExportSection extends StatelessWidget {
                   height: 1.35,
                 ),
               ),
-              if (saved) ...[
+              if (available && saved) ...[
                 const SizedBox(height: 10),
                 _SettingsExportStatus(
                   message: l10n.settings_configSaved,
                   color: AirQrTheme.successText(context),
                 ),
               ],
-              if (error != null) ...[
+              if (available && error != null) ...[
                 const SizedBox(height: 10),
                 _SettingsExportStatus(
                   message: error!,
                   color: AirQrTheme.dangerText(context),
                 ),
-              ] else if (exportConfig.exportDirError != null) ...[
+              ] else if (available && exportConfig.exportDirError != null) ...[
                 const SizedBox(height: 10),
                 _SettingsExportStatus(
                   message:
                       '${l10n.settings_pathWarning} ${exportConfig.exportDirError}',
                   color: AirQrTheme.warningText(context),
                 ),
-              ] else if (exportConfig.effectiveDir != null) ...[
+              ] else if (available && exportConfig.effectiveDir != null) ...[
                 const SizedBox(height: 10),
                 _SettingsExportStatus(
                   message:
@@ -1608,7 +1635,8 @@ class SettingsOfflineWebServerSection extends StatelessWidget {
                   ),
                 ],
               ),
-              const SizedBox(height: 18),
+              const PortableHtmlDownload(),
+              const SizedBox(height: 12),
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.symmetric(
@@ -2059,9 +2087,7 @@ class SettingsAboutSection extends StatelessWidget {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 22),
-                  Divider(height: 1, color: palette.subtleBorderColor),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 24),
                   SizedBox(
                     width: double.infinity,
                     child: FilledButton(

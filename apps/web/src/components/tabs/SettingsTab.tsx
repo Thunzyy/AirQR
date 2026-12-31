@@ -4,6 +4,7 @@
 
 import React, { useEffect, useState, useCallback, useMemo, useRef, useId } from 'react';
 import { useTranslation } from 'react-i18next';
+import PortableDownloadText from '../encoder/PortableDownloadText';
 import { useLocation } from 'wouter';
 import { useTabBack } from '../../hooks/useTabBack';
 import { useSettingsStore, useEncoderStore, useScannerStore, useToastStore } from '../../store';
@@ -19,6 +20,8 @@ import {
 const logger = createLogger('ui:settingsTab');
 
 import { Button, Toggle, Icon, HelpTip } from '../ui';
+import { SyncHeaders } from '../settings/SyncHeaders';
+import { clearHeaders } from '../../services/syncHeaders';
 import HistoryRetentionSetting from '../settings/HistoryRetentionSetting';
 import LiveColorSettings from '../encoder/LiveColorSettings';
 import { useConfirmDialog } from '../ui/useConfirmDialog';
@@ -1141,7 +1144,7 @@ const SettingsTab: React.FC = () => {
       {selectedSettingsSection === 'sync' && (
         <div className="-mb-2 flex justify-end pr-5">
           <span
-            className={`inline-flex items-center rounded-full border px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide ${syncStatusBadge.className}`}
+            className={`inline-flex items-center rounded-full border px-2.5 py-1 text-xs font-semibold ${syncStatusBadge.className}`}
           >
             {syncStatusBadge.label}
           </span>
@@ -1153,6 +1156,7 @@ const SettingsTab: React.FC = () => {
           description={t('settings.enableSyncDesc')}
           checked={uploadConfig.enabled}
           onChange={(enabled) => {
+            if (!enabled) clearHeaders();
             // Set default URL when enabling sync for the first time
             if (enabled && !uploadConfig.url) {
               setUploadConfig({
@@ -1184,6 +1188,7 @@ const SettingsTab: React.FC = () => {
                 type="url"
                 value={uploadConfig.url}
                 onChange={(e) => {
+                  clearHeaders();
                   setUploadConfig({ url: e.target.value });
                   clearSyncTestResult();
                 }}
@@ -1202,6 +1207,12 @@ const SettingsTab: React.FC = () => {
                 </span>
               </div>
             </div>
+
+            <SyncHeaders
+              key={uploadConfig.url}
+              origin={syncBaseUrl ?? ''}
+              onChange={clearSyncTestResult}
+            />
 
             {/* Username */}
             <div>
@@ -1632,7 +1643,7 @@ const SettingsTab: React.FC = () => {
                   ? t('encoder.copyingEncoderLinksite')
                   : t('encoder.copyEncoderLinksite')}
               </button>
-              <span> {t('encoder.encoderLinksiteSuffix')}</span>
+              <span> <PortableDownloadText /></span>
             </div>
 
             <button
@@ -1739,7 +1750,7 @@ const SettingsTab: React.FC = () => {
           </div>
         </div>
 
-        <div className="mt-6 pt-4 border-t airqr-settings-divider">
+        <div className="mt-6">
           <Button
             variant="secondary"
             size="md"
