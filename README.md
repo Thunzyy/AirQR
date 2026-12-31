@@ -128,6 +128,8 @@ In a quick test on an iPhone 17 Pro, AirQR reached **53.02 kB/s** with 4 colors,
 | **AirQR** (iPhone 12, black and white) | ~8 kB/s | ~1.6 s | Camera + screen |
 | **AirQR** (iPhone 17 Pro, black and white, 30 FPS) | 36.93 kB/s | ~352 ms | Camera + screen |
 | **AirQR** (iPhone 17 Pro, 4 colors, 30 FPS) | **53.02 kB/s** | **~245 ms** | Camera + screen |
+| **AirQR** (iPhone 17 Pro, 8 colors, 20 FPS) | 44.46 kB/s | ~292 ms | Camera + screen |
+| **[Lumi’Air](https://get-lumiair.pages.dev/en)** (iPhone, 8 colors, 20 FPS) | **311.56 kB/s** | ~42 ms | Camera + screen |
 | NFC | ~50 kB/s | ~260 ms | NFC radios, tap |
 | Bluetooth 5 | ~250 kB/s | ~52 ms | Pairing / discovery |
 | AirDrop | ~40 MB/s | ~0.33 ms | Apple devices |
@@ -135,6 +137,10 @@ In a quick test on an iPhone 17 Pro, AirQR reached **53.02 kB/s** with 4 colors,
 | **[HDMI Transfer](https://github.com/Thunzyy/HDMI-transfer)** (1080p60) | **185.28 MB/s** | ~0.07 ms | HDMI cable + capture card |
 
 The 13 kB column estimates payload time by dividing 13,000 bytes by each rate. Actual transfers also take time to start. The iPhone 17 Pro rates come from two 48 KiB transfers per setting. The [fastest verified HDMI Transfer run](https://github.com/Thunzyy/HDMI-transfer/blob/main/docs/benchmarks.md) took 23.18 s for 4 GiB, plus 1.80 s for setup and calibration.
+
+**How does Lumi’Air compare?** Lumi’Air fills a rectangular grid instead of drawing QR codes. Across [five verified 10 MiB transfers](docs/blog/assets/benchmark-lumiair-iphone.csv), the median scan took **33.656 s** (311.56 kB/s). Including startup and confirmation, the median was **37.002 s** (283.38 kB/s).
+
+The ratio between 311.56 and 53.02 kB/s is **5.88×**, but the tests used different file sizes and clocks. At the same 8 colors and 20 FPS, AirQR’s [two 48 KiB transfers](docs/blog/assets/benchmark-iphone-17-pro.csv) averaged **44.46 kB/s** from first display to confirmation, or **65.58 kB/s** from camera capture to hash verification on the phone. A short transfer leaves less time to amortize startup.
 
 ## Features
 
