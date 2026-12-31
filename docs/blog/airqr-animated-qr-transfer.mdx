@@ -439,13 +439,17 @@ That’s what I did with [HDMI Transfer](https://lucas.pgnrd.fr/en/blog/hdmi-tra
 | --- | --- | ---: | ---: |
 | AirQR | iPhone 12, Safari | 13 KiB | **8.17 KiB/s** on the faster of two 22 FPS runs |
 | AirQR | [Xiaomi, experimental scanner](https://github.com/Thunzyy/AirQR/issues/45#issuecomment-7663343891) | ~256 KiB | **21.15 kB/s** (~20.65 KiB/s) median over 3 runs |
+| AirQR | iPhone 17 Pro, 4 colors at 30 FPS | 48 KiB | **53.02 kB/s** from first display to confirmation |
+| [Lumi’Air](https://get-lumiair.pages.dev/en) | iPhone, 8 colors at 20 FPS | 10 MiB | **311.56 kB/s** scanning, **283.38 kB/s** including startup and confirmation |
 | HDMI Transfer | Elgato 4K X, 1080p30 | 10 GiB | **96.11 MiB/s** average |
 | HDMI Transfer | Elgato 4K X, 1080p60 | 4 GiB | **176.70 MiB/s** average |
 | HDMI Transfer | Elgato 4K X, 1080p60 | 50 GiB | **169.23 MiB/s** average |
 
-That’s **~21,200 times the iPhone’s throughput** if I take the 50 GiB HDMI run. And yet I’d already scanned the 13 KiB benchmark file in 1.59 seconds. On that HDMI run, startup and calibration alone took 1.97 seconds.
+That’s **~21,200 times the iPhone 12’s throughput** if I take the 50 GiB HDMI run. And yet I’d already scanned the 13 KiB benchmark file in 1.59 seconds. On that HDMI run, startup and calibration alone took 1.97 seconds.
 
-On the iPhone run, the GIF was already encoded. On the Xiaomi, I timed from the first packet read to reconstruction. The HDMI receiver also verified the file before stopping the clock. [Full HDMI results](https://github.com/Thunzyy/HDMI-transfer/blob/bafc241d3410001d8dac34f5c1e184d92c666e4f/docs/benchmarks.md).
+Across [five verified Lumi’Air transfers](./assets/benchmark-lumiair-iphone.csv), scanning took a median 33.656 s and the full transfer took a median 37.002 s. AirQR sent much smaller files. At 8 colors and 20 FPS, its two runs averaged 44.46 kB/s through confirmation and 65.58 kB/s from capture to verification on the phone. File size and timing both affect the comparison.
+
+On the iPhone 12 run, the GIF was already encoded. On the Xiaomi, I timed from the first packet read to reconstruction. The HDMI receiver also verified the file before stopping the clock. [Full HDMI results](https://github.com/Thunzyy/HDMI-transfer/blob/bafc241d3410001d8dac34f5c1e184d92c666e4f/docs/benchmarks.md).
 
 For a file I want on my phone, I open AirQR and point the camera at the screen. For a folder full of video clips on another PC, it’s worth plugging in the capture card.
 
@@ -455,6 +459,8 @@ For a file I want on my phone, I open AirQR and point the camera at the screen. 
 
 I estimated the times for 13 kB and 100 MB at a constant rate, excluding setup and calibration. I measured the iPhone 17 Pro rates with a 48 KiB file.
 
+Lumi’Air accepts up to 16 MiB per optical transfer, so a 100 MB file exceeds its limit.
+
 | Transport | Throughput | 13 kB (estimate) | 100 MB (estimate) |
 | --- | ---: | ---: | ---: |
 | **AirQR** (iPhone 12, black and white) | ~8 kB/s | 1.6 s | 3 h 28 min |
@@ -462,6 +468,7 @@ I estimated the times for 13 kB and 100 MB at a constant rate, excluding setup a
 | **AirQR** (iPhone 17 Pro, 4 colors, 30 FPS) | **53.02 kB/s** | **245 ms** | **31 min** |
 | **AirQR** (iPhone 17 Pro, 8 colors, 30 FPS) | 50.75 kB/s | 256 ms | 33 min |
 | **AirQR** (iPhone 17 Pro, 16 colors, 15 FPS) | 47.65 kB/s | 273 ms | 35 min |
+| **Lumi’Air** (iPhone, 8 colors, 20 FPS) | 311.56 kB/s | 42 ms | — |
 | **NFC** | ~50 kB/s | 260 ms | 33 min |
 | **Bluetooth 5 classic** | ~250 kB/s | 52 ms | 6 min 40 s |
 | **AirDrop** (iPhone 12 ↔ Mac) | ~40 MB/s | 0.33 ms | 2.5 s |
