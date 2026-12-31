@@ -1,0 +1,246 @@
+workflows:
+  # AirQR 1.2.3. Submit the signed build for review after Apple processes it.
+  # Prerequisites (one-time, in Codemagic): Team settings > Integrations >
+  # Developer Portal > add the App Store Connect API key under the name "AirQR".
+  # Codemagic then creates the distribution certificate and provisioning profile.
+  airqr-ios-app-store:
+    name: AirQR iOS App Store
+    instance_type: mac_mini_m2
+    max_build_duration: 18
+    integrations:
+      app_store_connect: AirQR
+    environment:
+      flutter: '3.38.6'
+      # From April 2027 App Store Connect only accepts builds made with the
+      # iOS 27 SDK (Xcode 27). Apps built with it must use the UIScene life
+      # cycle (see ios/Runner/Info.plist) or they do not launch.
+      xcode: '27.1'
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.airqr.mobile
+    scripts:
+      - name: Install Rust iOS target
+        script: |
+          set -euo pipefail
+          if ! command -v rustup >/dev/null; then
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
+          fi
+          export PATH="$HOME/.cargo/bin:$PATH"
+          rustup target add aarch64-apple-ios
+      - name: Apply code signing profiles to the Xcode project
+        script: xcode-project use-profiles
+      - name: Build signed IPA
+        script: |
+          set -euo pipefail
+          export PATH="$HOME/.cargo/bin:$PATH"
+          cd apps/flutter
+          flutter pub get --enforce-lockfile
+          flutter build ipa --release --no-pub \
+            --build-number=19 \
+            --export-options-plist=/Users/builder/export_options.plist
+    artifacts:
+      - apps/flutter/build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: false
+        submit_to_app_store: true
+        cancel_previous_submissions: false
+        release_type: AFTER_APPROVAL
+
+  # Mac App Store build (same App Store record and bundle ID as the iPhone app).
+  # No signing secret lives in this file or in an environment group. Codemagic
+  # installs the "AirQR Distribution" certificate (Apple Distribution, key held
+  # by Codemagic, also used for iOS) on the build machine. Its key backs the
+  # Mac App Distribution and Mac Installer Distribution certificates and the
+  # Mac App Store profile, created on the first run through the App Store
+  # Connect API key of the "AirQR" integration and reused afterwards.
+  airqr-macos-app-store:
+    name: AirQR macOS App Store
+    instance_type: mac_mini_m2
+    max_build_duration: 18
+    integrations:
+      app_store_connect: AirQR
+    environment:
+      flutter: '3.38.6'
+      # Xcode 27.1 + Flutter 3.38: flutter's release_unpack_macos step rejects
+      # the universal FlutterMacOS framework (lipo -verify_arch fails although
+      # both slices are there). App Store Connect accepts Xcode 26 builds until
+      # April 2027; move back to 27.x with a Flutter release that fixes it.
+      xcode: '26.4'
+      ios_signing:
+        # Codemagic requires a profile next to a certificate reference; the
+        # iOS profile is removed before the Mac signing step uses the key.
+        provisioning_profiles:
+          - profile: airqr_app_store
+            environment_variable: AIRQR_IOS_PROFILE
+        certificates:
+          - certificate: AirQR Distribution
+            environment_variable: AIRQR_DISTRIBUTION_P12
+      vars:
+        BUNDLE_ID: com.airqr.mobile
+    scripts:
+      - name: Install universal Rust targets
+        script: |
+          set -euo pipefail
+          if ! command -v rustup >/dev/null; then
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
+          fi
+          export PATH="$HOME/.cargo/bin:$PATH"
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+      - name: Set up Mac App Store signing
+        script: |
+          set -euo pipefail
+          # The key is read on this temporary machine only and never printed.
+          work=$(mktemp -d)
+          key="$work/key.pem"
+          src="$AIRQR_DISTRIBUTION_P12"
+          exported=""
+          if grep -aq -- '-----BEGIN .*PRIVATE KEY-----' "$src"; then
+            openssl pkey -in "$src" -out "$key" && exported="PEM file"
+          elif openssl pkcs12 -in "$src" -nocerts -nodes -passin pass: -out "$key" 2>/dev/null \
+            || openssl pkcs12 -legacy -in "$src" -nocerts -nodes -passin pass: -out "$key" 2>/dev/null; then
+            exported="p12 file"
+          else
+            # Export the identity from the keychain Codemagic filled, with a
+            # throwaway password, then read its key.
+            pass=$(openssl rand -hex 16)
+            for kc in $(security list-keychains | tr -d '"'); do
+              case "$kc" in *codemagic*|*login*) ;; *) continue ;; esac
+              security unlock-keychain -p "" "$kc" || true
+              if security export -k "$kc" -t identities -f pkcs12 -P "$pass" -o "$work/id.p12" \
+                && { openssl pkcs12 -in "$work/id.p12" -nocerts -nodes -passin "pass:$pass" -out "$key" 2>/dev/null \
+                  || openssl pkcs12 -legacy -in "$work/id.p12" -nocerts -nodes -passin "pass:$pass" -out "$key" 2>/dev/null; }; then
+                exported="keychain $kc"; break
+              fi
+            done
+          fi
+          if [ -z "$exported" ]; then
+            echo "Cannot read the AirQR Distribution key."
+            exit 1
+          fi
+          echo "Key read from: $exported"
+          # Keep only the Mac files created below on disk.
+          mv "$AIRQR_DISTRIBUTION_P12" "$work/"
+          rm -f "$AIRQR_IOS_PROFILE"
+          export CERTIFICATE_PRIVATE_KEY="$(cat "$key")"
+          app-store-connect fetch-signing-files "$BUNDLE_ID" \
+            --platform MAC_OS --type MAC_APP_STORE --create
+          # "list" exits 0 even when no certificate matches the key, so check
+          # for the saved file before creating the installer certificate.
+          certs="$HOME/Library/Developer/Xcode/UserData/Certificates"
+          app-store-connect certificates list --type MAC_INSTALLER_DISTRIBUTION --save || true
+          if ! ls "$certs"/MAC_INSTALLER_DISTRIBUTION_*.p12 >/dev/null 2>&1; then
+            app-store-connect certificates create --type MAC_INSTALLER_DISTRIBUTION --save
+          fi
+          keychain add-certificates
+          keychain list-certificates | jq -r '.[].common_name'
+          xcode-project use-profiles --project apps/flutter/macos/Runner.xcodeproj
+          rm -rf "$work"
+      - name: Build the universal app
+        script: |
+          set -euo pipefail
+          export PATH="$HOME/.cargo/bin:$PATH"
+          cd apps/flutter
+          flutter pub get --enforce-lockfile
+          flutter build macos --release --no-pub --build-number=19
+          app=build/macos/Build/Products/Release/AirQR.app
+          lipo "$app/Contents/MacOS/AirQR" -verify_arch arm64 x86_64
+          codesign --verify --deep --strict "$app"
+          codesign -d --entitlements - "$app"
+      - name: Package a signed installer
+        script: |
+          set -euo pipefail
+          cd apps/flutter/build/macos/Build/Products/Release
+          # App Store Connect rejects an upload (ITMS-91061) when a third-party
+          # SDK framework has no privacy manifest; check every plugin framework
+          # here instead. App, FlutterMacOS and our Rust library are not
+          # third-party plugins. flutter_lite_camera 0.0.2 ships a manifest in
+          # its sources but its podspec does not bundle it; it is not on
+          # Apple's list of SDKs that require one, so it is skipped.
+          missing=0
+          for fw in AirQR.app/Contents/Frameworks/*.framework; do
+            name=$(basename "$fw" .framework)
+            case "$name" in App|FlutterMacOS|rust_lib_*|flutter_lite_camera) continue ;; esac
+            if find "$fw" -name PrivacyInfo.xcprivacy | grep -q .; then
+              echo "privacy manifest ok: $name"
+            else
+              echo "MISSING privacy manifest: $name"
+              missing=1
+            fi
+          done
+          [ "$missing" -eq 0 ]
+          installer=$(keychain list-certificates \
+            | jq -r '.[] | select(.common_name | test("Installer")) | .common_name' | head -1)
+          echo "Installer certificate: $installer"
+          xcrun productbuild --component AirQR.app /Applications unsigned.pkg
+          xcrun productsign --sign "$installer" unsigned.pkg AirQR.pkg
+          rm -f unsigned.pkg
+          pkgutil --check-signature AirQR.pkg
+    artifacts:
+      - apps/flutter/build/macos/Build/Products/Release/AirQR.pkg
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: false
+        submit_to_app_store: true
+        cancel_previous_submissions: false
+        release_type: AFTER_APPROVAL
+  airqr-status:
+    name: Check AirQR store versions
+    instance_type: mac_mini_m2
+    max_build_duration: 5
+    integrations:
+      app_store_connect: AirQR
+    scripts:
+      - name: Read AirQR version states
+        script: |
+          set -euo pipefail
+          app-store-connect apps app-store-versions 6840980709 --json | python3 -c '
+          import json,sys
+          versions=json.load(sys.stdin)
+          if isinstance(versions,dict):
+              versions=versions.get("data",[versions])
+          for entry in versions:
+              a=entry.get("attributes",entry)
+              print("AirQR status",a.get("platform"),a.get("versionString"),a.get("appStoreState"),a.get("appVersionState"),a.get("releaseType"))
+          '
+  airqr-submit-existing-mac:
+    name: Submit the processed AirQR Mac build 19
+    instance_type: mac_mini_m2
+    max_build_duration: 5
+    integrations:
+      app_store_connect: AirQR
+    scripts:
+      - name: Submit AirQR Mac build 19 after the preceding release
+        script: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, subprocess
+          from pathlib import Path
+          def query(*args):
+              return json.loads(subprocess.check_output(["app-store-connect", *args, "--json"]))
+          app = "6840980709"
+          builds = query("builds", "list", "--app-id", app, "--platform", "MAC_OS",
+                         "--pre-release-version", "1.2.3", "--build-version-number", "19",
+                         "--processing-state", "VALID", "--not-expired")
+          if len(builds) != 1 or str(builds[0]["attributes"]["version"]) != "19":
+              raise SystemExit("AirQR result: cannot identify a valid Mac build 19")
+          print("AirQR result: Mac 1.2.3 build 19 is valid")
+          versions = query("apps", "app-store-versions", app, "--platform", "MAC_OS")
+          states = {v["attributes"]["versionString"]: v["attributes"]["appStoreState"] for v in versions}
+          print("AirQR status", states)
+          if states.get("1.2.0") != "READY_FOR_SALE" or "1.2.3" in states or any(
+              s not in ("READY_FOR_SALE", "REPLACED_WITH_NEW_VERSION") for s in states.values()
+          ):
+              raise SystemExit("AirQR result: hold, preserving current reviews and drafts")
+          notes = json.loads(Path("release_notes.json").read_text())
+          localized = [{"locale": n["language"], "whats_new": n["text"]} for n in notes]
+          if len({n["locale"] for n in localized}) != 13:
+              raise SystemExit("Incomplete release notes")
+          subprocess.run(["app-store-connect", "builds", "submit-to-app-store", builds[0]["id"],
+                          "--platform", "MAC_OS", "--release-type", "AFTER_APPROVAL",
+                          "--version-string", "1.2.3", "--app-store-version-localizations",
+                          json.dumps(localized)], check=True)
+          PY
